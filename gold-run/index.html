@@ -149,6 +149,7 @@ th:first-child,td:first-child{text-align:left}
       <div class="big" id="sNum">…</div>
       <div class="bar"><i id="sBar"></i></div>
       <div class="small" id="sTxt">Завантажую дані…</div>
+      <p class="small" style="margin:6px 0 0"><b>8 рівнів.</b> Пройдеш 8-й, фінальний: Oleh вручає БОНУС +2000 і ти дійшов до Gold.</p>
       <ol class="how">
         <li><i>⏱</i><span><b>Усі за столами</b> до кінця таймера: бонус і новий рівень, далі швидше.</span></li>
         <li><i>🍹</i><span><b>Бар і дошка:</b> туди тікають. Забирай звідти теж.</span></li>
@@ -172,7 +173,7 @@ th:first-child,td:first-child{text-align:left}
 
   <div class="ov" id="ovOver" hidden>
     <div class="box">
-      <h2>Дедлайн зірвано</h2>
+      <h2 id="oTitle">Дедлайн зірвано</h2>
       <p id="oTxt"></p>
       <div class="big" id="oScore">0</div>
       <form id="fName" class="row">
@@ -215,7 +216,8 @@ const dmy = (s) => { const [y, m, d] = String(s).split('-'); return `${d}.${m}.$
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const TIERS = ['Select', 'Silver', 'Gold', 'Platinum', 'Diamond'];
-const lvlName = (n) => TIERS[Math.min(TIERS.length - 1, n - 1)] + (n > TIERS.length ? ' +' + (n - TIERS.length) : '');
+const FINAL = 8, FINAL_BONUS = 2000;
+const lvlName = (n) => n >= FINAL ? 'Фінал' : TIERS[Math.min(TIERS.length - 1, n - 1)] + (n > TIERS.length ? ' +' + (n - TIERS.length) : '');
 const NAMES = ['Anzhela Bazalinska', 'Bohdan Predchuk', 'Dmitriy Ryzhko', 'Olha Laba', 'Roman Kovban', 'Vita Romanenko', 'Vladyslav Hurskyi', 'Yevhenii Kovalenko'];
 const COLORS = [0xe4572e, 0x2e86de, 0xf2c14e, 0x8e44ad, 0x16a085, 0xe84393, 0x34495e, 0xd35400, 0x00b894, 0x6c5ce7, 0xc0392b, 0x0984e3];
 const BOSS_NAME = 'Iryna Mosiiuk', HERO_NAME = 'Oleh Stupak', PAY_NAME = 'Vitalii Motorko', TAN_NAME = 'Tetiana Shokhanova';
@@ -599,14 +601,33 @@ function levelDone() {
   G.state = 'pause';
   const bonus = 50 * G.level + Math.ceil(G.time) * G.level;
   G.score += bonus; hud(); sfx.level(); resetBonus();
+  if (G.level >= FINAL) { finalWin(bonus); return; }
   $('lTitle').textContent = `Реліз ${lvlName(G.level)} задеплоєно!`;
   $('lTxt').textContent = `Усі ${devs.length} за кодом. Бонус +${bonus}. Далі вони бігатимуть швидше.`;
   $('lScore').textContent = String(G.score);
   $('ovLevel').hidden = false; $('bNext').focus();
 }
+function finalWin(bonus) {
+  G.score += FINAL_BONUS; hud(); musicStop();
+  flash(`Oleh: БОНУС +${FINAL_BONUS}!`);
+  const show = () => {
+    G.state = 'over';
+    $('oTitle').textContent = 'Gold досягнуто! 🏆';
+    $('oTxt').textContent = `Усі ${FINAL} рівнів пройдено. Бонус за рівень +${bonus} і фінальний БОНУС від Oleh +${FINAL_BONUS}.`;
+    $('oScore').textContent = String(G.score);
+    $('oSave').textContent = ''; $('oSave').className = 'small';
+    $('iName').value = store.get('mg-name') || '';
+    $('ovOver').hidden = false;
+  };
+  if (!HERO.g) { show(); return; }
+  HERO.phase = 'party'; HERO.t = 0; HERO.g.visible = true; HERO.g.position.set(DOOR_X, 0, DOOR.z); HERO.bat.rotation.z = -0.4; DOOR.want = 1;
+  HERO.prize.visible = true; HERO.onDone = show;
+  [0, 0.25, 0.5, 0.75, 1.0].forEach((d, i) => setTimeout(() => tone(523 * Math.pow(2, i / 4), 0.25, 'triangle', 0.18), 300 + d * 600));
+}
 function gameOver() {
   G.state = 'over'; if (G.held) G.held = null; sfx.over(); musicStop(); resetBonus();
   const seated = devs.filter(isDone).length;
+  $('oTitle').textContent = 'Дедлайн зірвано';
   $('oTxt').textContent = `Рівень ${G.level} (${lvlName(G.level)}), за кодом ${seated} з ${devs.length}.`;
   $('oScore').textContent = String(G.score);
   $('oSave').textContent = ''; $('oSave').className = 'small';
@@ -691,9 +712,10 @@ function buildHero() {
   bat.add(stick, grip); bat.rotation.z = -0.4;
   const nt = tag(first(HERO_NAME) + ' · біта', 0xd72c0d, 1.9); nt.position.y = 2.4;
   [body, head].forEach((m) => { m.castShadow = true; });
-  g.add(body, head, cap, brim, legL, legR, bat, nt); g.scale.setScalar(1.2); g.visible = false; scene.add(g);
+  const prize = tag(`БОНУС +${FINAL_BONUS}`, 0xf2c14e, 2.6); prize.position.y = 3.0; prize.visible = false;
+  g.add(body, head, cap, brim, legL, legR, bat, nt, prize); g.scale.setScalar(1.2); g.visible = false; scene.add(g);
   const wave = new T.Mesh(new T.TorusGeometry(1, 0.06, 8, 48), new T.MeshBasicMaterial({ color: 0xd72c0d, transparent: true, opacity: 0 })); wave.rotation.x = Math.PI / 2; wave.position.y = 0.1; scene.add(wave);
-  Object.assign(HERO, { g, bat, legL, legR, wave });
+  Object.assign(HERO, { g, bat, legL, legR, wave, prize });
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
   x.fillStyle = '#d72c0d'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#fff'; x.font = '700 92px Rubik, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('€', 64, 70);
   const face = new T.MeshStandardMaterial({ map: new T.CanvasTexture(c), metalness: 0.3, roughness: 0.4 });
@@ -732,6 +754,16 @@ function updateHero(dt) {
   if (HERO.phase === 'off' || !HERO.g) return;
   HERO.t += dt; const p = HERO.g.position;
   const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const st = Math.min(dist, sp * dt); p.x += dx / dist * st; p.z += dz / dist * st; HERO.g.rotation.y = Math.atan2(dx, dz); const w = Math.sin(HERO.t * 15) * 0.6; HERO.legL.rotation.x = w; HERO.legR.rotation.x = -w; } return dist; };
+  if (HERO.phase === 'party') {
+    if (HERO.t > 0.6) DOOR.want = 0;
+    if (walk(0, 1.2, 6) < 0.1) {
+      HERO.g.rotation.y += dt * 7; HERO.bat.rotation.z = -0.4 - 1.4 * Math.abs(Math.sin(HERO.t * 6));
+      HERO.prize.position.y = 3.0 + Math.sin(HERO.t * 5) * 0.15;
+      if (!HERO.waved) { HERO.waved = true; HERO.wave.position.set(p.x, 0.1, p.z); HERO.wave.scale.setScalar(0.3); HERO.wave.material.color.setHex(0xf2c14e); HERO.wave.material.opacity = 0.9; sfx.level(); }
+    }
+    if (HERO.t > 3.2) { HERO.phase = 'off'; HERO.waved = false; HERO.prize.visible = false; HERO.wave.material.color.setHex(0xd72c0d); HERO.g.visible = false; const f = HERO.onDone; HERO.onDone = null; if (f) f(); }
+    return;
+  }
   if (HERO.phase === 'enter') { if (HERO.t > 0.6) DOOR.want = 0; if (walk(-1, 0.35, 7) < 0.1) { HERO.phase = 'swing'; HERO.t = 0; HERO.g.rotation.y = 0; } }
   else if (HERO.phase === 'swing') {
     const k = Math.min(1, HERO.t / 0.55);
@@ -742,6 +774,7 @@ function updateHero(dt) {
   } else if (HERO.phase === 'leave') { if (walk(-FW / 2 + 0.4, DOOR.z, 6) < 0.1) { HERO.phase = 'off'; HERO.g.visible = false; DOOR.want = 0; } }
 }
 function updateScene(dt) {
+  if (HERO.phase === 'party' && G.state !== 'play') updateHero(dt);
   if (DOOR.hinge) { DOOR.open += (DOOR.want - DOOR.open) * Math.min(1, dt * 6); DOOR.hinge.rotation.y = -DOOR.open * 1.4; }
   if (HERO.wave && HERO.wave.material.opacity > 0) { HERO.wave.scale.multiplyScalar(1 + dt * 4); HERO.wave.material.opacity = Math.max(0, HERO.wave.material.opacity - dt * 1.2); }
 }
