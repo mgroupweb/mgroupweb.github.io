@@ -282,7 +282,18 @@ function musicStart() {
 function musicStop() { clearInterval(MUS.timer); MUS.timer = null; }
 function setSnd(on) { SND.on = on; store.set('mg-sound', on ? '1' : '0'); if (SND.master) SND.master.gain.value = on ? 0.6 : 0; $('bSnd').textContent = on ? 'Звук: увімк.' : 'Звук: вимк.'; $('bSnd').setAttribute('aria-pressed', String(on)); }
 function setMus(on) { SND.mus = on; store.set('mg-music', on ? '1' : '0'); if (SND.music) SND.music.gain.value = on ? 1 : 0; $('bMus').textContent = on ? 'Музика: увімк.' : 'Музика: вимк.'; $('bMus').setAttribute('aria-pressed', String(on)); }
+function setPause(on) {
+  if (!!G.paused === on) return;
+  const now = performance.now();
+  if (on) { G.paused = true; G.pausedAt = now; if (G.held) { const h = G.held; G.held = null; cv.classList.remove('hold'); sendRunning(h); } musicStop(); if (G.state === 'play') flash('Пауза'); return; }
+  const shift = now - (G.pausedAt || now); G.paused = false;
+  devs.forEach((d) => { ['sitUntil', 'barUntil', 'boardUntil', 'nextInk'].forEach((k) => { if (isFinite(d[k])) d[k] += shift; }); });
+  if (BOSS.active) BOSS.until += shift;
+  DOL.next += shift; EUR.next += shift; PAY.next += shift;
+  if (G.state === 'play') { musicStart(); flash('Гра триває'); }
+}
 function drawer(open) {
+  setPause(open);
   const d = $('drawer'); d.classList.toggle('open', open); d.setAttribute('aria-hidden', String(!open));
   $('bDrawer').setAttribute('aria-expanded', String(open));
   if (open) $('bClose').focus(); else $('bDrawer').focus();
@@ -587,7 +598,7 @@ function gameOver() {
 function setPtr(e) { const r = cv.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, cam); }
 if (renderer) {
   cv.addEventListener('pointerdown', (e) => {
-    if (G.state !== 'play') return;
+    if (G.state !== 'play' || G.paused) return;
     setPtr(e);
     if (EUR.active && ray.intersectObject(EUR.g, true).length) { catchEuro(); return; }
     if (PAY.phase !== 'off' && !PAY.tipped && ray.intersectObject(PAY.hit, false).length) { tipPlayer(); return; }
@@ -838,7 +849,7 @@ function updateBoss(dt, now) {
 
 function loop(now) {
   const dt = Math.min(0.05, (now - (G.last || now)) / 1000); G.last = now;
-  if (G.state === 'play') {
+  if (G.state === 'play' && !G.paused) {
     G.time -= dt;
     devs.forEach((d) => {
       d.t += dt;
