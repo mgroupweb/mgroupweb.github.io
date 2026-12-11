@@ -2,6 +2,8 @@
 # Add or replace one Eligible sales snapshot for the Gold Run game (KV key "sales").
 # Usage: worker/gold-sales-put.sh 2026-12-11 4801234.56 5000000 6
 #        (evaluatedOn, gold_sales, gold_required, gold_stores). Used by the daily scheduled task.
+# KV reads lag writes by up to ~60 s: wait a minute between two runs, or the second one
+# can read the old value and drop the row the first one added.
 set -euo pipefail
 cd "$(dirname "$0")"
 ACC="${CF_ACCOUNT_ID:-ae7370730d28dc22d29a6b0c956be2e8}"
