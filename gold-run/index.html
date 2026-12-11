@@ -17,7 +17,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Rubik",system-ui,sans-serif;overflow-x:clip}
-.stage{position:relative;height:min(80vh,700px);min-height:480px;overflow:hidden;background:light-dark(#dfeee6,#0b2219);user-select:none;-webkit-user-select:none}
+.stage{position:relative;height:100vh;height:100dvh;min-height:420px;overflow:hidden;background:light-dark(#dfeee6,#0b2219);user-select:none;-webkit-user-select:none}
 #scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #scene.hold{cursor:grabbing}
 .hud{position:absolute;left:0;right:0;top:0;padding:clamp(10px,2vw,18px);display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
@@ -57,7 +57,14 @@ input{font:inherit;font-size:16px;min-height:46px;padding:0 12px;border-radius:1
 .how i{font-style:normal;font-size:18px;line-height:1.1;text-align:center}
 .box .lead{font-size:15px;margin-bottom:10px}
 .ok{color:var(--g)}.err{color:var(--bad)}
-.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:clamp(16px,3vw,32px)}
+.band{padding:56px clamp(16px,3vw,28px) 28px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+body{overflow:hidden}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:20;width:min(520px,100vw);overflow-y:auto;overscroll-behavior:contain;background:var(--bg);box-shadow:-20px 0 50px rgba(0,40,30,.22);transform:translateX(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);visibility:hidden}
+.drawer.open{transform:none;visibility:visible}
+.drawer__x{position:absolute;top:10px;right:12px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}
+.drawer__x:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tg--main{background:var(--g);color:#fff;border-color:transparent;font-weight:600}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}}
 h3{font-size:20px;margin:0 0 10px}
 .board{list-style:none;margin:0;padding:0;counter-reset:r}
 .board li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);counter-increment:r}
@@ -81,7 +88,8 @@ h3{font-size:20px;margin:0 0 10px}
 .ev .r{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
 .ev .mid{grid-column:1/-1;order:3;min-width:0}
 .ev .d b{display:inline;margin-right:8px}
-.ev .d{min-width:0;white-space:nowrap}
+.ev .d{min-width:0}
+.ev .d span{display:block;line-height:1.3}
 .box .btn{position:sticky;bottom:0}
 @media(max-width:520px){.ev{grid-template-columns:minmax(0,1fr)}.ev .r{justify-content:flex-start}.ev .mid{order:0}.how{font-size:12px}}
 .chipd{font-size:14px;font-weight:700;border-radius:999px;padding:4px 12px;background:light-dark(#d9f5e8,#12372a);color:var(--g);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -115,7 +123,7 @@ th:first-child,td:first-child{text-align:left}
     <div class="pill real"><span class="l">Eligible sales до Gold</span><span class="v" id="hReal">…</span></div>
   </div>
   <div class="msg" id="msg"></div>
-  <div class="ctl"><button class="tg" id="bSnd" type="button" aria-pressed="true">Звук: увімк.</button><button class="tg" id="bMus" type="button" aria-pressed="true">Музика: увімк.</button></div>
+  <div class="ctl"><button class="tg tg--main" id="bDrawer" type="button" aria-controls="drawer" aria-expanded="false">🏆 Рейтинг та історія</button><button class="tg" id="bSnd" type="button" aria-pressed="true">Звук: увімк.</button><button class="tg" id="bMus" type="button" aria-pressed="true">Музика: увімк.</button></div>
 
   <div class="ov" id="ovStart">
     <div class="box">
@@ -162,6 +170,8 @@ th:first-child,td:first-child{text-align:left}
   </div>
 </section>
 
+<aside class="drawer" id="drawer" aria-label="Рейтинг та історія оцінок" aria-hidden="true">
+  <button class="drawer__x" id="bClose" type="button" aria-label="Закрити панель">×</button>
 <section class="band">
   <div>
     <h3>Рейтинг</h3>
@@ -175,6 +185,7 @@ th:first-child,td:first-child{text-align:left}
     <p class="note">Дані сторінки Partner program в адмінці Shopify. Смуга: прогрес до порогу Gold $5M за 4 роки. Столів в офісі щонайменше стільки, скільки магазинів з атрибуцією.</p>
   </div>
 </section>
+</aside>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="application/json" id="seed">
@@ -271,6 +282,14 @@ function musicStart() {
 function musicStop() { clearInterval(MUS.timer); MUS.timer = null; }
 function setSnd(on) { SND.on = on; store.set('mg-sound', on ? '1' : '0'); if (SND.master) SND.master.gain.value = on ? 0.6 : 0; $('bSnd').textContent = on ? 'Звук: увімк.' : 'Звук: вимк.'; $('bSnd').setAttribute('aria-pressed', String(on)); }
 function setMus(on) { SND.mus = on; store.set('mg-music', on ? '1' : '0'); if (SND.music) SND.music.gain.value = on ? 1 : 0; $('bMus').textContent = on ? 'Музика: увімк.' : 'Музика: вимк.'; $('bMus').setAttribute('aria-pressed', String(on)); }
+function drawer(open) {
+  const d = $('drawer'); d.classList.toggle('open', open); d.setAttribute('aria-hidden', String(!open));
+  $('bDrawer').setAttribute('aria-expanded', String(open));
+  if (open) $('bClose').focus(); else $('bDrawer').focus();
+}
+$('bDrawer').addEventListener('click', () => drawer(!$('drawer').classList.contains('open')));
+$('bClose').addEventListener('click', () => drawer(false));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('drawer').classList.contains('open')) drawer(false); });
 $('bSnd').addEventListener('click', () => { audio(); setSnd(!SND.on); });
 $('bMus').addEventListener('click', () => { audio(); setMus(!SND.mus); });
 setSnd(SND.on); setMus(SND.mus);
@@ -357,7 +376,8 @@ function drawScreen() {
     c.fillStyle = '#ffffff'; c.font = '700 52px Rubik, sans-serif'; c.fillText(money(latest.gold_sales, 0), 24, 102);
     c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(24, 124, W - 48, 18);
     c.fillStyle = '#f2c14e'; c.fillRect(24, 124, (W - 48) * pct, 18);
-    c.fillStyle = '#95f2c1'; c.font = '500 20px Rubik, sans-serif'; c.fillText(`${(pct * 100).toFixed(1)}% до Gold ${money(latest.gold_required, 0)}`, 24, 176);
+    c.fillStyle = '#95f2c1'; c.font = '600 22px Rubik, sans-serif'; c.textAlign = 'right'; c.fillText(`${(pct * 100).toFixed(1)}%`, W - 24, 40); c.textAlign = 'left';
+    c.fillStyle = '#f2c14e'; c.font = '700 28px Rubik, sans-serif'; c.fillText(`Бракує ${money(Math.max(0, latest.gold_required - latest.gold_sales), 0)} до Gold`, 24, 182);
   }
   if (screenTex) screenTex.needsUpdate = true;
 }
@@ -883,6 +903,7 @@ $('fName').addEventListener('submit', async (e) => {
     try {
       const d = await api('/score', { pid: pid(), name, score: G.score, level: G.level });
       apiOk = true; boardRows = d.top || []; drawBoard();
+      setTimeout(() => drawer(true), 900);
       out.textContent = d.best > G.score ? `Ім'я оновлено. Твій рекорд ${d.best} більший, він і лишається в рейтингу.` : 'Збережено в рейтинг!';
       out.className = 'small ok'; return;
     } catch (err) {
