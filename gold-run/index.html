@@ -138,7 +138,8 @@ th:first-child,td:first-child{text-align:left}
         <li><i>⏱</i><span><b>Усі за столами</b> до кінця таймера: бонус і новий рівень, далі швидше.</span></li>
         <li><i>🍹</i><span><b>Бар і дошка:</b> туди тікають. Забирай звідти теж.</span></li>
         <li><i>$</i><span><b>Злови долар:</b> бос Iryna 8 с сама саджає втікачів.</span></li>
-        <li><i>💼</i><span><b>Vitalii (з 2 рівня)</b> роздає премії тим, хто сидить. Клікни по ньому: премія й тобі.</span></li>
+        <li><i>💼</i><span><b>Vitalii (з 2 рівня)</b> роздає премії тим, хто сидить. З 3 рівня з премією сидять до кінця. Клікни по ньому: премія й тобі.</span></li>
+        <li><i>🏖</i><span><b>Tetiana (з 4 рівня)</b> дає комусь day off: він іде додому, і садити треба на одного менше.</span></li>
         <li><i>€</i><span><b>Червоне € (з 3 рівня):</b> Oleh з битою саджає 70% команди. Раз за гру.</span></li>
       </ol>
       <button class="btn" id="bStart" type="button">Почати спринт</button>
@@ -200,9 +201,11 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const TIERS = ['Select', 'Silver', 'Gold', 'Platinum', 'Diamond'];
 const lvlName = (n) => TIERS[Math.min(TIERS.length - 1, n - 1)] + (n > TIERS.length ? ' +' + (n - TIERS.length) : '');
-const NAMES = ['Anzhela Bazalinska', 'Bohdan Predchuk', 'Dmitriy Ryzhko', 'Olha Laba', 'Roman Kovban', 'Tetiana Shokhanova', 'Vita Romanenko', 'Vladyslav Hurskyi', 'Yevhenii Kovalenko'];
+const NAMES = ['Anzhela Bazalinska', 'Bohdan Predchuk', 'Dmitriy Ryzhko', 'Olha Laba', 'Roman Kovban', 'Vita Romanenko', 'Vladyslav Hurskyi', 'Yevhenii Kovalenko'];
 const COLORS = [0xe4572e, 0x2e86de, 0xf2c14e, 0x8e44ad, 0x16a085, 0xe84393, 0x34495e, 0xd35400, 0x00b894, 0x6c5ce7, 0xc0392b, 0x0984e3];
-const BOSS_NAME = 'Iryna Mosiiuk', HERO_NAME = 'Oleh Stupak', PAY_NAME = 'Vitalii Motorko';
+const BOSS_NAME = 'Iryna Mosiiuk', HERO_NAME = 'Oleh Stupak', PAY_NAME = 'Vitalii Motorko', TAN_NAME = 'Tetiana Shokhanova';
+let DOOR_X = 0;
+const isDone = (d) => d.state === 'seat' || d.state === 'home';
 const first = (n) => String(n).split(' ')[0];
 let roster = NAMES.slice();
 const shuffle = () => { roster = NAMES.slice(); for (let i = roster.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [roster[i], roster[j]] = [roster[j], roster[i]]; } };
@@ -289,7 +292,7 @@ function setPause(on) {
   const shift = now - (G.pausedAt || now); G.paused = false;
   devs.forEach((d) => { ['sitUntil', 'barUntil', 'boardUntil', 'nextInk'].forEach((k) => { if (isFinite(d[k])) d[k] += shift; }); });
   if (BOSS.active) BOSS.until += shift;
-  DOL.next += shift; EUR.next += shift; PAY.next += shift;
+  DOL.next += shift; EUR.next += shift; PAY.next += shift; TAN.next += shift;
   if (G.state === 'play') { musicStart(); flash('Гра триває'); }
 }
 function drawer(open) {
@@ -544,6 +547,7 @@ function goBar(d) {
   sendRunning(d); d.state = 'tobar'; d.spot = sp; sp.who = d; d.tx = sp.x; d.tz = sp.z;
   return true;
 }
+function checkDone() { if (G.state === 'play' && devs.length && devs.every(isDone)) levelDone(); }
 function seat(d, desk) {
   d.state = 'seat'; d.desk = desk; desk.taken = d;
   d.g.position.set(desk.seatX, 0.05, desk.seatZ); d.g.rotation.y = Math.PI;
@@ -551,7 +555,7 @@ function seat(d, desk) {
   desk.screenMat.emissiveIntensity = 0.9;
   d.sitUntil = G.restless ? performance.now() + (6000 + Math.random() * 7000) / G.restless : Infinity;
   G.score += 10 * G.level; hud();
-  if (devs.every((x) => x.state === 'seat')) levelDone();
+  checkDone();
 }
 function flash(text) { const m = $('msg'); m.textContent = text; m.classList.remove('show'); void m.offsetWidth; m.classList.add('show'); }
 function hud() {
@@ -559,7 +563,7 @@ function hud() {
   $('hScore').textContent = String(G.score);
   $('hTime').textContent = Math.max(0, Math.ceil(G.time)) + ' с';
   $('pTime').classList.toggle('warn', G.time <= 10 && G.state === 'play');
-  $('hSeat').textContent = `${devs.filter((d) => d.state === 'seat').length}/${devs.length}`;
+  $('hSeat').textContent = `${devs.filter(isDone).length}/${devs.length}`;
 }
 
 function startLevel() {
@@ -587,7 +591,7 @@ function levelDone() {
 }
 function gameOver() {
   G.state = 'over'; if (G.held) G.held = null; sfx.over(); musicStop(); resetBonus();
-  const seated = devs.filter((d) => d.state === 'seat').length;
+  const seated = devs.filter(isDone).length;
   $('oTxt').textContent = `Рівень ${G.level} (${lvlName(G.level)}), за кодом ${seated} з ${devs.length}.`;
   $('oScore').textContent = String(G.score);
   $('oSave').textContent = ''; $('oSave').className = 'small';
@@ -607,7 +611,7 @@ if (renderer) {
     if (!hits.length) return;
     let o = hits[0].object; while (o && !o.userData.dev) o = o.parent;
     const d = o && o.userData.dev; if (!d) return;
-    if (d.state === 'seat' || d.state === 'carried') return;
+    if (['seat', 'carried', 'talk', 'gohome', 'home'].includes(d.state)) return;
     if (d.spot) { d.spot.who = null; d.spot = null; } d.cup.visible = false; sfx.grab();
     G.held = d; d.state = 'held'; d.g.rotation.y = 0; cv.classList.add('hold');
     try { cv.setPointerCapture(e.pointerId); } catch {}
@@ -699,7 +703,7 @@ function updateEuro(dt, now) {
   EUR.g.rotation.y += dt * 7;
 }
 function heroSmash() {
-  const free = devs.filter((d) => d.state !== 'seat' && d.state !== 'held' && !desks[d.i].taken);
+  const free = devs.filter((d) => !['seat', 'held', 'talk', 'gohome', 'home'].includes(d.state) && !desks[d.i].taken);
   const want = Math.min(free.length, Math.ceil(devs.length * 0.7));
   free.sort(() => Math.random() - 0.5).slice(0, want).forEach((d) => {
     if (BOSS.carry === d) BOSS.carry = null;
@@ -783,16 +787,84 @@ function updatePay(dt, now) {
     if (walk(desk.seatX + 0.7, desk.seatZ + 0.5, 3.2) < 0.15) {
       d.paid = true; PAY.given++; PAY.target = null; PAY.t = 0;
       const b = 15 * G.level; G.score += b; hud(); sfx.cash();
-      if (d.sitUntil !== Infinity) d.sitUntil += 9000;
-      popAt(desk.seatX, 2.5, desk.seatZ, `премія +${b}`, 0x2ecc71);
+      const keep = G.level >= 3;
+      if (keep) d.sitUntil = Infinity; else if (d.sitUntil !== Infinity) d.sitUntil += 9000;
+      popAt(desk.seatX, 2.5, desk.seatZ, keep ? `премія +${b}, сидить до кінця` : `премія +${b}`, 0x2ecc71);
     }
     return;
   }
   if (PAY.phase === 'leave') { if (walk(-FW / 2 + 0.4, DOOR.z, 3.8) < 0.1) { PAY.phase = 'off'; PAY.g.visible = false; DOOR.want = 0; PAY.next = now + 16000 + Math.random() * 9000; } }
 }
 
+/* ---------- boss Tetiana: day off ---------- */
+const TAN = { g: null, phase: 'off', t: 0, next: 0, target: null, bubble: null };
+function buildTan() {
+  DOOR_X = -FW / 2 + 0.3;
+  const g = new T.Group();
+  const body = new T.Mesh(new T.CylinderGeometry(0.26, 0.36, 0.78, 8), mat(0xe84393)); body.position.y = 1.02;
+  const head = new T.Mesh(new T.SphereGeometry(0.23, 12, 10), mat(0xf1c7a3, { flatShading: false })); head.position.y = 1.62;
+  const hair = new T.Mesh(new T.SphereGeometry(0.25, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.7), mat(0xc0843d)); hair.position.y = 1.64;
+  const back = new T.Mesh(new T.BoxGeometry(0.42, 0.5, 0.12), hair.material); back.position.set(0, 1.42, -0.16);
+  const legL = new T.Group(), legR = new T.Group();
+  [legL, legR].forEach((lg, k) => { const l = new T.Mesh(new T.BoxGeometry(0.13, 0.64, 0.13), mat(0x2d3436)); l.position.y = -0.32; lg.add(l); lg.position.set(k ? 0.11 : -0.11, 0.68, 0); });
+  const board = new T.Mesh(new T.BoxGeometry(0.3, 0.4, 0.03), mat(0xffffff)); board.position.set(0.36, 1.05, 0.12); board.rotation.x = -0.4;
+  const clip = new T.Mesh(new T.BoxGeometry(0.12, 0.05, 0.04), mat(0x95a5a6)); clip.position.set(0.36, 1.25, 0.06);
+  const nt = tag(first(TAN_NAME) + ' · day off', 0xe84393, 2.1); nt.position.y = 2.4;
+  [body, head].forEach((m) => { m.castShadow = true; });
+  g.add(body, head, hair, back, legL, legR, board, clip, nt); g.scale.setScalar(1.15); g.visible = false; scene.add(g);
+  const bubble = tag('Day off! 🏖', 0xf2c14e, 1.9); bubble.visible = false; scene.add(bubble);
+  Object.assign(TAN, { g, legL, legR, bubble });
+}
+function tanReset() {
+  if (!TAN.g) return;
+  if (TAN.target && TAN.target.state === 'talk') sendRunning(TAN.target);
+  TAN.phase = 'off'; TAN.g.visible = false; TAN.bubble.visible = false; TAN.target = null;
+  TAN.next = performance.now() + 12000 + Math.random() * 8000;
+}
+const tanCand = () => devs.filter((d) => ['run', 'tobar', 'bar', 'toboard', 'board'].includes(d.state) && BOSS.carry !== d);
+function updateTan(dt, now) {
+  if (!TAN.g) return;
+  if (TAN.phase === 'off') {
+    if (G.state === 'play' && G.level >= 4 && now > TAN.next && tanCand().length > 1) {
+      TAN.phase = 'enter'; TAN.t = 0; TAN.target = null; TAN.g.visible = true; TAN.g.position.set(DOOR_X, 0, DOOR.z); DOOR.want = 1;
+      flash('Tetiana роздає day off'); sfx.cash();
+    }
+    return;
+  }
+  TAN.t += dt; const p = TAN.g.position;
+  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const st = Math.min(dist, sp * dt); p.x += dx / dist * st; p.z += dz / dist * st; TAN.g.rotation.y = Math.atan2(dx, dz); const w = Math.sin(TAN.t * 12) * 0.5; TAN.legL.rotation.x = w; TAN.legR.rotation.x = -w; } return dist; };
+  if (TAN.phase === 'enter') {
+    if (TAN.t > 0.7) DOOR.want = 0;
+    const c = tanCand();
+    if (!TAN.target || !c.includes(TAN.target)) {
+      if (!c.length) { TAN.phase = 'leave'; return; }
+      c.sort((a, b) => Math.hypot(a.g.position.x - p.x, a.g.position.z - p.z) - Math.hypot(b.g.position.x - p.x, b.g.position.z - p.z));
+      TAN.target = c[0];
+    }
+    const d = TAN.target;
+    if (walk(d.g.position.x, d.g.position.z, 4.2) < 0.85) {
+      if (d.spot) { d.spot.who = null; d.spot = null; } d.cup.visible = false; d.body.rotation.z = 0;
+      d.state = 'talk'; d.g.rotation.y = Math.atan2(p.x - d.g.position.x, p.z - d.g.position.z);
+      TAN.g.rotation.y = Math.atan2(d.g.position.x - p.x, d.g.position.z - p.z);
+      TAN.phase = 'talk'; TAN.t = 0; TAN.bubble.visible = true; TAN.bubble.position.set((p.x + d.g.position.x) / 2, 3.0, (p.z + d.g.position.z) / 2);
+      TAN.legL.rotation.x = TAN.legR.rotation.x = 0; sfx.boss();
+    }
+    return;
+  }
+  if (TAN.phase === 'talk') {
+    TAN.bubble.position.y = 3.0 + Math.sin(TAN.t * 6) * 0.08;
+    if (TAN.t > 1.8) {
+      const d = TAN.target; TAN.bubble.visible = false; TAN.target = null;
+      if (d && d.state === 'talk') { d.state = 'gohome'; d.boost = 0; flash(`${d.name} іде додому: day off`); }
+      TAN.phase = 'leave';
+    }
+    return;
+  }
+  if (TAN.phase === 'leave') { if (walk(DOOR_X + 0.6, DOOR.z + 0.9, 3.6) < 0.1) { TAN.phase = 'off'; TAN.g.visible = false; TAN.next = now + 18000 + Math.random() * 10000; } }
+}
+
 function resetBonus() {
-  payResetAll(); devs.forEach((d) => { d.paid = false; });
+  payResetAll(); tanReset(); devs.forEach((d) => { d.paid = false; });
   if (HERO.g && HERO.phase !== 'off') { HERO.phase = 'off'; HERO.g.visible = false; HERO.hit = false; DOOR.want = 0; }
   if (EUR.g) { EUR.active = false; EUR.g.visible = false; EUR.next = performance.now() + 5000 + Math.random() * 5000; }
   if (!BOSS.g) return;
@@ -872,6 +944,14 @@ function loop(now) {
       } else if (d.state === 'bar') {
         d.cup.position.y = 1.2 + Math.max(0, Math.sin(d.t * 3)) * 0.28;
         if (now > d.barUntil) sendRunning(d);
+      } else if (d.state === 'gohome') {
+        const dx = DOOR_X - d.g.position.x, dz = DOOR.z - d.g.position.z, dist = Math.hypot(dx, dz);
+        if (dist < 0.25) { d.state = 'home'; d.g.visible = false; DOOR.want = 0; G.score += 5 * G.level; hud(); checkDone(); return; }
+        if (dist < 2) DOOR.want = 1;
+        const st = Math.min(dist, 2.6 * dt); d.g.position.x += dx / dist * st; d.g.position.z += dz / dist * st; d.g.rotation.y = Math.atan2(dx, dz);
+        const w = Math.sin(d.t * 10) * 0.5; d.legL.rotation.x = w; d.legR.rotation.x = -w;
+      } else if (d.state === 'talk') {
+        d.legL.rotation.x = d.legR.rotation.x = 0;
       } else if (d.state === 'carried') {
         const b = BOSS.g.position; d.g.position.set(b.x, 1.75, b.z);
         const w = Math.sin(d.t * 18) * 0.5; d.legL.rotation.x = w; d.legR.rotation.x = -w;
@@ -883,7 +963,7 @@ function loop(now) {
       }
       if (d.state !== 'held') d.g.rotation.z = 0;
     });
-    updateBoss(dt, now); updateDollar(dt, now); updateEuro(dt, now); updateHero(dt); updatePay(dt, now);
+    updateBoss(dt, now); updateDollar(dt, now); updateEuro(dt, now); updateHero(dt); updatePay(dt, now); updateTan(dt, now);
     if (G.state === 'play' && G.time <= 10 && Math.ceil(G.time) !== G.lastTick) { G.lastTick = Math.ceil(G.time); sfx.tick(); }
     hud();
     if (G.state === 'play' && G.time <= 0) gameOver();
@@ -941,7 +1021,7 @@ $('bStart').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 
 $('bNext').addEventListener('click', () => { G.level += 1; startLevel(); });
 $('bAgain').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; startLevel(); });
 
-if (renderer) { buildOffice(); buildDesks(6); buildBonus(); buildHero(); buildPay(); }
+if (renderer) { buildOffice(); buildDesks(6); buildBonus(); buildHero(); buildPay(); buildTan(); }
 else { $('sTxt').textContent = 'Цей браузер не показує 3D (WebGL), але рейтинг і дані працюють.'; $('bStart').disabled = true; }
 hud();
 requestAnimationFrame(loop);
