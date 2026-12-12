@@ -249,7 +249,7 @@ th:first-child,td:first-child{text-align:left}
     <h3>Рейтинг</h3>
     <ol class="board" id="board"></ol>
     <p class="empty" id="boardEmpty">Ще ніхто не грав. Стань першим.</p>
-    <p class="note">У рейтингу найкращий результат кожного гравця. 👑 пройшов фінальний 8-й рівень і переміг.</p>
+    <p class="note">У рейтингу найкращий результат кожного гравця. 👑 у того, хто на першому місці, якщо він пройшов фінальний 8-й рівень.</p>
   </div>
   <div>
     <h3>Eligible sales: історія оцінок</h3>
@@ -1133,10 +1133,10 @@ let boardRows = [];
 function drawBoard() {
   const ol = $('board'); ol.replaceChildren();
   $('boardEmpty').hidden = boardRows.length > 0;
-  boardRows.forEach((r) => {
+  boardRows.forEach((r, idx) => {
     const li = document.createElement('li'); if ((uid && r.id === uid) || (apiOk && r.name && r.name === store.get('mg-name'))) li.className = 'me';
     const n = document.createElement('span'); n.className = 'n';
-    if (r.won) { const c = document.createElement('i'); c.className = 'crown'; c.textContent = '👑'; c.title = 'Пройшов фінал і переміг'; c.setAttribute('aria-label', 'Переможець фіналу'); n.appendChild(c); }
+    if (idx === 0 && r.won) { const c = document.createElement('i'); c.className = 'crown'; c.textContent = '👑'; c.title = 'Перше місце і пройдений фінал'; c.setAttribute('aria-label', 'Корона: перше місце і пройдений фінал'); n.appendChild(c); }
     n.appendChild(document.createTextNode(r.name || 'Без імені'));
     const sm = document.createElement('small'); sm.textContent = `рівень ${r.level || 1}`; n.appendChild(sm);
     const s = document.createElement('span'); s.className = 's'; s.textContent = String(r.score);
