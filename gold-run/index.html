@@ -87,6 +87,7 @@ h3{font-size:20px;margin:0 0 10px}
 .board li:nth-child(1)::before{color:#c8960f}.board li:nth-child(2)::before{color:#8a99a6}.board li:nth-child(3)::before{color:#b0703a}
 .board .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board .n small{color:var(--muted);margin-left:6px}
+.board .crown{margin-right:6px;font-style:normal}
 .board .s{font-weight:700;font-variant-numeric:tabular-nums}
 .board li.me{background:light-dark(rgba(0,128,96,.08),rgba(149,242,193,.08));border-radius:8px}
 .hist{display:grid;gap:12px}
@@ -248,7 +249,7 @@ th:first-child,td:first-child{text-align:left}
     <h3>Рейтинг</h3>
     <ol class="board" id="board"></ol>
     <p class="empty" id="boardEmpty">Ще ніхто не грав. Стань першим.</p>
-    <p class="note">У рейтингу найкращий результат кожного гравця.</p>
+    <p class="note">У рейтингу найкращий результат кожного гравця. 👑 пройшов фінальний 8-й рівень і переміг.</p>
   </div>
   <div>
     <h3>Eligible sales: історія оцінок</h3>
@@ -705,7 +706,7 @@ function levelDone() {
   $('ovLevel').hidden = false; $('bNext').focus();
 }
 function finalWin(bonus) {
-  G.score += FINAL_BONUS; hud(); musicStop();
+  G.won = true; G.score += FINAL_BONUS; hud(); musicStop();
   flash(`Oleh: БОНУС +${FINAL_BONUS}!`);
   const show = () => {
     G.state = 'over';
@@ -1134,7 +1135,9 @@ function drawBoard() {
   $('boardEmpty').hidden = boardRows.length > 0;
   boardRows.forEach((r) => {
     const li = document.createElement('li'); if ((uid && r.id === uid) || (apiOk && r.name && r.name === store.get('mg-name'))) li.className = 'me';
-    const n = document.createElement('span'); n.className = 'n'; n.textContent = r.name || 'Без імені';
+    const n = document.createElement('span'); n.className = 'n';
+    if (r.won) { const c = document.createElement('i'); c.className = 'crown'; c.textContent = '👑'; c.title = 'Пройшов фінал і переміг'; c.setAttribute('aria-label', 'Переможець фіналу'); n.appendChild(c); }
+    n.appendChild(document.createTextNode(r.name || 'Без імені'));
     const sm = document.createElement('small'); sm.textContent = `рівень ${r.level || 1}`; n.appendChild(sm);
     const s = document.createElement('span'); s.className = 's'; s.textContent = String(r.score);
     li.append(n, s); ol.appendChild(li);
@@ -1147,7 +1150,7 @@ $('fName').addEventListener('submit', async (e) => {
   store.set('mg-name', name);
   if (apiOk || !db || !uid) {
     try {
-      const d = await api('/score', { pid: pid(), name, score: G.score, level: G.level });
+      const d = await api('/score', { pid: pid(), name, score: G.score, level: G.level, won: !!G.won });
       apiOk = true; boardRows = d.top || []; drawBoard();
       setTimeout(() => drawer(true), 900);
       out.textContent = d.best > G.score ? `Ім'я оновлено. Твій рекорд ${d.best} більший, він і лишається в рейтингу.` : 'Збережено в рейтинг!';
@@ -1172,9 +1175,9 @@ $('fName').addEventListener('submit', async (e) => {
   } catch { out.textContent = 'Не збережено: у тебе немає права записувати в рейтинг. Попроси власника дати доступ «може взаємодіяти».'; out.className = 'small err'; }
 });
 
-$('bStart').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; startLevel(); });
+$('bStart').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; startLevel(); });
 $('bNext').addEventListener('click', () => { G.level += 1; startLevel(); });
-$('bAgain').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; startLevel(); });
+$('bAgain').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; startLevel(); });
 
 if (renderer) { buildOffice(); buildDesks(6); buildBonus(); buildHero(); buildPay(); buildTan(); }
 else { $('sTxt').textContent = 'Цей браузер не показує 3D (WebGL), але рейтинг і дані працюють.'; $('bStart').disabled = true; }
