@@ -121,7 +121,47 @@ th:first-child,td:first-child{text-align:left}
 .up{color:var(--g)}.dn{color:var(--bad)}
 .note{font-size:13px;color:var(--muted)}
 .empty{padding:14px;border:1px dashed var(--line);border-radius:12px;color:var(--muted)}
-@media(max-width:760px){.band{grid-template-columns:minmax(0,1fr)}.real{margin-left:0}.stage{height:78vh}}
+.tg .ico{font-style:normal}
+.box--rules{max-width:760px;text-align:left;position:relative;padding-top:clamp(18px,3vw,26px)}
+.box--rules h2{padding-right:48px}
+.box--rules h3{font-size:17px;margin:18px 0 8px}
+.box--rules .drawer__x{top:12px;right:12px}
+.stages{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.stages li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;align-items:start;padding:10px 12px;border-radius:14px;background:light-dark(rgba(0,128,96,.06),rgba(149,242,193,.06));border:1px solid var(--line)}
+.stages .num{grid-row:span 2;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:20px;background:var(--g);color:#fff;font-variant-numeric:tabular-nums}
+.stages li.fin{border-color:var(--gold);box-shadow:0 0 0 2px rgba(242,193,78,.3)}
+.stages li.fin .num{background:var(--gold);color:#3a2a00}
+.stages .t{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.stages .t b{font-size:16px}
+.stages .t span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stages .new{font-size:13px;line-height:1.4;color:var(--muted)}
+.stages .new b{color:var(--ink);font-weight:600}
+.box .lead2{margin:4px 0 0;font-size:13px;color:var(--muted)}
+@media(max-width:760px){
+  .band{grid-template-columns:minmax(0,1fr)}
+  .hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:max(8px,env(safe-area-inset-top)) 8px 0}
+  .pill{padding:4px 8px;border-radius:10px}
+  .pill .l{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill .v{font-size:15px}
+  .real{margin-left:0;grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .boss{grid-column:1/-1}
+  .ctl{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));justify-content:space-between;flex-wrap:nowrap;gap:6px}
+  .tg{min-height:44px;padding:0 10px;font-size:13px}
+  .tg .txt{display:none}
+  .tg .ico{font-size:18px}
+  .tg--main .txt{display:inline}
+  .tg--main{flex:1 1 auto}
+  .msg{top:30%;font-size:17px;white-space:normal;text-align:center;max-width:calc(100vw - 32px);border-radius:16px}
+  .ov{padding:10px;padding-top:max(10px,env(safe-area-inset-top))}
+  .box{border-radius:18px;padding:18px 16px}
+  .box h1,.box h2{font-size:26px}
+  .box .big{font-size:32px;margin-bottom:8px}
+  .box .lead{font-size:14px}
+  .row .btn{flex:1 1 100%}
+  .stages li{grid-template-columns:38px minmax(0,1fr);padding:9px 10px;gap:2px 10px}
+  .stages .num{width:38px;height:38px;font-size:17px}
+}
+@media(max-height:500px){.stage{min-height:0}.hud{padding:6px 8px;gap:6px}.pill{padding:3px 8px}.pill .l{font-size:10px}.pill .v{font-size:15px}.ctl{bottom:6px;right:8px}.tg{min-height:38px}.tg .txt{display:none}.tg .ico{font-size:17px}.tg--main .txt{display:inline}.ov{padding:8px}.box{padding:14px 16px}.box h1,.box h2{font-size:22px}.box .big{font-size:28px}}
 @media(prefers-reduced-motion:reduce){.msg.show{animation:none;opacity:1}.bar i{transition:none}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
@@ -138,7 +178,7 @@ th:first-child,td:first-child{text-align:left}
     <div class="pill real"><span class="l">Eligible sales до Gold</span><span class="v" id="hReal">…</span></div>
   </div>
   <div class="msg" id="msg"></div>
-  <div class="ctl"><button class="tg tg--main" id="bDrawer" type="button" aria-controls="drawer" aria-expanded="false">🏆 Рейтинг та історія</button><button class="tg" id="bSnd" type="button" aria-pressed="true">Звук: увімк.</button><button class="tg" id="bMus" type="button" aria-pressed="true">Музика: увімк.</button></div>
+  <div class="ctl"><button class="tg tg--main" id="bDrawer" type="button" aria-controls="drawer" aria-expanded="false"><i class="ico" aria-hidden="true">🏆</i> <span class="txt">Рейтинг та історія</span></button><button class="tg" id="bRules" type="button" aria-controls="ovRules" aria-label="Правила та етапи"><i class="ico" aria-hidden="true">📖</i> <span class="txt">Правила</span></button><button class="tg" id="bSnd" type="button" aria-pressed="true"><i class="ico" aria-hidden="true">🔊</i> <span class="txt">Звук: увімк.</span></button><button class="tg" id="bMus" type="button" aria-pressed="true"><i class="ico" aria-hidden="true">🎵</i> <span class="txt">Музика: увімк.</span></button></div>
 
   <div class="ov" id="ovStart">
     <div class="box">
@@ -149,8 +189,19 @@ th:first-child,td:first-child{text-align:left}
       <div class="big" id="sNum">…</div>
       <div class="bar"><i id="sBar"></i></div>
       <div class="small" id="sTxt">Завантажую дані…</div>
-      <p class="small" style="margin:6px 0 0"><b>8 рівнів.</b> Пройдеш 8-й, фінальний: Oleh вручає БОНУС +2000 і ти дійшов до Gold.</p>
-      <ol class="how">
+      <p class="lead2"><b>8 рівнів.</b> Пройдеш фінальний: Oleh вручає БОНУС +2000 і ти дійшов до Gold.</p>
+      <div class="row"><button class="btn" id="bStart" type="button">Почати спринт</button><button class="btn ghost" id="bRules1" type="button">📖 Правила та етапи</button></div>
+    </div>
+  </div>
+
+
+  <div class="ov" id="ovRules" hidden role="dialog" aria-modal="true" aria-labelledby="rTitle">
+    <div class="box box--rules">
+      <button class="drawer__x" id="bRulesX" type="button" aria-label="Закрити правила">×</button>
+      <h2 id="rTitle">Правила та етапи</h2>
+      <h3>Як грати</h3>
+      <p class="lead2">Програмісти бігають по офісу. Натисни на когось і тягни (мишкою або пальцем) до його столу: ім'я і колір на столі такі самі, як над головою. Посади всіх до кінця таймера, і рівень пройдено.</p>
+      <ol class="how" id="howList">
         <li><i>⏱</i><span><b>Усі за столами</b> до кінця таймера: бонус і новий рівень, далі швидше.</span></li>
         <li><i>🍹</i><span><b>Бар і дошка:</b> туди тікають. Забирай звідти теж.</span></li>
         <li><i>$</i><span><b>Злови долар:</b> бос Iryna 8 с сама саджає втікачів.</span></li>
@@ -158,7 +209,10 @@ th:first-child,td:first-child{text-align:left}
         <li><i>🏖</i><span><b>Tetiana (з 4 рівня)</b> заходить з day off. Клікни по ній, поки вона чекає: вона відпустить одного додому, і садити треба на одного менше. Не клікнеш, піде ні з чим.</span></li>
         <li><i>€</i><span><b>Червоне € (з 3 рівня):</b> Oleh з битою саджає 70% команди. Раз за гру.</span></li>
       </ol>
-      <button class="btn" id="bStart" type="button">Почати спринт</button>
+      <h3>Етапи</h3>
+      <ol class="stages" id="stages"></ol>
+      <p class="lead2">Бонус за рівень: 50 × рівень + секунди, що лишились, × рівень. Час закінчився, а хтось не за столом: дедлайн зірвано, рахунок можна зберегти в рейтинг.</p>
+      <div class="row"><button class="btn" id="bRulesOk" type="button">Зрозуміло</button></div>
     </div>
   </div>
 
@@ -206,7 +260,7 @@ th:first-child,td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="application/json" id="seed">
-[{"id": "2026-12-09", "gold_sales": 4772898.3, "gold_required": 5000000, "gold_stores": 6}, {"id": "2026-12-10", "gold_sales": 4790417.42, "gold_required": 5000000, "gold_stores": 6}]
+[{"id": "2026-12-09", "gold_sales": 4772898.3, "gold_required": 5000000, "gold_stores": 6}, {"id": "2026-12-10", "gold_sales": 4790417.42, "gold_required": 5000000, "gold_stores": 6}, {"id": "2026-12-11", "gold_sales": 4804653.57, "gold_required": 5000000, "gold_stores": 6}]
 </script>
 <script>
 {
@@ -300,8 +354,8 @@ function musicStart() {
   }, 30);
 }
 function musicStop() { clearInterval(MUS.timer); MUS.timer = null; }
-function setSnd(on) { SND.on = on; store.set('mg-sound', on ? '1' : '0'); if (SND.master) SND.master.gain.value = on ? 0.6 : 0; $('bSnd').textContent = on ? 'Звук: увімк.' : 'Звук: вимк.'; $('bSnd').setAttribute('aria-pressed', String(on)); }
-function setMus(on) { SND.mus = on; store.set('mg-music', on ? '1' : '0'); if (SND.music) SND.music.gain.value = on ? 1 : 0; $('bMus').textContent = on ? 'Музика: увімк.' : 'Музика: вимк.'; $('bMus').setAttribute('aria-pressed', String(on)); }
+function setSnd(on) { SND.on = on; store.set('mg-sound', on ? '1' : '0'); if (SND.master) SND.master.gain.value = on ? 0.6 : 0; $('bSnd').querySelector('.txt').textContent = on ? 'Звук: увімк.' : 'Звук: вимк.'; $('bSnd').querySelector('.ico').textContent = on ? '🔊' : '🔇'; $('bSnd').setAttribute('aria-label', on ? 'Звук увімкнено' : 'Звук вимкнено'); $('bSnd').setAttribute('aria-pressed', String(on)); }
+function setMus(on) { SND.mus = on; store.set('mg-music', on ? '1' : '0'); if (SND.music) SND.music.gain.value = on ? 1 : 0; $('bMus').querySelector('.txt').textContent = on ? 'Музика: увімк.' : 'Музика: вимк.'; $('bMus').setAttribute('aria-label', on ? 'Музика увімкнена' : 'Музика вимкнена'); $('bMus').setAttribute('aria-pressed', String(on)); }
 function setPause(on) {
   if (!!G.paused === on) return;
   const now = performance.now();
@@ -318,9 +372,45 @@ function drawer(open) {
   $('bDrawer').setAttribute('aria-expanded', String(open));
   if (open) $('bClose').focus(); else $('bDrawer').focus();
 }
-$('bDrawer').addEventListener('click', () => drawer(!$('drawer').classList.contains('open')));
+$('bDrawer').addEventListener('click', () => { if (!$('ovRules').hidden) rules(false); drawer(!$('drawer').classList.contains('open')); });
+let rulesFrom = null;
+function rules(open) {
+  const ov = $('ovRules');
+  if (open) {
+    if ($('drawer').classList.contains('open')) drawer(false);
+    rulesFrom = document.activeElement; buildStages();
+    if (G.state === 'play') setPause(true);
+    ov.hidden = false; ov.scrollTop = 0; $('bRulesOk').focus({ preventScroll: true });
+  } else {
+    ov.hidden = true;
+    if (G.state === 'play' && !$('drawer').classList.contains('open')) setPause(false);
+    if (rulesFrom && rulesFrom.focus) rulesFrom.focus();
+  }
+}
+function buildStages() {
+  const list = $('stages'); if (list.childElementCount) return;
+  const news = {
+    1: 'Знайомство: хто сів, той сидить до кінця рівня.',
+    2: '<b>З цього рівня сидячі встають</b> і тікають до бару чи дошки. Приходить <b>Vitalii</b> з преміями.',
+    3: 'Премія тримає за столом до кінця рівня. З’являється <b>червоне €</b>: злови, і Oleh з битою посадить 70% команди (раз за гру).',
+    4: 'Заходить <b>Tetiana</b> з day off. Клікни по ній, поки чекає: відпустить одного додому.',
+    5: 'Ще швидше і частіше встають з-за столів.',
+    6: 'Уся команда в офісі: 8 програмістів.',
+    7: 'Те саме, але швидше і з меншим запасом часу.',
+    8: 'Фінал. Пройдеш: Oleh вручає <b>БОНУС +2000</b>, і ти дійшов до Gold.'
+  };
+  for (let L = 1; L <= FINAL; L++) {
+    const count = Math.min(NAMES.length, 2 + L), time = 30 + 6 * count - Math.min(15, 2 * (L - 1));
+    const li = document.createElement('li'); if (L === FINAL) li.className = 'fin';
+    li.innerHTML = `<span class="num">${L}</span><div class="t"><b>${lvlName(L)}</b><span>${count} програмістів · ${time} с</span></div><div class="new">${news[L] || ''}</div>`;
+    list.appendChild(li);
+  }
+}
+['bRules', 'bRules1'].forEach((id) => $(id).addEventListener('click', () => rules(true)));
+['bRulesX', 'bRulesOk'].forEach((id) => $(id).addEventListener('click', () => rules(false)));
+$('ovRules').addEventListener('click', (e) => { if (e.target === $('ovRules')) rules(false); });
 $('bClose').addEventListener('click', () => drawer(false));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('drawer').classList.contains('open')) drawer(false); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (!$('ovRules').hidden) rules(false); else if ($('drawer').classList.contains('open')) drawer(false); });
 $('bSnd').addEventListener('click', () => { audio(); setSnd(!SND.on); });
 $('bMus').addEventListener('click', () => { audio(); setMus(!SND.mus); });
 setSnd(SND.on); setMus(SND.mus);
@@ -484,8 +574,15 @@ function buildOffice() {
   const size = () => {
     const r = cv.getBoundingClientRect(); if (!r.width) return;
     renderer.setSize(r.width, r.height, false); cam.aspect = r.width / r.height;
-    const k = cam.aspect < 1 ? 1.55 : cam.aspect < 1.4 ? 1.2 : 1;
-    cam.position.set(0, 13.5 * k, 10.5 * k); cam.lookAt(0, 0, 0.4); cam.updateProjectionMatrix();
+    if (cam.aspect < 0.8) {
+      // phone held upright: look along the long side so the whole office (door and bar too) fits the screen
+      const R = Math.min(40, (FD / 2 + 0.6) / (Math.tan(T.MathUtils.degToRad(cam.fov / 2)) * cam.aspect));
+      cam.position.set(R * 0.614, R * 0.789, 0.4); cam.lookAt(-0.3, 0, 0.4);
+    } else {
+      const k = cam.aspect < 1 ? 1.55 : cam.aspect < 1.4 ? 1.2 : 1;
+      cam.position.set(0, 13.5 * k, 10.5 * k); cam.lookAt(0, 0, 0.4);
+    }
+    cam.updateProjectionMatrix();
   };
   new ResizeObserver(size).observe(cv); size();
 }
@@ -593,7 +690,7 @@ function startLevel() {
   G.time = 30 + 6 * count - Math.min(15, 2 * (G.level - 1));
   if (scene) for (let i = 0; i < count; i++) { const d = makeDev(i); const [x, z] = aislePoint(); d.g.position.set(x, 0, z); sendRunning(d); devs.push(d); }
   G.state = 'play'; G.held = null; G.last = performance.now();
-  ['ovStart', 'ovLevel', 'ovOver'].forEach((id) => { $(id).hidden = true; });
+  ['ovStart', 'ovLevel', 'ovOver', 'ovRules'].forEach((id) => { $(id).hidden = true; });
   BAR_SPOTS.concat(BOARD_SPOTS).forEach((b) => { b.who = null; }); if (G.level === 1) { G.heroUsed = false; clearBoard(); } resetBonus(); G.lastTick = null; musicStart();
   hud(); flash(`Рівень ${G.level}: ${lvlName(G.level)}`);
 }
