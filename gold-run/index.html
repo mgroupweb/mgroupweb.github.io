@@ -155,7 +155,7 @@ th:first-child,td:first-child{text-align:left}
         <li><i>🍹</i><span><b>Бар і дошка:</b> туди тікають. Забирай звідти теж.</span></li>
         <li><i>$</i><span><b>Злови долар:</b> бос Iryna 8 с сама саджає втікачів.</span></li>
         <li><i>💼</i><span><b>Vitalii (з 2 рівня)</b> роздає премії тим, хто сидить. З 3 рівня з премією сидять до кінця. Клікни по ньому: премія й тобі.</span></li>
-        <li><i>🏖</i><span><b>Tetiana (з 4 рівня)</b> дає комусь day off: він іде додому, і садити треба на одного менше.</span></li>
+        <li><i>🏖</i><span><b>Tetiana (з 4 рівня)</b> заходить з day off. Клікни по ній, поки вона чекає: вона відпустить одного додому, і садити треба на одного менше. Не клікнеш, піде ні з чим.</span></li>
         <li><i>€</i><span><b>Червоне € (з 3 рівня):</b> Oleh з битою саджає 70% команди. Раз за гру.</span></li>
       </ol>
       <button class="btn" id="bStart" type="button">Почати спринт</button>
@@ -641,6 +641,7 @@ if (renderer) {
     if (G.state !== 'play' || G.paused) return;
     setPtr(e);
     if (EUR.active && ray.intersectObject(EUR.g, true).length) { catchEuro(); return; }
+    if ((TAN.phase === 'enter' || TAN.phase === 'wait') && ray.intersectObject(TAN.hit, false).length) { tanGo(); return; }
     if (PAY.phase !== 'off' && !PAY.tipped && ray.intersectObject(PAY.hit, false).length) { tipPlayer(); return; }
     if (DOL.active && ray.intersectObject(DOL.g, true).length) { catchDollar(); return; }
     const hits = ray.intersectObjects(devs.map((d) => d.g), true);
@@ -845,7 +846,7 @@ function updatePay(dt, now) {
 }
 
 /* ---------- boss Tetiana: day off ---------- */
-const TAN = { g: null, phase: 'off', t: 0, next: 0, target: null, bubble: null };
+const TAN = { g: null, phase: 'off', t: 0, next: 0, target: null, bubble: null, ask: null, hit: null };
 function buildTan() {
   DOOR_X = -FW / 2 + 0.3;
   const g = new T.Group();
@@ -860,29 +861,38 @@ function buildTan() {
   const nt = tag(first(TAN_NAME) + ' · day off', 0xe84393, 2.1); nt.position.y = 2.4;
   [body, head].forEach((m) => { m.castShadow = true; });
   g.add(body, head, hair, back, legL, legR, board, clip, nt); g.scale.setScalar(1.15); g.visible = false; scene.add(g);
+  const hit = new T.Mesh(new T.CylinderGeometry(0.8, 0.8, 2.2, 10), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.y = 1.1; g.add(hit);
+  const ask = tag('Клікни: day off 🏖', 0xf2c14e, 2.3); ask.position.y = 3.0; ask.visible = false; g.add(ask);
   const bubble = tag('Day off! 🏖', 0xf2c14e, 1.9); bubble.visible = false; scene.add(bubble);
-  Object.assign(TAN, { g, legL, legR, bubble });
+  Object.assign(TAN, { g, legL, legR, bubble, ask, hit });
 }
 function tanReset() {
   if (!TAN.g) return;
   if (TAN.target && TAN.target.state === 'talk') sendRunning(TAN.target);
-  TAN.phase = 'off'; TAN.g.visible = false; TAN.bubble.visible = false; TAN.target = null;
+  TAN.phase = 'off'; TAN.g.visible = false; TAN.bubble.visible = false; TAN.ask.visible = false; TAN.target = null;
   TAN.next = performance.now() + 12000 + Math.random() * 8000;
 }
+function tanGo() { TAN.phase = 'go'; TAN.t = 1; TAN.target = null; TAN.ask.visible = false; sfx.cash(); flash('Tetiana шукає, кого відпустити'); }
 const tanCand = () => devs.filter((d) => ['run', 'tobar', 'bar', 'toboard', 'board'].includes(d.state) && BOSS.carry !== d);
 function updateTan(dt, now) {
   if (!TAN.g) return;
   if (TAN.phase === 'off') {
     if (G.state === 'play' && G.level >= 4 && now > TAN.next && tanCand().length > 1) {
       TAN.phase = 'enter'; TAN.t = 0; TAN.target = null; TAN.g.visible = true; TAN.g.position.set(DOOR_X, 0, DOOR.z); DOOR.want = 1;
-      flash('Tetiana роздає day off'); sfx.cash();
+      flash('Tetiana з day off: клікни по ній'); sfx.cash();
     }
     return;
   }
   TAN.t += dt; const p = TAN.g.position;
   const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const st = Math.min(dist, sp * dt); p.x += dx / dist * st; p.z += dz / dist * st; TAN.g.rotation.y = Math.atan2(dx, dz); const w = Math.sin(TAN.t * 12) * 0.5; TAN.legL.rotation.x = w; TAN.legR.rotation.x = -w; } return dist; };
-  if (TAN.phase === 'enter') {
+  if (TAN.phase === 'enter' || TAN.phase === 'wait') {
     if (TAN.t > 0.7) DOOR.want = 0;
+    if (TAN.phase === 'enter') { if (walk(DOOR_X + 2.2, DOOR.z - 0.4, 3.6) < 0.1) { TAN.phase = 'wait'; TAN.t = 0; TAN.ask.visible = true; TAN.legL.rotation.x = TAN.legR.rotation.x = 0; } return; }
+    TAN.ask.position.y = 3.0 + Math.sin(TAN.t * 6) * 0.08;
+    if (TAN.t > 6) { TAN.ask.visible = false; TAN.phase = 'leave'; flash('Tetiana пішла: day off ніхто не взяв'); }
+    return;
+  }
+  if (TAN.phase === 'go') {
     const c = tanCand();
     if (!TAN.target || !c.includes(TAN.target)) {
       if (!c.length) { TAN.phase = 'leave'; return; }
