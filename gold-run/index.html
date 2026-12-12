@@ -138,6 +138,15 @@ th:first-child,td:first-child{text-align:left}
 .stages .new{font-size:13px;line-height:1.4;color:var(--muted)}
 .stages .new b{color:var(--ink);font-weight:600}
 .box .lead2{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.quiz-q{font-size:clamp(19px,3.4vw,24px);font-weight:700;color:var(--ink);line-height:1.25;margin:6px 0 14px}
+.quiz-who{display:inline-block;font-size:13px;font-weight:600;color:#3a2a00;background:var(--gold);border-radius:999px;padding:3px 12px;margin-bottom:8px}
+.quiz-a{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
+.quiz-a button{min-height:52px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;text-align:center;line-height:1.25}
+.quiz-a button:hover{border-color:var(--g)}
+.quiz-a button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.quiz-a button.right{border-color:var(--g);background:light-dark(#d9f5e8,#12372a);color:var(--g)}
+.quiz-a button.wrong{border-color:var(--bad);background:light-dark(#ffe1dc,#3a1510);color:var(--bad)}
+.quiz-a button:disabled{cursor:default}
 @media(max-width:760px){
   .band{grid-template-columns:minmax(0,1fr)}
   .hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:max(8px,env(safe-area-inset-top)) 8px 0}
@@ -190,7 +199,7 @@ th:first-child,td:first-child{text-align:left}
       <div class="big" id="sNum">…</div>
       <div class="bar"><i id="sBar"></i></div>
       <div class="small" id="sTxt">Завантажую дані…</div>
-      <p class="lead2"><b>8 рівнів.</b> Пройдеш фінальний: Oleh вручає БОНУС +2000 і ти дійшов до Gold.</p>
+      <p class="lead2"><b>8 рівнів.</b> На фіналі бос Oleh питає про Mgroup: відповіси правильно, отримаєш БОНУС +2000 і Gold.</p>
       <div class="row"><button class="btn" id="bStart" type="button">Почати спринт</button><button class="btn ghost" id="bRules1" type="button">📖 Правила та етапи</button></div>
     </div>
   </div>
@@ -214,6 +223,16 @@ th:first-child,td:first-child{text-align:left}
       <ol class="stages" id="stages"></ol>
       <p class="lead2">Бонус за рівень: 50 × рівень + секунди, що лишились, × рівень. Час закінчився, а хтось не за столом: дедлайн зірвано, рахунок можна зберегти в рейтинг.</p>
       <div class="row"><button class="btn" id="bRulesOk" type="button">Зрозуміло</button></div>
+    </div>
+  </div>
+
+  <div class="ov" id="ovQuiz" hidden role="dialog" aria-modal="true" aria-labelledby="qText">
+    <div class="box">
+      <span class="quiz-who">Бос Oleh: фінальне питання</span>
+      <p class="lead2" style="margin:0 0 4px">Відповіси правильно: перемога, БОНУС +2000 і Gold.</p>
+      <p class="quiz-q" id="qText"></p>
+      <div class="quiz-a" id="qAns"></div>
+      <p class="small" id="qRes" aria-live="polite" style="margin-top:10px"></p>
     </div>
   </div>
 
@@ -398,7 +417,7 @@ function buildStages() {
     5: 'Ще швидше і частіше встають з-за столів.',
     6: 'Уся команда в офісі: 8 програмістів.',
     7: 'Те саме, але швидше і з меншим запасом часу.',
-    8: 'Фінал. Пройдеш: Oleh вручає <b>БОНУС +2000</b>, і ти дійшов до Gold.'
+    8: 'Фінал. Посадиш усіх, і бос <b>Oleh поставить питання про Mgroup</b> (щоразу інше). Правильна відповідь: <b>БОНУС +2000</b> і Gold. Неправильна: фінал не зараховано.'
   };
   for (let L = 1; L <= FINAL; L++) {
     const count = Math.min(NAMES.length, 2 + L), time = 30 + 6 * count - Math.min(15, 2 * (L - 1));
@@ -691,7 +710,7 @@ function startLevel() {
   G.time = 30 + 6 * count - Math.min(15, 2 * (G.level - 1));
   if (scene) for (let i = 0; i < count; i++) { const d = makeDev(i); const [x, z] = aislePoint(); d.g.position.set(x, 0, z); sendRunning(d); devs.push(d); }
   G.state = 'play'; G.held = null; G.last = performance.now();
-  ['ovStart', 'ovLevel', 'ovOver', 'ovRules'].forEach((id) => { $(id).hidden = true; });
+  ['ovStart', 'ovLevel', 'ovOver', 'ovRules', 'ovQuiz'].forEach((id) => { $(id).hidden = true; });
   BAR_SPOTS.concat(BOARD_SPOTS).forEach((b) => { b.who = null; }); if (G.level === 1) { G.heroUsed = false; clearBoard(); } resetBonus(); G.lastTick = null; musicStart();
   hud(); flash(`Рівень ${G.level}: ${lvlName(G.level)}`);
 }
@@ -699,11 +718,55 @@ function levelDone() {
   G.state = 'pause';
   const bonus = 50 * G.level + Math.ceil(G.time) * G.level;
   G.score += bonus; hud(); sfx.level(); resetBonus();
-  if (G.level >= FINAL) { finalWin(bonus); return; }
+  if (G.level >= FINAL) { askQuiz(bonus); return; }
   $('lTitle').textContent = `Реліз ${lvlName(G.level)} задеплоєно!`;
   $('lTxt').textContent = `Усі ${devs.length} за кодом. Бонус +${bonus}. Далі вони бігатимуть швидше.`;
   $('lScore').textContent = String(G.score);
   $('ovLevel').hidden = false; $('bNext').focus();
+}
+const QUIZ = [
+  { q: 'З якого року працює агенція Mgroup?', a: '2015', o: ['2012', '2015', '2018', '2020'] },
+  { q: 'На скількох e-commerce платформах спеціалізується агенція?', a: '1 (виключно Shopify та Shopify Plus)', o: ['1 (виключно Shopify та Shopify Plus)', '2 (Shopify і WooCommerce)', '3', '5'] },
+  { q: 'З якого року агенція Mgroup є офіційним партнером Shopify?', a: '2016', o: ['2014', '2016', '2019', '2021'] },
+  { q: 'У якому місті розташований головний офіс агенції Mgroup?', a: 'Житомир, Україна', o: ['Київ, Україна', 'Житомир, Україна', 'Львів, Україна', 'Варшава, Польща'] },
+  { q: 'На ринки скількох регіонів світу орієнтовані послуги компанії (США, Канада, Велика Британія, ЄС)?', a: '4', o: ['2', '3', '4', '5'] }
+];
+const mix = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function nextQuiz() {
+  // every question once before any repeats, never the same one twice in a row
+  let bag = []; try { bag = JSON.parse(store.get('mg-quiz-bag') || '[]').filter((i) => QUIZ[i]); } catch {}
+  const last = +store.get('mg-quiz-last');
+  if (!bag.length) { bag = mix(QUIZ.map((_, i) => i)); if (bag.length > 1 && bag[0] === last) bag.push(bag.shift()); }
+  const i = bag.shift(); store.set('mg-quiz-bag', JSON.stringify(bag)); store.set('mg-quiz-last', String(i));
+  return QUIZ[i];
+}
+function askQuiz(bonus) {
+  musicStop();
+  const Q = nextQuiz(), box = $('qAns');
+  $('qText').textContent = Q.q; $('qRes').textContent = ''; $('qRes').className = 'small'; box.replaceChildren();
+  mix(Q.o).forEach((opt) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = opt;
+    b.addEventListener('click', () => {
+      const ok = opt === Q.a;
+      box.querySelectorAll('button').forEach((x) => { x.disabled = true; if (x.textContent === Q.a) x.classList.add('right'); });
+      if (!ok) b.classList.add('wrong');
+      $('qRes').textContent = ok ? 'Правильно! Oleh вручає БОНУС.' : `Неправильно. Правильна відповідь: ${Q.a}.`;
+      $('qRes').className = ok ? 'small ok' : 'small err';
+      if (ok) sfx.level(); else sfx.wrong();
+      setTimeout(() => { $('ovQuiz').hidden = true; if (ok) finalWin(bonus); else quizLost(bonus, Q.a); }, ok ? 1100 : 2200);
+    });
+    box.appendChild(b);
+  });
+  $('ovQuiz').hidden = false; $('ovQuiz').scrollTop = 0; box.querySelector('button').focus({ preventScroll: true });
+}
+function quizLost(bonus, right) {
+  G.state = 'over'; G.won = false; sfx.over();
+  $('oTitle').textContent = 'Майже Gold';
+  $('oTxt').textContent = `Усіх посаджено, бонус за рівень +${bonus}, але на питання боса відповідь неправильна (правильна: ${right}). Фінальний БОНУС не зараховано. Спробуй ще: наступного разу буде інше питання.`;
+  $('oScore').textContent = String(G.score);
+  $('oSave').textContent = ''; $('oSave').className = 'small';
+  $('iName').value = store.get('mg-name') || '';
+  $('ovOver').hidden = false;
 }
 function finalWin(bonus) {
   G.won = true; G.score += FINAL_BONUS; hud(); musicStop();
