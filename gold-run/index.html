@@ -317,6 +317,23 @@ let db = null, uid = null;
 const API = 'https://mgroup-gold-run.stupak-ol.workers.dev';
 let apiOk = false;
 function pid() { let v = store.get('mg-pid'); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); store.set('mg-pid', v); } return v; }
+/* ---------- anti-bot: run ticket + real-input signals, checked by the worker ---------- */
+const HUM = { taps: 0, gaps: [], last: 0 };
+function newRun() {
+  G.run = null; G.cleared = 0; HUM.taps = 0; HUM.gaps = []; HUM.last = 0;
+  api('/start', { pid: pid() }).then((d) => { G.run = d; }).catch(() => {});
+}
+addEventListener('pointerdown', (e) => {
+  if (!e.isTrusted || G.state === 'idle' || G.state === 'over') return; // scripted clicks do not count
+  const now = performance.now();
+  if (HUM.last && now - HUM.last < 10000) HUM.gaps.push(now - HUM.last);
+  HUM.last = now; HUM.taps++;
+}, true);
+function humSignals() {
+  const g = HUM.gaps, m = g.reduce((a, b) => a + b, 0) / (g.length || 1);
+  const sd = Math.sqrt(g.reduce((a, b) => a + (b - m) * (b - m), 0) / (g.length || 1));
+  return { taps: HUM.taps, cv: g.length ? +(sd / m).toFixed(3) : null, wd: navigator.webdriver === true };
+}
 async function api(path, body) {
   const r = await fetch(API + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
   const d = await r.json().catch(() => ({}));
@@ -720,7 +737,7 @@ function startLevel() {
 function levelDone() {
   G.state = 'pause';
   const bonus = 50 * G.level + Math.ceil(G.time) * G.level;
-  G.score += bonus; hud(); sfx.level(); resetBonus();
+  G.score += bonus; G.cleared = (G.cleared || 0) + 1; hud(); sfx.level(); resetBonus();
   if (G.level >= FINAL) { askQuiz(bonus); return; }
   $('lTitle').textContent = `Реліз ${lvlName(G.level)} задеплоєно!`;
   $('lTxt').textContent = `Усі ${devs.length} за кодом. Бонус +${bonus}. Далі вони бігатимуть швидше.`;
@@ -1232,15 +1249,18 @@ $('fName').addEventListener('submit', async (e) => {
   const name = $('iName').value.trim().slice(0, 24), out = $('oSave');
   if (!name) return;
   store.set('mg-name', name);
+  if (navigator.webdriver === true) { out.textContent = 'Схоже, грав бот або AI: результат не збережено. Рейтинг тільки для людей.'; out.className = 'small err'; return; }
   if (apiOk || !db || !uid) {
     try {
-      const d = await api('/score', { pid: pid(), name, score: G.score, level: G.level, won: !!G.won });
+      const d = await api('/score', { pid: pid(), name, score: G.score, level: G.level, won: !!G.won, egg: !!G.egg, cleared: G.cleared || 0, run: G.run && G.run.run, sig: G.run && G.run.sig, h: humSignals() });
       apiOk = true; boardRows = d.top || []; drawBoard();
       setTimeout(() => drawer(true), 900);
       out.textContent = d.best > G.score ? `Ім'я оновлено. Твій рекорд ${d.best} більший, він і лишається в рейтингу.` : 'Збережено в рейтинг!';
       out.className = 'small ok'; return;
     } catch (err) {
       if (err.code === 'rate') { out.textContent = 'Забагато спроб, спробуй за хвилину.'; out.className = 'small err'; return; }
+      if (err.code === 'bot') { out.textContent = 'Схоже, грав бот або AI: результат не збережено. Рейтинг тільки для людей.'; out.className = 'small err'; return; }
+      if (err.code === 'run') { out.textContent = 'Цю гру не вдалося підтвердити. Онови сторінку і зіграй ще раз.'; out.className = 'small err'; return; }
       if (err.code === 'score') { out.textContent = 'Результат не схожий на чесний, не збережено.'; out.className = 'small err'; return; }
     }
   }
@@ -1259,9 +1279,9 @@ $('fName').addEventListener('submit', async (e) => {
   } catch { out.textContent = 'Не збережено: у тебе немає права записувати в рейтинг. Попроси власника дати доступ «може взаємодіяти».'; out.className = 'small err'; }
 });
 
-$('bStart').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.egg = false; startLevel(); });
+$('bStart').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.egg = false; newRun(); startLevel(); });
 $('bNext').addEventListener('click', () => { G.level += 1; startLevel(); });
-$('bAgain').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.egg = false; startLevel(); });
+$('bAgain').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.egg = false; newRun(); startLevel(); });
 
 if (renderer) { buildOffice(); buildDesks(6); buildBonus(); buildHero(); buildPay(); buildTan(); }
 else { $('sTxt').textContent = 'Цей браузер не показує 3D (WebGL), але рейтинг і дані працюють.'; $('bStart').disabled = true; }

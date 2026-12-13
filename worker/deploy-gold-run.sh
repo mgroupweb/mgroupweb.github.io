@@ -19,11 +19,17 @@ else
   echo "  exists ${KV_ID:0:8}…"
 fi
 
+echo "→ run-ticket key (worker/.run-key, kept local)"
+[ -s .run-key ] || { (umask 077; openssl rand -hex 32 > .run-key); echo "  created"; }
+RUN_KEY="$(tr -d '[:space:]' < .run-key)"
+
 echo "→ upload script"
+trap 'rm -f /tmp/gold-run-metadata.json' EXIT
 cat > /tmp/gold-run-metadata.json <<JSON
 {"main_module":"gold-run-worker.js","compatibility_date":"2026-09-01",
  "bindings":[{"type":"kv_namespace","name":"KV","namespace_id":"$KV_ID"},
-             {"type":"ratelimit","name":"RL","namespace_id":"1003","simple":{"limit":6,"period":60}}]}
+             {"type":"ratelimit","name":"RL","namespace_id":"1003","simple":{"limit":6,"period":60}},
+             {"type":"secret_text","name":"RUN_KEY","text":"$RUN_KEY"}]}
 JSON
 curl -s -X PUT "${H[@]}" "$API/workers/scripts/$NAME" \
   -F "metadata=@/tmp/gold-run-metadata.json;type=application/json" \
