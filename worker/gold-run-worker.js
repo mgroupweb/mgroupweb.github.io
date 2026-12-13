@@ -29,7 +29,19 @@ function cors(req) {
 const json = (req, body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...cors(req) } });
 
-const publicTop = (list) => list.slice(0, SHOW).map(({ pid, won, ...r }) => (won ? { ...r, won: true } : r));
+// One row per player name (case/space-insensitive): best score wins, the crown flag is kept
+// if any of that name's runs beat the boss. Same person on another browser/phone = same row.
+const nameKey = (n) => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const dedupe = (list) => {
+  const by = new Map();
+  for (const r of [...list].sort((a, c) => c.score - a.score)) {
+    const k = nameKey(r.name), cur = by.get(k);
+    if (!cur) by.set(k, { ...r });
+    else if (r.won) cur.won = true;
+  }
+  return [...by.values()];
+};
+const publicTop = (list) => dedupe(list).slice(0, SHOW).map(({ pid, won, ...r }) => (won ? { ...r, won: true } : r));
 
 // Loose upper bound of what a fair run can score after `level` levels (seats, level bonus,
 // time bonus, boss/euro/bonus pickups), so obvious console edits are rejected.
@@ -63,7 +75,8 @@ export default {
 
       const wonNow = b.won === true && level === FINAL;
       const top = await readJSON(env, 'top', []);
-      const i = top.findIndex((r) => r.pid === pid);
+      let i = top.findIndex((r) => r.pid === pid);
+      if (i < 0) i = top.findIndex((r) => nameKey(r.name) === nameKey(name));
       const at = new Date().toISOString();
       let best = score;
       if (i >= 0) {
@@ -71,8 +84,7 @@ export default {
         const won = !!top[i].won || wonNow;
         top[i] = score > top[i].score ? { pid, name, score, level, at, won } : { ...top[i], name, won };
       } else top.push({ pid, name, score, level, at, won: wonNow });
-      top.sort((a, c) => c.score - a.score);
-      const kept = top.slice(0, MAX_KEEP);
+      const kept = dedupe(top).slice(0, MAX_KEEP);
       await env.KV.put('top', JSON.stringify(kept));
       return json(req, { ok: true, best, top: publicTop(kept) });
     }
