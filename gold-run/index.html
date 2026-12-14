@@ -999,8 +999,16 @@ function segHit(x0, z0, x1, z1, b, r) { // entry fraction of the segment into th
   }
   return t0;
 }
+function turn(g, ang, dt) { // smooth heading, shortest way round
+  if (ang === null) return; let d = ang - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * Math.min(1, dt * 10);
+}
 function steer(p, tx, tz, step, r = 0.22) {
   const obs = obstacles(); let gx = tx, gz = tz, best = 2, hitB = null;
+  const w = p._wp; // waypoint memory kept on the position vector
+  if (w && Math.hypot(w.tx - tx, w.tz - tz) < 0.3 && Math.hypot(w.x - p.x, w.z - p.z) > 0.1 && !obs.some((b) => !inRect(p.x, p.z, b, r) && segHit(p.x, p.z, w.x, w.z, b, r) >= 0)) {
+    return moveTo(p, w.x, w.z, tx, tz, step);
+  }
+  p._wp = null;
   obs.forEach((b) => { if (inRect(tx, tz, b, r)) return; const t = segHit(p.x, p.z, tx, tz, b, r); if (t >= 0 && t < best) { best = t; hitB = b; } });
   if (hitB) {
     const m = r + 0.08, cs = [[hitB[0] - m, hitB[2] - m], [hitB[1] + m, hitB[2] - m], [hitB[0] - m, hitB[3] + m], [hitB[1] + m, hitB[3] + m]];
@@ -1013,11 +1021,33 @@ function steer(p, tx, tz, step, r = 0.22) {
       // a corner from which the target is still behind the same box costs a detour round it
       const sc = Math.hypot(cx - p.x, cz - p.z) + Math.hypot(tx - cx, tz - cz) + (segHit(cx, cz, tx, tz, hitB, r) >= 0 ? 2.5 : 0); if (sc < bs) { bs = sc; bc = [cx, cz]; }
     });
-    if (bc) { gx = bc[0]; gz = bc[1]; }
+    if (bc) { gx = bc[0]; gz = bc[1]; p._wp = { x: gx, z: gz, tx, tz }; }
   }
+  return moveTo(p, gx, gz, tx, tz, step);
+}
+function moveTo(p, gx, gz, tx, tz, step) {
   const dx = gx - p.x, dz = gz - p.z, dd = Math.hypot(dx, dz);
   if (dd > 1e-6) { const st = Math.min(dd, step); p.x += dx / dd * st; p.z += dz / dd * st; }
   return { ang: dd > 1e-6 ? Math.atan2(dx, dz) : null, dist: Math.hypot(tx - p.x, tz - p.z) };
+}
+// characters keep personal space: walkers that overlap are pushed apart (never into furniture);
+// seated, held and carried ones stay put, bosses push devs aside
+const WALKING = ['run', 'tobar', 'toboard', 'gohome', 'bar', 'board'];
+function separate(dt) {
+  const R = 0.62, obs = obstacles(), push = (d, x, z) => { const p = d.g.position, nx = p.x + x, nz = p.z + z; if (!obs.some((b) => inRect(nx, nz, b, 0.2)) && Math.abs(nx) < FW / 2 - 0.3 && Math.abs(nz) < FD / 2 - 0.3) { p.x = nx; p.z = nz; } };
+  const ws = devs.filter((d) => d.g.visible && WALKING.includes(d.state));
+  const still = (d) => d.state === 'bar' || d.state === 'board';
+  for (let a = 0; a < ws.length; a++) for (let b = a + 1; b < ws.length; b++) {
+    const A = ws[a], B = ws[b], dx = B.g.position.x - A.g.position.x, dz = B.g.position.z - A.g.position.z; let d = Math.hypot(dx, dz);
+    if (d >= R) continue;
+    let ux = dx, uz = dz; if (d < 1e-4) { const t = Math.random() * 6.28; ux = Math.cos(t); uz = Math.sin(t); d = 1; }
+    const k = Math.min(R - d, 3 * dt) / Math.hypot(ux, uz), sa = still(A) ? 0 : still(B) ? 1 : 0.5, sb = 1 - sa;
+    push(A, -ux * k * sa * 2, -uz * k * sa * 2); push(B, ux * k * sb * 2, uz * k * sb * 2);
+  }
+  [BOSS, HERO, PAY, TAN].forEach((P) => {
+    if (!P.g || !P.g.visible) return; const q = P.g.position;
+    ws.forEach((d) => { if (still(d)) return; const dx = d.g.position.x - q.x, dz = d.g.position.z - q.z, dd = Math.hypot(dx, dz); if (dd < 0.75 && dd > 1e-4) { const k = Math.min(0.75 - dd, 3 * dt); push(d, dx / dd * k, dz / dd * k); } });
+  });
 }
 const freeSpot = (x, z) => !obstacles().some((b) => inRect(x, z, b, 0.3));
 function aislePoint() {
@@ -1405,7 +1435,7 @@ function heroSmash() {
 function updateHero(dt) {
   if (HERO.phase === 'off' || !HERO.g) return;
   HERO.t += dt; const p = HERO.g.position;
-  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const m = steer(p, tx, tz, sp * dt, 0.3); if (m.ang !== null) HERO.g.rotation.y = m.ang; const w = Math.sin(HERO.t * 15) * 0.6; HERO.legL.rotation.x = w; HERO.legR.rotation.x = -w; } return dist; };
+  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const m = steer(p, tx, tz, sp * dt, 0.3); turn(HERO.g, m.ang, dt); const w = Math.sin(HERO.t * 15) * 0.6; HERO.legL.rotation.x = w; HERO.legR.rotation.x = -w; } return dist; };
   if (HERO.phase === 'party') {
     if (HERO.t > 0.6) DOOR.want = 0;
     if (walk(0, 1.2, 6) < 0.1) {
@@ -1478,7 +1508,7 @@ function updatePay(dt, now) {
   for (let k = PAY.pops.length - 1; k >= 0; k--) { const q = PAY.pops[k]; q.t += dt; q.s.position.y += dt * 0.9; q.s.material.opacity = Math.max(0, 1 - q.t / 1.4); if (q.t > 1.4) { scene.remove(q.s); PAY.pops.splice(k, 1); } }
   if (PAY.phase === 'off') { if (G.state === 'play' && G.level >= 2 && now > PAY.next) payStart(now); return; }
   PAY.t += dt; const p = PAY.g.position;
-  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const m = steer(p, tx, tz, sp * dt, 0.3); if (m.ang !== null) PAY.g.rotation.y = m.ang; const w = Math.sin(PAY.t * 12) * 0.5; PAY.legL.rotation.x = w; PAY.legR.rotation.x = -w; } return dist; };
+  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const m = steer(p, tx, tz, sp * dt, 0.3); turn(PAY.g, m.ang, dt); const w = Math.sin(PAY.t * 12) * 0.5; PAY.legL.rotation.x = w; PAY.legR.rotation.x = -w; } return dist; };
   if (PAY.phase === 'enter') { if (PAY.t > 0.7) DOOR.want = 0; if (walk(-FW / 2 + 2, DOOR.z, 3.5) < 0.1) { PAY.phase = 'visit'; PAY.t = 0; } return; }
   if (PAY.phase === 'visit') {
     if (!PAY.target || PAY.target.state !== 'seat') {
@@ -1536,7 +1566,7 @@ function updateTan(dt, now) {
     return;
   }
   TAN.t += dt; const p = TAN.g.position;
-  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const m = steer(p, tx, tz, sp * dt, 0.3); if (m.ang !== null) TAN.g.rotation.y = m.ang; const w = Math.sin(TAN.t * 12) * 0.5; TAN.legL.rotation.x = w; TAN.legR.rotation.x = -w; } return dist; };
+  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const m = steer(p, tx, tz, sp * dt, 0.3); turn(TAN.g, m.ang, dt); const w = Math.sin(TAN.t * 12) * 0.5; TAN.legL.rotation.x = w; TAN.legR.rotation.x = -w; } return dist; };
   if (TAN.phase === 'enter' || TAN.phase === 'wait') {
     if (TAN.t > 0.7) DOOR.want = 0;
     if (TAN.phase === 'enter') { if (walk(DOOR_X + 2.2, DOOR.z - 0.4, 3.6) < 0.1) { TAN.phase = 'wait'; TAN.t = 0; TAN.ask.visible = true; TAN.legL.rotation.x = TAN.legR.rotation.x = 0; } return; }
@@ -1628,7 +1658,7 @@ function updateBoss(dt, now) {
     if (!desk.taken) { seat(d, desk); sfx.seat(); if (G.state === 'play') flash(`Iryna посадила: ${d.name}`); } else sendRunning(d);
     return;
   }
-  if (dist > 0.01) { const m = steer(p, tx, tz, step, 0.3); if (m.ang !== null) BOSS.g.rotation.y = m.ang; }
+  if (dist > 0.01) { const m = steer(p, tx, tz, step, 0.3); turn(BOSS.g, m.ang, dt); }
 }
 
 function loop(now) {
@@ -1645,7 +1675,7 @@ function loop(now) {
           if (d.state === 'tobar') { d.state = 'bar'; d.barUntil = now + 2500 + Math.random() * 3500; d.g.rotation.y = Math.PI; d.cup.visible = true; d.legL.rotation.x = d.legR.rotation.x = 0; return; }
           const [x, z] = aislePoint(); d.tx = x; d.tz = z;
         }
-        else { const m = steer(d.g.position, d.tx, d.tz, sp * dt); if (m.ang !== null) d.g.rotation.y = m.ang; }
+        else { const m = steer(d.g.position, d.tx, d.tz, sp * dt); turn(d.g, m.ang, dt); }
         const sw = Math.sin(d.t * 12 * Math.max(1, sp / 1.6)) * 0.6; d.legL.rotation.x = sw; d.legR.rotation.x = -sw;
         d.body.position.y = 0.92 + Math.abs(Math.sin(d.t * 12)) * 0.04;
         if (d.state === 'run' && Math.random() < dt * 0.03 * G.level) wander(d);
@@ -1660,7 +1690,7 @@ function loop(now) {
         const dx = DOOR_X - d.g.position.x, dz = DOOR.z - d.g.position.z, dist = Math.hypot(dx, dz);
         if (dist < 0.25) { d.state = 'home'; d.g.visible = false; DOOR.want = 0; pts('home', 5 * G.level); hud(); checkDone(); return; }
         if (dist < 2) DOOR.want = 1;
-        const m = steer(d.g.position, DOOR_X, DOOR.z, 2.6 * dt); if (m.ang !== null) d.g.rotation.y = m.ang;
+        const m = steer(d.g.position, DOOR_X, DOOR.z, 2.6 * dt); turn(d.g, m.ang, dt);
         const w = Math.sin(d.t * 10) * 0.5; d.legL.rotation.x = w; d.legR.rotation.x = -w;
       } else if (d.state === 'talk') {
         d.legL.rotation.x = d.legR.rotation.x = 0;
@@ -1675,6 +1705,7 @@ function loop(now) {
       }
       if (d.state !== 'held') d.g.rotation.z = 0;
     });
+    separate(dt);
     devs.forEach((d) => alive(d, dt));
     aliveBoss(BOSS, dt, !!BOSS.carry); aliveBoss(HERO, dt); aliveBoss(PAY, dt); aliveBoss(TAN, dt, TAN.phase === 'wait' ? false : undefined);
     updateBoss(dt, now); updateDollar(dt, now); updateEuro(dt, now); updateHero(dt); updatePay(dt, now); updateTan(dt, now); updateRain(dt); updateRoach(dt, now);
