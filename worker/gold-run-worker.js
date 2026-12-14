@@ -12,8 +12,7 @@
 // time since the ticket for the levels claimed, and the page's input signals (h): real
 // (isTrusted) taps, at least one per three developers seated, not machine-even rhythm, and no
 // navigator.webdriver (Playwright, Selenium, Puppeteer). Fails with error 'bot' or 'run'.
-// egg: the plant pots (boss question) or the 7 bar bottles (instant win) skipped levels; the score
-// may then hold only what the cleared levels allow. won: the player beat the final level (FINAL); it sticks to the player once earned (crown on the board).
+// egg: legacy flag from when the plant pots skipped levels (the game no longer sends it). won: the player beat the final level (FINAL); it sticks to the player once earned (crown on the board).
 // KV (binding KV): "sales" = snapshot rows, written by worker/gold-sales-put.sh (daily task);
 //                  "top"   = best result per player id, max 100 entries.
 // Rate limit (binding RL): 6 score posts per IP per minute.
@@ -67,13 +66,14 @@ const publicTop = (list) => dedupe(unbanned(list)).slice(0, SHOW).map(({ pid, wo
 // Upper bound of what a fair run can score after `level` levels, built from the game's own rules
 // per level L (devs c, timer T): seats 10L*c, level bonus 50L + T*L (all time left), 4 dollars 5L,
 // Vitalii every 16 s (4 premiums 15L + a tip 25L), 3 days off 5L; then +20% slack, + 2000 for
-// Oleh's final bonus and + 1000 for the logo easter egg. Level 8 = 28,028 (best honest run ~14.5K).
+// Oleh's final bonus and + 3000 for the three easter eggs (logos 1000, bottles 1500, pots 500;
+// they only add points, the game goes on). Level 8 = 30,028 (best honest run ~14.5K).
 // The old bound (57,000) let a console-edited 56,000 through on 14.12.
 const levelMax = (l) => {
   const c = perLevel(l), t = 30 + 6 * c - Math.min(15, 2 * (l - 1)), visits = l >= 2 ? Math.ceil(t / 16) : 0;
   return 10 * l * c + 50 * l + t * l + 20 * l + (60 * l + 25 * l) * visits + 15 * l;
 };
-const maxScore = (level) => { let s = 0; for (let l = 1; l <= level; l++) s += levelMax(l); return Math.round(s * 1.2) + 3000; };
+const maxScore = (level) => { let s = 0; for (let l = 1; l <= level; l++) s += levelMax(l); return Math.round(s * 1.2) + 5000; };
 
 async function readJSON(env, key, fallback) {
   try { return (await env.KV.get(key, 'json')) || fallback; } catch { return fallback; }

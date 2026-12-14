@@ -290,7 +290,9 @@ const dmy = (s) => { const [y, m, d] = String(s).split('-'); return `${d}.${m}.$
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const TIERS = ['Select', 'Silver', 'Gold', 'Platinum', 'Diamond'];
-const FINAL = 8, FINAL_BONUS = 2000, LOGO_BONUS = 1000;
+const FINAL = 8, FINAL_BONUS = 2000;
+// Easter eggs only add points (once per game each); the game goes on. Sum must stay within the worker's egg allowance (3000).
+const EGG_PTS = { logos: 1000, bottles: 1500, plants: 500 };
 const lvlName = (n) => n >= FINAL ? 'Фінал' : TIERS[Math.min(TIERS.length - 1, n - 1)] + (n > TIERS.length ? ' +' + (n - TIERS.length) : '');
 const NAMES = ['Anzhela Bazalinska', 'Bohdan Predchuk', 'Dmitriy Ryzhko', 'Olha Laba', 'Roman Kovban', 'Vita Romanenko', 'Vladyslav Hurskyi', 'Yevhenii Kovalenko'];
 const COLORS = [0xe4572e, 0x2e86de, 0xf2c14e, 0x8e44ad, 0x16a085, 0xe84393, 0x34495e, 0xd35400, 0x00b894, 0x6c5ce7, 0xc0392b, 0x0984e3];
@@ -498,8 +500,8 @@ const scene = T ? new T.Scene() : null;
 const cam = T ? new T.PerspectiveCamera(40, 1, 0.1, 100) : null;
 const mat = (c, o = {}) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.65, flatShading: true }, o));
 let screenCtx = null, screenTex = null;
-const PLANTS = []; // easter egg: three different pots in a row -> straight to the boss question
-const BOTTLES = []; // easter egg: all 7 bar bottles left to right -> game won
+const PLANTS = []; // easter egg: three different pots in a row -> +500
+const BOTTLES = []; // easter egg: all 7 bar bottles left to right -> +1500
 const LOGOS = []; // easter egg: both Mgroup logos (wall sign, floor mat) -> +1000 once per game
 const desks = [], devs = [];
 const DOOR = { z: 3.2, hinge: null, open: 0, want: 0 };
@@ -683,7 +685,7 @@ function makeDev(i) {
 }
 
 /* ---------- game ---------- */
-const G = { state: 'idle', level: 1, score: 0, time: 0, speed: 1.6, restless: 0, held: null, last: 0 };
+const G = { state: 'idle', level: 1, score: 0, time: 0, speed: 1.6, restless: 0, held: null, last: 0, eggs: {} };
 const ray = T ? new T.Raycaster() : null, ptr = T ? new T.Vector2() : null, plane = T ? new T.Plane(new T.Vector3(0, 1, 0), -1.1) : null, hitPt = T ? new T.Vector3() : null;
 
 function aislePoint() {
@@ -775,7 +777,7 @@ function plantTap(p) {
   EGG.taps = EGG.taps.filter((t) => now - t.at < 6000 && t.i !== p.i); EGG.taps.push({ i: p.i, at: now });
   p.leaf.scale.setScalar(1.25); setTimeout(() => p.leaf.scale.setScalar(1), 180);
   popAt(p.x, 2.0, p.z, `🌿 ${EGG.taps.length}/3`, 0x2fa870); sfx.grab();
-  if (EGG.taps.length >= 3) { EGG.taps = []; eggToBoss(); }
+  if (EGG.taps.length >= 3) { EGG.taps = []; eggBonus('plants', 'Три вазони', p.x, 2.0, p.z); }
 }
 const BEGG = { n: 0, at: 0 }, LEGG = { taps: [] };
 function bottleTap(t) {
@@ -784,28 +786,18 @@ function bottleTap(t) {
   BEGG.n = t.i === BEGG.n ? BEGG.n + 1 : (t.i === 0 ? 1 : 0); BEGG.at = now;
   t.b.position.y = 2.38; setTimeout(() => { t.b.position.y = 2.24; }, 180);
   sfx.grab(); popAt(t.b.position.x, 2.75, t.b.position.z, BEGG.n ? `🍾 ${BEGG.n}/7` : '🍾 з початку', BEGG.n ? 0xf2c14e : 0x9aa5ad);
-  if (BEGG.n >= 7) { BEGG.n = 0; eggWin(); }
-}
-function eggWin() {
-  if (G.held) { const h = G.held; G.held = null; cv.classList.remove('hold'); sendRunning(h); }
-  G.state = 'pause'; G.egg = 'bottles'; G.level = FINAL; resetBonus(); musicStop();
-  devs.splice(0).forEach((d) => scene && scene.remove(d.g)); hud();
-  flash('Пасхалка! Усі пляшки бару по черзі: гру пройдено 🍾'); sfx.level();
-  setTimeout(() => finalWin(0), 1000);
+  if (BEGG.n >= 7) { BEGG.n = 0; eggBonus('bottles', 'Усі пляшки бару по черзі', t.b.position.x, 2.75, t.b.position.z); }
 }
 function logoTap(l) {
-  if (G.logoDone) { popAt(l.x, l.y + 0.6, l.z, 'Вже забрано', 0x9aa5ad); return; }
   const now = performance.now();
   LEGG.taps = LEGG.taps.filter((t) => now - t.at < 6000 && t.i !== l.i); LEGG.taps.push({ i: l.i, at: now });
   sfx.grab(); popAt(l.x, l.y + 0.6, l.z, `mgroup ${LEGG.taps.length}/2`, 0x40d0ff);
-  if (LEGG.taps.length >= 2) { LEGG.taps = []; G.logoDone = true; G.score += LOGO_BONUS; hud(); flash(`Пасхалка! Два логотипи Mgroup: +${LOGO_BONUS}`); sfx.level(); }
+  if (LEGG.taps.length >= 2) { LEGG.taps = []; eggBonus('logos', 'Два логотипи Mgroup', l.x, l.y + 0.6, l.z); }
 }
-function eggToBoss() {
-  if (G.held) { const h = G.held; G.held = null; cv.classList.remove('hold'); sendRunning(h); }
-  G.state = 'pause'; G.egg = 'plants'; G.level = FINAL; resetBonus(); musicStop();
-  devs.splice(0).forEach((d) => scene && scene.remove(d.g)); hud();
-  flash('Пасхалка! Одразу до боса 🌿'); sfx.level();
-  setTimeout(() => askQuiz(0), 1000);
+function eggBonus(key, label, x, y, z) {
+  if (G.eggs[key]) { popAt(x, y + 0.3, z, 'Вже забрано', 0x9aa5ad); return; }
+  G.eggs[key] = true; G.score += EGG_PTS[key]; hud(); sfx.level();
+  flash(`Пасхалка! ${label}: +${EGG_PTS[key]}`); popAt(x, y + 0.3, z, `+${EGG_PTS[key]}`, 0xf2c14e);
 }
 function askQuiz(bonus) {
   musicStop();
@@ -829,7 +821,7 @@ function askQuiz(bonus) {
 function quizLost(bonus, right) {
   G.state = 'over'; G.won = false; sfx.over();
   $('oTitle').textContent = 'Майже Gold';
-  $('oTxt').textContent = (G.egg ? 'Пасхалка з вазонами привела прямо до боса, ' : `Усіх посаджено, бонус за рівень +${bonus}, `) + `але на питання боса відповідь неправильна (правильна: ${right}). Фінальний БОНУС не зараховано. Спробуй ще: наступного разу буде інше питання.`;
+  $('oTxt').textContent = `Усіх посаджено, бонус за рівень +${bonus}, ` + `але на питання боса відповідь неправильна (правильна: ${right}). Фінальний БОНУС не зараховано. Спробуй ще: наступного разу буде інше питання.`;
   $('oScore').textContent = String(G.score);
   $('oSave').textContent = ''; $('oSave').className = 'small';
   $('iName').value = store.get('mg-name') || '';
@@ -841,7 +833,7 @@ function finalWin(bonus) {
   const show = () => {
     G.state = 'over';
     $('oTitle').textContent = 'Gold досягнуто! 🏆';
-    $('oTxt').textContent = G.egg === 'bottles' ? `Пасхалка з пляшками в барі: гру пройдено одразу. Фінальний БОНУС від Oleh +${FINAL_BONUS}.` : G.egg ? `Пасхалка з вазонами привела прямо до боса, і ти відповів правильно. Фінальний БОНУС від Oleh +${FINAL_BONUS}.` : `Усі ${FINAL} рівнів пройдено. Бонус за рівень +${bonus} і фінальний БОНУС від Oleh +${FINAL_BONUS}.`;
+    $('oTxt').textContent = `Усі ${FINAL} рівнів пройдено. Бонус за рівень +${bonus} і фінальний БОНУС від Oleh +${FINAL_BONUS}.`;
     $('oScore').textContent = String(G.score);
     $('oSave').textContent = ''; $('oSave').className = 'small';
     $('iName').value = store.get('mg-name') || '';
@@ -1286,7 +1278,7 @@ $('fName').addEventListener('submit', async (e) => {
   if (navigator.webdriver === true) { out.textContent = 'Схоже, грав бот або AI: результат не збережено. Рейтинг тільки для людей.'; out.className = 'small err'; return; }
   if (apiOk || !db || !uid) {
     try {
-      const d = await api('/score', { pid: pid(), name, score: G.score, level: G.level, won: !!G.won, egg: !!G.egg, cleared: G.cleared || 0, run: G.run && G.run.run, sig: G.run && G.run.sig, h: humSignals() });
+      const d = await api('/score', { pid: pid(), name, score: G.score, level: G.level, won: !!G.won, eggs: Object.keys(G.eggs || {}).length, cleared: G.cleared || 0, run: G.run && G.run.run, sig: G.run && G.run.sig, h: humSignals() });
       apiOk = true; boardRows = d.top || []; drawBoard();
       setTimeout(() => drawer(true), 900);
       out.textContent = d.best > G.score ? `Ім'я оновлено. Твій рекорд ${d.best} більший, він і лишається в рейтингу.` : 'Збережено в рейтинг!';
@@ -1313,9 +1305,9 @@ $('fName').addEventListener('submit', async (e) => {
   } catch { out.textContent = 'Не збережено: у тебе немає права записувати в рейтинг. Попроси власника дати доступ «може взаємодіяти».'; out.className = 'small err'; }
 });
 
-$('bStart').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.egg = false; G.logoDone = false; BEGG.n = 0; LEGG.taps = []; newRun(); startLevel(); });
+$('bStart').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.eggs = {}; BEGG.n = 0; LEGG.taps = []; EGG.taps = []; newRun(); startLevel(); });
 $('bNext').addEventListener('click', () => { G.level += 1; startLevel(); });
-$('bAgain').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.egg = false; G.logoDone = false; BEGG.n = 0; LEGG.taps = []; newRun(); startLevel(); });
+$('bAgain').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.eggs = {}; BEGG.n = 0; LEGG.taps = []; EGG.taps = []; newRun(); startLevel(); });
 
 if (renderer) { buildOffice(); buildDesks(6); buildBonus(); buildHero(); buildPay(); buildTan(); }
 else { $('sTxt').textContent = 'Цей браузер не показує 3D (WebGL), але рейтинг і дані працюють.'; $('bStart').disabled = true; }
