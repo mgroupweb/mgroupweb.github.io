@@ -12,7 +12,8 @@
 // time since the ticket for the levels claimed, and the page's input signals (h): real
 // (isTrusted) taps, at least one per three developers seated, not machine-even rhythm, and no
 // navigator.webdriver (Playwright, Selenium, Puppeteer). Fails with error 'bot' or 'run'.
-// won: the player beat the final level (FINAL); it sticks to the player once earned (crown on the board).
+// egg: the plant pots (boss question) or the 7 bar bottles (instant win) skipped levels; the score
+// may then hold only what the cleared levels allow. won: the player beat the final level (FINAL); it sticks to the player once earned (crown on the board).
 // KV (binding KV): "sales" = snapshot rows, written by worker/gold-sales-put.sh (daily task);
 //                  "top"   = best result per player id, max 100 entries.
 // Rate limit (binding RL): 6 score posts per IP per minute.
@@ -21,6 +22,10 @@ const ORIGINS = ['https://mgroupweb.github.io', 'http://localhost:8779'];
 const MAX_KEEP = 100;
 const SHOW = 20;
 const FINAL = 8; // levels in the game; nothing above it is a real run
+// Player ids removed from the board for a forged score (owner decision 14.12: 56000 = the server ceiling,
+// a 33 s run for 8 levels). Their rows are dropped on every read and save, their posts refused.
+const BANNED = new Set(['9b6191c6-24a9-4ebe-9a64-bb9bcf5e51f2']);
+const unbanned = (list) => list.filter((r) => !BANNED.has(r.pid));
 
 function cors(req) {
   const o = req.headers.get('Origin') || '';
@@ -57,11 +62,12 @@ async function hmac(env, msg) {
 }
 const cleanPid = (v) => String(v || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
 
-const publicTop = (list) => dedupe(list).slice(0, SHOW).map(({ pid, won, run, ...r }) => (won ? { ...r, won: true } : r));
+const publicTop = (list) => dedupe(unbanned(list)).slice(0, SHOW).map(({ pid, won, run, ...r }) => (won ? { ...r, won: true } : r));
 
 // Loose upper bound of what a fair run can score after `level` levels (seats, level bonus,
 // time bonus, boss/euro/bonus pickups), so obvious console edits are rejected.
-const maxScore = (level) => 1500 * level * (level + 1) / 2 + 2000;
+// + 2000 final bonus from Oleh, + 1000 for the two-logo easter egg (once per game)
+const maxScore = (level) => 1500 * level * (level + 1) / 2 + 3000;
 
 async function readJSON(env, key, fallback) {
   try { return (await env.KV.get(key, 'json')) || fallback; } catch { return fallback; }
@@ -99,6 +105,7 @@ export default {
       const name = String(b.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 24);
       const score = Math.floor(+b.score), level = Math.floor(+b.level);
       if (pid.length < 8 || !name) return json(req, { ok: false, error: 'input' }, 400);
+      if (BANNED.has(pid)) return json(req, { ok: false, error: 'bot' }, 400);
       if (!(level >= 1 && level <= FINAL) || !(score >= 0 && score <= maxScore(level))) return json(req, { ok: false, error: 'score' }, 400);
 
       // Ticket: signed for this pid, not expired, not older than this player's last saved run.
@@ -121,7 +128,7 @@ export default {
       if (bot) return json(req, { ok: false, error: 'bot' }, 400);
 
       const wonNow = b.won === true && level === FINAL;
-      const top = await readJSON(env, 'top', []);
+      const top = unbanned(await readJSON(env, 'top', []));
       let i = top.findIndex((r) => r.pid === pid);
       if (i >= 0 && top[i].run && t < top[i].run) return json(req, { ok: false, error: 'run' }, 400);
       if (i < 0) i = top.findIndex((r) => nameKey(r.name) === nameKey(name));
