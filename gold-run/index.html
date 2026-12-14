@@ -582,7 +582,7 @@ let renderer = null;
 try { if (T) renderer = new T.WebGLRenderer({ canvas: cv, antialias: true }); } catch { renderer = null; }
 const scene = T ? new T.Scene() : null;
 const cam = T ? new T.PerspectiveCamera(40, 1, 0.1, 100) : null;
-const mat = (c, o = {}) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.65, flatShading: true }, o));
+const mat = (c, o = {}) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.65, flatShading: false }, o));
 let screenCtx = null, screenTex = null;
 const PLANTS = []; // easter egg: three different pots in a row -> +500
 const BOTTLES = []; // easter egg: all 7 bar bottles left to right -> +1500
@@ -690,28 +690,36 @@ function updateCoffee(dt) {
 function buildOffice() {
   if (!renderer) return;
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   scene.background = new T.Color(document.documentElement.dataset.theme === 'dark' || matchMedia('(prefers-color-scheme: dark)').matches ? 0x0b2219 : 0xdfeee6);
   scene.add(new T.HemisphereLight(0xffffff, 0x406b5a, 0.85));
   const sun = new T.DirectionalLight(0xffffff, 0.75); sun.position.set(5, 12, 7); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 }); scene.add(sun);
-  const floor = new T.Mesh(new T.BoxGeometry(FW, 0.2, FD), mat(0xcfd8d3)); floor.position.y = -0.1; floor.receiveShadow = true; scene.add(floor);
-  const grid = new T.GridHelper(FW, 16, 0xb5c2bb, 0xbfcac4); grid.position.y = 0.005; grid.scale.z = FD / FW; scene.add(grid);
-  const wall = new T.Mesh(new T.BoxGeometry(FW, 3, 0.3), mat(0xf4f7f5)); wall.position.set(0, 1.5, -FD / 2 - 0.15); wall.receiveShadow = true; scene.add(wall);
-  const side = new T.Mesh(new T.BoxGeometry(0.3, 3, FD), mat(0xe9efec)); side.position.set(-FW / 2 - 0.15, 1.5, 0); scene.add(side);
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3; sun.shadow.bias = -0.0005; Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 }); scene.add(sun);
+  const floorMat = mat(0xffffff, { map: parquetTex(), roughness: 0.55 });
+  const floor = new T.Mesh(new T.BoxGeometry(FW, 0.2, FD), [mat(0x8a6a4a), mat(0x8a6a4a), floorMat, mat(0x8a6a4a), mat(0x8a6a4a), mat(0x8a6a4a)]); floor.position.y = -0.1; floor.receiveShadow = true; scene.add(floor);
+  const wall = new T.Mesh(new T.BoxGeometry(FW, 3, 0.3), mat(0xf2f0eb, { roughness: 0.9 })); wall.position.set(0, 1.5, -FD / 2 - 0.15); wall.receiveShadow = true; scene.add(wall);
+  const side = new T.Mesh(new T.BoxGeometry(0.3, 3, FD), mat(0xe8e5df, { roughness: 0.9 })); side.position.set(-FW / 2 - 0.15, 1.5, 0); side.receiveShadow = true; scene.add(side);
+  const skirt = mat(0xffffff, { roughness: 0.5 });
+  const sk1 = new T.Mesh(new T.BoxGeometry(FW, 0.12, 0.03), skirt); sk1.position.set(0, 0.06, -FD / 2 + 0.015);
+  const sk2 = new T.Mesh(new T.BoxGeometry(0.03, 0.12, FD), skirt); sk2.position.set(-FW / 2 + 0.015, 0.06, 0); scene.add(sk1, sk2);
   // door
   const LX = -FW / 2;
   [[0, 2.35, 0, 0.12, 0.14, 1.5], [0, 1.15, -0.7, 0.12, 2.3, 0.12], [0, 1.15, 0.7, 0.12, 2.3, 0.12]].forEach(([dx, y, dz, w, h, dd]) => { const f = new T.Mesh(new T.BoxGeometry(w, h, dd), mat(0x1f2544)); f.position.set(LX + 0.06 + dx, y, DOOR.z + dz); scene.add(f); });
   const hinge = new T.Group(); hinge.position.set(LX + 0.06, 0, DOOR.z - 0.64);
-  const panel = new T.Mesh(new T.BoxGeometry(0.06, 2.2, 1.26), mat(0xb07a4a)); panel.position.set(0, 1.1, 0.63); panel.castShadow = true;
-  const knob = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), mat(0xf2c14e, { metalness: 0.6 })); knob.position.set(0.06, 1.05, 1.1);
-  hinge.add(panel, knob); scene.add(hinge); DOOR.hinge = hinge;
+  const panel = new T.Mesh(new T.BoxGeometry(0.06, 2.2, 1.26), woodMat()); panel.position.set(0, 1.1, 0.63); panel.castShadow = true;
+  const chrome = mat(0xd9dee2, { metalness: 0.6, roughness: 0.25 });
+  const rose = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 0.02, 16), chrome); rose.rotation.z = Math.PI / 2; rose.position.set(0.04, 1.05, 1.1);
+  const knob = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 0.18, 10), chrome); knob.rotation.x = Math.PI / 2; knob.position.set(0.09, 1.05, 1.03);
+  const neck = new T.Mesh(new T.CylinderGeometry(0.016, 0.016, 0.06, 8), chrome); neck.rotation.z = Math.PI / 2; neck.position.set(0.06, 1.05, 1.1);
+  hinge.add(panel, rose, neck, knob); scene.add(hinge); DOOR.hinge = hinge;
   // whiteboard
   const bc = document.createElement('canvas'); bc.width = 640; bc.height = 300; BOARD.ctx = bc.getContext('2d'); BOARD.tex = new T.CanvasTexture(bc);
   clearBoard();
-  const bframe = new T.Mesh(new T.BoxGeometry(0.08, 1.7, 3.5), mat(0x9aa5ad)); bframe.position.set(LX + 0.04, 1.6, BOARD.z); scene.add(bframe);
+  const bframe = new T.Mesh(new T.BoxGeometry(0.08, 1.7, 3.5), mat(0xc3cacf, { metalness: 0.3, roughness: 0.35 })); bframe.position.set(LX + 0.04, 1.6, BOARD.z); scene.add(bframe);
   const bplane = new T.Mesh(new T.PlaneGeometry(3.3, 1.55), new T.MeshBasicMaterial({ map: BOARD.tex })); bplane.rotation.y = Math.PI / 2; bplane.position.set(LX + 0.09, 1.6, BOARD.z); scene.add(bplane);
-  const tray = new T.Mesh(new T.BoxGeometry(0.18, 0.05, 3.3), mat(0x9aa5ad)); tray.position.set(LX + 0.12, 0.8, BOARD.z); scene.add(tray);
+  const tray = new T.Mesh(new T.BoxGeometry(0.18, 0.05, 3.3), mat(0xc3cacf, { metalness: 0.3, roughness: 0.35 })); tray.position.set(LX + 0.12, 0.8, BOARD.z); scene.add(tray);
+  [[0x1f2544, -0.9], [0xd72c0d, -0.7], [0x2fa870, -0.5], [0x3498db, 0.6]].forEach(([c, dz]) => { const mk = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 0.16, 10), mat(c)); mk.rotation.x = Math.PI / 2; mk.position.set(LX + 0.14, 0.845, BOARD.z + dz); scene.add(mk); });
+  const eraser = new T.Mesh(new T.BoxGeometry(0.07, 0.05, 0.15), mat(0x2d3436)); eraser.position.set(LX + 0.14, 0.85, BOARD.z + 1.1); scene.add(eraser);
   // wall screen
   const cnv = document.createElement('canvas'); cnv.width = 512; cnv.height = 200; screenCtx = cnv.getContext('2d');
   screenTex = new T.CanvasTexture(cnv);
@@ -744,16 +752,30 @@ function buildOffice() {
   const sign = logoPlane('#1F2544', null, null, 3.6); sign.position.set(-5.3, 2.05, -FD / 2 + 0.02); scene.add(sign);
   const mat2 = logoPlane('#ffffff', 'office', '#1F2544', 2.6); mat2.rotation.x = -Math.PI / 2; mat2.position.set(0, 0.012, FD / 2 - 0.75); scene.add(mat2);
   [[sign, -5.3, 2.05, -FD / 2 + 0.3], [mat2, 0, 0.3, FD / 2 - 0.75]].forEach(([m, x, y, z], i) => { m.userData.logo = { i, x, y, z, m }; LOGOS.push(m); });
-  const counter = new T.Mesh(new T.BoxGeometry(4.4, 1.05, 0.8), mat(0x6b3f24)); counter.position.set(5.0, 0.52, -4.1);
-  const ctop = new T.Mesh(new T.BoxGeometry(4.6, 0.08, 0.95), mat(0x2d3436)); ctop.position.set(5.0, 1.08, -4.1);
-  const shelf = new T.Mesh(new T.BoxGeometry(4.2, 0.06, 0.3), mat(0x6b3f24)); shelf.position.set(5.0, 2.0, -FD / 2 + 0.2);
+  const counter = new T.Mesh(new T.BoxGeometry(4.4, 1.05, 0.8), darkWoodMat()); counter.position.set(5.0, 0.52, -4.1);
+  const ctop = new T.Mesh(new T.BoxGeometry(4.6, 0.08, 0.95), mat(0xffffff, { map: stoneTex(), roughness: 0.25 })); ctop.position.set(5.0, 1.08, -4.1);
+  const kick = new T.Mesh(new T.BoxGeometry(4.3, 0.1, 0.05), mat(0x2d3436)); kick.position.set(5.0, 0.05, -3.69); scene.add(kick);
+  const shelf = new T.Mesh(new T.BoxGeometry(4.2, 0.06, 0.3), darkWoodMat()); shelf.position.set(5.0, 2.0, -FD / 2 + 0.2);
   [counter, ctop].forEach((m) => { m.castShadow = true; m.receiveShadow = true; }); scene.add(counter, ctop, shelf);
   [0x2ecc71, 0xe67e22, 0x9b59b6, 0x3498db, 0xe74c3c, 0xf1c40f, 0x1abc9c].forEach((c, k) => {
-    const b = new T.Mesh(new T.CylinderGeometry(0.08, 0.1, 0.42, 8), mat(c, { transparent: true, opacity: 0.85 })); b.position.set(3.3 + k * 0.55, 2.24, -FD / 2 + 0.2); scene.add(b);
-    const hit = new T.Mesh(new T.BoxGeometry(0.5, 0.8, 0.5), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.copy(b.position); hit.userData.bottle = { i: k, b }; scene.add(hit); BOTTLES.push(hit);
+    const b = new T.Group(); b.position.set(3.3 + k * 0.55, 2.03, -FD / 2 + 0.2); b.userData.y0 = 2.03;
+    const glass = new T.Mesh(BOTTLE_GEO(), mat(c, { transparent: true, opacity: 0.78, roughness: 0.15, metalness: 0.1 })); glass.castShadow = true;
+    const label = new T.Mesh(new T.CylinderGeometry(0.093, 0.093, 0.12, 20, 1, true), mat(0xf4efe2)); label.position.y = 0.15;
+    const cap = new T.Mesh(new T.CylinderGeometry(0.027, 0.027, 0.04, 10), mat(k % 2 ? 0xc9a23a : 0x2d3436, { metalness: 0.4 })); cap.position.y = 0.47;
+    b.add(glass, label, cap); scene.add(b);
+    const hit = new T.Mesh(new T.BoxGeometry(0.5, 0.8, 0.5), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.set(b.position.x, 2.24, b.position.z); hit.userData.bottle = { i: k, b }; scene.add(hit); BOTTLES.push(hit);
   });
   buildCoffee(6.6, 1.12, -4.15);
-  BAR_SPOTS.forEach((sp) => { const st = new T.Mesh(new T.CylinderGeometry(0.22, 0.18, 0.08, 10), mat(0x40d0ff)); st.position.set(sp.x, 0.7, sp.z + 0.05); const pl = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 0.7, 6), mat(0x555f66)); pl.position.set(sp.x, 0.35, sp.z + 0.05); scene.add(st, pl); });
+  const chromeB = mat(0xd9dee2, { metalness: 0.6, roughness: 0.25 });
+  BAR_SPOTS.forEach((sp) => {
+    const g = new T.Group(); g.position.set(sp.x, 0, sp.z + 0.05);
+    const seat = new T.Mesh(new T.SphereGeometry(0.22, 20, 10), mat(0x2d3436, { roughness: 0.45 })); seat.scale.set(1, 0.28, 1); seat.position.y = 0.72;
+    const rim = new T.Mesh(new T.CylinderGeometry(0.2, 0.16, 0.05, 20), chromeB); rim.position.y = 0.68;
+    const pole = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.66, 10), chromeB); pole.position.y = 0.35;
+    const ring = new T.Mesh(new T.TorusGeometry(0.17, 0.015, 8, 24), chromeB); ring.rotation.x = Math.PI / 2; ring.position.y = 0.3;
+    const base = new T.Mesh(new T.CylinderGeometry(0.2, 0.22, 0.03, 24), chromeB); base.position.y = 0.015;
+    [seat, base].forEach((m) => { m.castShadow = true; }); g.add(seat, rim, pole, ring, base); scene.add(g);
+  });
   const barTag = tag('BAR', 0x40d0ff, 1.5); barTag.position.set(5.0, 2.75, -FD / 2 + 0.3); scene.add(barTag);
   const size = () => {
     const r = cv.getBoundingClientRect(); if (!r.width) return;
@@ -907,6 +929,63 @@ function addDesk() {
   if (!spot) spot = { x: 0, z: 0.35 };
   return makeDesk(i, spot.x, spot.z);
 }
+// realistic surfaces: parquet floor, walnut bar, stone counter top, keyboard keys, glass bottle shape
+function parquetTex() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d');
+  const tones = ['#c79a68', '#bf9160', '#cfa372', '#b88a5a', '#c49764'];
+  const pw = 64, ph = 256;
+  for (let col = 0; col < 1024 / pw; col++) for (let row = -1; row < 1024 / ph + 1; row++) {
+    const y = row * ph + (col % 2 ? ph / 2 : 0) + (col * 37 % 3) * 20;
+    x.fillStyle = tones[(col * 7 + row * 3 + 10) % tones.length]; x.fillRect(col * pw, y, pw, ph);
+    for (let k = 0; k < 9; k++) { x.strokeStyle = `rgba(110,70,35,${0.05 + Math.random() * 0.08})`; x.lineWidth = 1 + Math.random() * 1.5; const gx = col * pw + 4 + Math.random() * (pw - 8); x.beginPath(); x.moveTo(gx, y); x.bezierCurveTo(gx + 3, y + ph / 3, gx - 3, y + ph * 2 / 3, gx + 1, y + ph); x.stroke(); }
+    x.strokeStyle = 'rgba(70,45,25,0.45)'; x.lineWidth = 2; x.strokeRect(col * pw, y, pw, ph);
+  }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4, 2.75); t.anisotropy = 8; return t;
+}
+let DWOOD = null;
+function darkWoodMat() {
+  if (DWOOD) return DWOOD;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#5a3520'; x.fillRect(0, 0, 512, 128);
+  for (let k = 0; k < 40; k++) { const y = Math.random() * 128; x.strokeStyle = `rgba(${Math.random() < 0.6 ? '30,15,5' : '140,90,55'},${0.08 + Math.random() * 0.15})`; x.lineWidth = 0.6 + Math.random() * 2; x.beginPath(); x.moveTo(0, y); for (let i = 0; i <= 512; i += 32) x.lineTo(i, y + Math.sin(i / 60 + k) * 2.5); x.stroke(); }
+  for (let i = 0; i < 512; i += 64) { x.fillStyle = 'rgba(20,10,4,0.5)'; x.fillRect(i, 0, 2, 128); }
+  const t = new T.CanvasTexture(c); t.anisotropy = 4;
+  DWOOD = mat(0xffffff, { map: t, roughness: 0.55 }); return DWOOD;
+}
+function stoneTex() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#b9b4ad'; x.fillRect(0, 0, 512, 128);
+  for (let k = 0; k < 600; k++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '60,55,50'},${0.1 + Math.random() * 0.2})`; x.fillRect(Math.random() * 512, Math.random() * 128, 1.5, 1.5); }
+  for (let k = 0; k < 14; k++) { x.strokeStyle = `rgba(250,248,244,${0.25 + Math.random() * 0.35})`; x.lineWidth = 0.5 + Math.random() * 1.5; x.beginPath(); let px = Math.random() * 512, py = Math.random() * 128; x.moveTo(px, py); for (let i = 0; i < 8; i++) { px += 20 + Math.random() * 50; py += (Math.random() - 0.5) * 40; x.lineTo(px, py); } x.stroke(); }
+  const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
+}
+// monitor picture: an editor with coloured code lines, the desk colour on the tab bar
+function codeScreen(color) {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 184; const x = c.getContext('2d');
+  x.fillStyle = '#1e2329'; x.fillRect(0, 0, 320, 184);
+  x.fillStyle = '#' + new T.Color(color).getHexString(); x.fillRect(0, 0, 320, 14);
+  x.fillStyle = '#171b20'; x.fillRect(0, 14, 46, 170);
+  for (let r = 0; r < 9; r++) { x.fillStyle = '#3a414a'; x.fillRect(6, 22 + r * 17, 32, 5); }
+  const cols = ['#c678dd', '#61afef', '#98c379', '#e5c07b', '#e06c75', '#abb2bf', '#56b6c2'];
+  for (let r = 0; r < 15; r++) {
+    let px = 56 + ((r * 5) % 4) * 12;
+    x.fillStyle = '#4b525c'; x.fillRect(50, 22 + r * 10.5, 2, 5);
+    for (let w = 0; w < 2 + ((r * 7) % 4); w++) { const len = 12 + ((r * 13 + w * 29) % 45); x.fillStyle = cols[(r + w * 3) % cols.length]; x.fillRect(px, 21 + r * 10.5, len, 5); px += len + 6; if (px > 300) break; }
+  }
+  const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
+}
+let KEYS = null;
+function keysTex() {
+  if (KEYS) return KEYS;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 84; const x = c.getContext('2d');
+  x.fillStyle = '#2b3034'; x.fillRect(0, 0, 256, 84);
+  x.fillStyle = '#4a5157';
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 14; k++) x.fillRect(4 + k * 17.8 + (r % 2) * 5, 4 + r * 16, 14, 13);
+  x.fillRect(60, 68, 130, 12);
+  KEYS = new T.CanvasTexture(c); return KEYS;
+}
+let BGEO = null;
+const BOTTLE_GEO = () => BGEO || (BGEO = new T.LatheGeometry([[0, 0], [0.085, 0], [0.09, 0.02], [0.09, 0.25], [0.08, 0.3], [0.04, 0.36], [0.028, 0.4], [0.028, 0.46], [0, 0.46]].map(([a, b]) => new T.Vector2(a, b)), 20));
 // oak desk top: canvas grain texture, shared by all desks
 let WOOD = null;
 function woodMat() {
@@ -929,11 +1008,22 @@ function makeDesk(i, x, z) {
     const color = COLORS[i % COLORS.length];
     const rug = new T.Mesh(new T.CylinderGeometry(0.95, 0.95, 0.02, 24), mat(color, { transparent: true, opacity: 0.35 })); rug.position.set(0, 0.012, 0.75);
     const top = new T.Mesh(new T.BoxGeometry(1.9, 0.1, 0.95), woodMat()); top.position.y = 0.78;
-    const legs = [[-0.85, -0.38], [0.85, -0.38], [-0.85, 0.38], [0.85, 0.38]].map(([a, b]) => { const l = new T.Mesh(new T.BoxGeometry(0.07, 0.76, 0.07), mat(0x555f66)); l.position.set(a, 0.38, b); return l; });
-    const mon = new T.Mesh(new T.BoxGeometry(0.95, 0.6, 0.06), mat(0x1d2b36)); mon.position.set(0, 1.2, -0.25);
-    const screenMat = new T.MeshStandardMaterial({ color: 0x0c1a14, emissive: color, emissiveIntensity: 0.15 });
-    const screen = new T.Mesh(new T.PlaneGeometry(0.85, 0.5), screenMat); screen.position.set(0, 1.2, -0.215);
-    const stand = new T.Mesh(new T.BoxGeometry(0.08, 0.3, 0.08), mat(0x1d2b36)); stand.position.set(0, 0.95, -0.25);
+    const legM = mat(0x3a4248, { metalness: 0.3, roughness: 0.4 });
+    const legs = [[-0.85, -0.38], [0.85, -0.38], [-0.85, 0.38], [0.85, 0.38]].map(([a, b]) => { const l = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.76, 10), legM); l.position.set(a, 0.38, b); return l; });
+    [-0.85, 0.85].forEach((a) => { const bar = new T.Mesh(new T.BoxGeometry(0.05, 0.04, 0.8), legM); bar.position.set(a, 0.7, 0); legs.push(bar); });
+    const mon = new T.Mesh(new T.BoxGeometry(0.95, 0.6, 0.03), mat(0x15191c, { roughness: 0.35 })); mon.position.set(0, 1.2, -0.23);
+    const monBack = new T.Mesh(new T.BoxGeometry(0.6, 0.36, 0.06), mat(0x24292d)); monBack.position.set(0, 1.18, -0.28); legs.push(monBack);
+    const foot = new T.Mesh(new T.CylinderGeometry(0.16, 0.17, 0.015, 24), mat(0x24292d, { metalness: 0.3 })); foot.scale.z = 0.7; foot.position.set(0, 0.84, -0.27); legs.push(foot);
+    const kb = new T.Mesh(new T.BoxGeometry(0.56, 0.022, 0.18), [mat(0x2b3034), mat(0x2b3034), mat(0xffffff, { map: keysTex() }), mat(0x2b3034), mat(0x2b3034), mat(0x2b3034)]); kb.position.set(-0.05, 0.842, 0.14); kb.castShadow = true; legs.push(kb);
+    const pad = new T.Mesh(new T.BoxGeometry(0.24, 0.004, 0.2), mat(0x1d2124)); pad.position.set(0.45, 0.832, 0.14); legs.push(pad);
+    const mouse = new T.Mesh(new T.SphereGeometry(0.05, 14, 10), mat(0x2b3034, { roughness: 0.4 })); mouse.scale.set(0.65, 0.4, 1); mouse.position.set(0.45, 0.845, 0.14); legs.push(mouse);
+    const mug = new T.Mesh(new T.CylinderGeometry(0.045, 0.04, 0.1, 16), mat(color)); mug.position.set(-0.68, 0.88, 0.05);
+    const handle = new T.Mesh(new T.TorusGeometry(0.028, 0.009, 6, 12), mat(color)); handle.position.set(-0.63, 0.885, 0.05);
+    const tea = new T.Mesh(new T.CircleGeometry(0.04, 16), mat(0x5a3418)); tea.rotation.x = -Math.PI / 2; tea.position.set(-0.68, 0.925, 0.05); legs.push(mug, handle, tea);
+    const codeTex = codeScreen(color);
+    const screenMat = new T.MeshStandardMaterial({ color: 0x111417, map: codeTex, emissive: 0xffffff, emissiveMap: codeTex, emissiveIntensity: 0.15, roughness: 0.2 });
+    const screen = new T.Mesh(new T.PlaneGeometry(0.91, 0.52), screenMat); screen.position.set(0, 1.21, -0.214);
+    const stand = new T.Mesh(new T.BoxGeometry(0.06, 0.32, 0.03), mat(0x24292d, { metalness: 0.3 })); stand.position.set(0, 0.99, -0.3);
     // office chair: soft rounded seat and back, gas lift, five-star base on casters
     const soft = mat(color, { flatShading: false, roughness: 0.55 });
     const metal = mat(0x4a535a, { flatShading: false, roughness: 0.4, metalness: 0.2 });
@@ -1241,7 +1331,7 @@ function bottleTap(t) {
   const now = performance.now();
   if (now - BEGG.at > 8000) BEGG.n = 0;
   BEGG.n = t.i === BEGG.n ? BEGG.n + 1 : (t.i === 0 ? 1 : 0); BEGG.at = now;
-  t.b.position.y = 2.38; setTimeout(() => { t.b.position.y = 2.24; }, 180);
+  t.b.position.y = t.b.userData.y0 + 0.14; setTimeout(() => { t.b.position.y = t.b.userData.y0; }, 180);
   sfx.grab(); popAt(t.b.position.x, 2.75, t.b.position.z, BEGG.n ? `🍾 ${BEGG.n}/7` : '🍾 з початку', BEGG.n ? 0xf2c14e : 0x9aa5ad);
   if (BEGG.n >= 7) { BEGG.n = 0; eggBonus('bottles', 'Усі пляшки бару по черзі', t.b.position.x, 2.75, t.b.position.z); }
 }
