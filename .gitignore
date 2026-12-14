@@ -7,3 +7,4 @@ worker/.origin-ips
 _build/__pycache__/
 worker/.slack-webhook
 worker/.run-key
+worker/.admin-key

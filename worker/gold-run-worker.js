@@ -16,6 +16,16 @@
 // KV (binding KV): "sales" = snapshot rows, written by worker/gold-sales-put.sh (daily task);
 //                  "top"   = best result per player id, max 100 entries.
 // Rate limit (binding RL): 6 score posts per IP per minute.
+//
+// Admin (10 taps on the level pill, then the PIN = ADMIN_KEY secret, kept in worker/.admin-key):
+//   POST /admin/login  {key} -> { tok }          tok = "exp.hmac", 12 h, rate limited (no brute force)
+//   POST /admin/top    {tok} -> { rows, edits }  real rows (pid, log, dur) + the admin overlay
+//   POST /admin/edits  {tok, edits|null}         overlay on the board: {pid: {name, score, level, won} | {del:true}};
+//                                                 null = back to the original (real) results. Real runs keep saving under it.
+//   POST /admin/layout {tok, desks|null}         desk positions [{x, z}] for every player's office (KV "layout")
+//   POST /live/ping    {pid, name, st}  -> { cmds }   a player's game state every ~1.5 s (Durable Object Live, memory only)
+//   POST /live/list    {tok} -> { players }      who plays now (seen < 6 s) with their state
+//   POST /live/cmd     {tok, pid, cmd}           make it harder for that player: up | fast | time | msg
 
 const ORIGINS = ['https://mgroupweb.github.io', 'http://localhost:8779'];
 const MAX_KEEP = 100;
@@ -61,7 +71,67 @@ async function hmac(env, msg) {
 }
 const cleanPid = (v) => String(v || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
 
-const publicTop = (list) => dedupe(unbanned(list)).slice(0, SHOW).map(({ pid, won, run, log, t0, dur, ...r }) => (won ? { ...r, won: true } : r));
+const withEdits = (list, edits) => {
+  if (!edits || typeof edits !== 'object') return list;
+  const out = [];
+  for (const r of list) { const e = edits[r.pid]; if (e && e.del) continue; out.push(e ? { ...r, ...e, adm: true } : r); }
+  for (const [pid, e] of Object.entries(edits)) if (pid.startsWith('adm-') && !e.del) out.push({ pid, at: e.at || '', ...e, adm: true });
+  return out;
+};
+const publicTop = (list, edits) => dedupe(withEdits(unbanned(list), edits)).slice(0, SHOW).map(({ pid, won, run, log, t0, dur, adm, ...r }) => (won ? { ...r, won: true } : r));
+const cleanEdits = (raw) => {
+  if (raw === null) return null;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const o = {}; let n = 0;
+  for (const [pid0, e] of Object.entries(raw)) {
+    if (++n > 150) break;
+    const pid = cleanPid(pid0); if (pid.length < 4 || !e || typeof e !== 'object') continue;
+    if (e.del) { o[pid] = { del: true }; continue; }
+    const name = String(e.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 24); if (!name) continue;
+    const score = Math.max(0, Math.min(999999, Math.floor(+e.score) || 0)), level = Math.max(1, Math.min(FINAL, Math.floor(+e.level) || 1));
+    o[pid] = { name, score, level, won: e.won === true, at: String(e.at || new Date().toISOString()).slice(0, 30) };
+  }
+  return o;
+};
+const cleanLayout = (raw) => {
+  if (raw === null) return null;
+  if (!Array.isArray(raw)) return undefined;
+  return raw.slice(0, 8).map((d) => ({ x: Math.max(-12, Math.min(12, +(+d.x).toFixed(2) || 0)), z: Math.max(-6, Math.min(6, +(+d.z).toFixed(2) || 0)) }));
+};
+async function adminTok(env, exp) { return exp + '.' + (await hmac(env, 'admin|' + exp)).slice(0, 32); }
+async function isAdmin(env, tok) {
+  const [exp] = String(tok || '').split('.');
+  return !!env.ADMIN_KEY && +exp > Date.now() && String(tok) === await adminTok(env, exp);
+}
+const sameText = (a, b) => { a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; };
+
+// Live players: one Durable Object instance keeps who plays now in memory (no storage, gone when idle).
+export class Live {
+  constructor() { this.p = new Map(); }
+  async fetch(req) {
+    const b = await req.json(); const now = Date.now();
+    for (const [k, v] of this.p) if (now - v.seen > 60000) this.p.delete(k);
+    if (b.op === 'ping') {
+      const cur = this.p.get(b.pid) || { cmds: [] };
+      cur.seen = now; cur.name = b.name; cur.st = b.st;
+      const cmds = cur.cmds; cur.cmds = []; this.p.set(b.pid, cur);
+      return Response.json({ cmds });
+    }
+    if (b.op === 'list') return Response.json({ players: [...this.p].filter(([, v]) => now - v.seen < 6000).map(([pid, v]) => ({ pid, name: v.name, st: v.st, ago: now - v.seen })) });
+    if (b.op === 'cmd') { const cur = this.p.get(b.pid); if (!cur) return Response.json({ ok: false }); cur.cmds.push(b.cmd); cur.cmds = cur.cmds.slice(-10); return Response.json({ ok: true }); }
+    return Response.json({ ok: false });
+  }
+}
+const live = (env, body) => env.LIVE.get(env.LIVE.idFromName('office')).fetch('https://live/', { method: 'POST', body: JSON.stringify(body) }).then((r) => r.json());
+const cleanSt = (st) => {
+  if (!st || typeof st !== 'object') return null;
+  const n = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v * 100) / 100 || 0));
+  return {
+    lv: n(st.lv, 1, FINAL), sc: n(st.sc, 0, 999999), t: n(st.t, 0, 999), s: String(st.s || '').slice(0, 12), g: String(st.g || '').slice(0, 8), nd: n(st.nd, 0, 8),
+    r: Array.isArray(st.r) ? st.r.slice(0, 8).map((x) => String(x || '').replace(/[\u0000-\u001f\u007f<>]/g, '').slice(0, 30)) : [],
+    d: Array.isArray(st.d) ? st.d.slice(0, 8).map((a) => [n(a[0], -15, 15), n(a[1], -8, 8), String(a[2] || '').slice(0, 8), n(a[3], 0, 7)]) : [],
+  };
+};
 
 // Run log from the game: points booked by category ([count, points]) + time left per level + client
 // duration. Kept with the best run only (not public) so a top score can be checked line by line;
@@ -102,8 +172,48 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
 
     if (url.pathname === '/data' && req.method === 'GET') {
-      const [sales, top] = await Promise.all([readJSON(env, 'sales', []), readJSON(env, 'top', [])]);
-      return json(req, { sales, top: publicTop(top) });
+      const [sales, top, edits, layout] = await Promise.all([readJSON(env, 'sales', []), readJSON(env, 'top', []), readJSON(env, 'edits', null), readJSON(env, 'layout', null)]);
+      return json(req, { sales, top: publicTop(top, edits), layout });
+    }
+
+    if ((url.pathname.startsWith('/admin/') || url.pathname.startsWith('/live/')) && req.method === 'POST') {
+      const origin = req.headers.get('Origin') || '';
+      if (!ORIGINS.includes(origin)) return json(req, { ok: false, error: 'origin' }, 403);
+      let b; try { b = await req.json(); } catch { return json(req, { ok: false, error: 'json' }, 400); }
+      const ip = req.headers.get('CF-Connecting-IP') || 'x';
+      if (url.pathname === '/live/ping') {
+        const pid = cleanPid(b.pid); if (pid.length < 8 || !env.LIVE) return json(req, { cmds: [] });
+        const name = String(b.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 24) || 'Гравець ' + pid.slice(0, 4);
+        try { return json(req, await live(env, { op: 'ping', pid, name, st: cleanSt(b.st) })); } catch { return json(req, { cmds: [] }); }
+      }
+      if (url.pathname === '/admin/login') {
+        if (env.RL) { const { success } = await env.RL.limit({ key: 'a:' + ip }); if (!success) return json(req, { ok: false, error: 'rate' }, 429); }
+        if (!env.ADMIN_KEY || !sameText(String(b.key || '').trim(), env.ADMIN_KEY)) return json(req, { ok: false, error: 'key' }, 403);
+        return json(req, { ok: true, tok: await adminTok(env, Date.now() + 12 * 3600 * 1000) });
+      }
+      if (!(await isAdmin(env, b.tok))) return json(req, { ok: false, error: 'admin' }, 403);
+      if (url.pathname === '/admin/top') {
+        const [top, edits, layout] = await Promise.all([readJSON(env, 'top', []), readJSON(env, 'edits', null), readJSON(env, 'layout', null)]);
+        return json(req, { ok: true, rows: unbanned(top), edits: edits || {}, layout });
+      }
+      if (url.pathname === '/admin/edits') {
+        const e = cleanEdits(b.edits); if (e === undefined) return json(req, { ok: false, error: 'input' }, 400);
+        if (e === null || !Object.keys(e).length) await env.KV.delete('edits'); else await env.KV.put('edits', JSON.stringify(e));
+        const top = await readJSON(env, 'top', []);
+        return json(req, { ok: true, top: publicTop(top, e) });
+      }
+      if (url.pathname === '/admin/layout') {
+        const l = cleanLayout(b.desks); if (l === undefined) return json(req, { ok: false, error: 'input' }, 400);
+        if (l === null) await env.KV.delete('layout'); else await env.KV.put('layout', JSON.stringify(l));
+        return json(req, { ok: true, layout: l });
+      }
+      if (!env.LIVE) return json(req, { ok: false, error: 'live' }, 500);
+      if (url.pathname === '/live/list') return json(req, await live(env, { op: 'list' }));
+      if (url.pathname === '/live/cmd') {
+        const cmd = ['up', 'fast', 'time', 'msg'].includes(b.cmd) ? b.cmd : null; if (!cmd) return json(req, { ok: false, error: 'input' }, 400);
+        return json(req, await live(env, { op: 'cmd', pid: cleanPid(b.pid), cmd }));
+      }
+      return json(req, { ok: false, error: 'not found' }, 404);
     }
 
     if (url.pathname === '/start' && req.method === 'POST') {
@@ -165,7 +275,7 @@ export default {
       } else top.push({ pid, name, score, level, at, won: wonNow, run: t, t0: t, dur, log });
       const kept = dedupe(top).slice(0, MAX_KEEP);
       await env.KV.put('top', JSON.stringify(kept));
-      return json(req, { ok: true, best, top: publicTop(kept) });
+      return json(req, { ok: true, best, top: publicTop(kept, await readJSON(env, 'edits', null)) });
     }
 
     return json(req, { ok: false, error: 'not found' }, 404);

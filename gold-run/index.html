@@ -174,6 +174,24 @@ th:first-child,td:first-child{text-align:left}
 @media(max-height:500px){.stage{min-height:0}.hud{padding:6px 8px;gap:6px}.pill{padding:3px 8px}.pill .l{font-size:10px}.pill .v{font-size:15px}.ctl{bottom:6px;right:8px}.tg{min-height:38px}.tg .txt{display:none}.tg .ico{font-size:17px}.tg--main .txt{display:inline}.ov{padding:8px}.box{padding:14px 16px}.box h1,.box h2{font-size:22px}.box .big{font-size:28px}}
 @media(prefers-reduced-motion:reduce){.msg.show{animation:none;opacity:1}.bar i{transition:none}}
 .riddles{margin:6px 0 12px;padding-left:22px;display:grid;gap:10px}.riddles li{font-style:italic;line-height:1.45;color:#2d3a45}
+/* admin: 10 taps on the level pill + PIN */
+#pLvl,#pAdm{position:relative;z-index:6}
+#pLvl{pointer-events:auto;cursor:default;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.pill.adm{background:#1d2b36;color:#fff;border-color:#1d2b36;pointer-events:auto;cursor:pointer}.pill.adm .l{color:#f2c14e}
+.box--adm{max-width:880px;text-align:left;position:relative}
+.adm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}.adm-tabs .tg[aria-selected="true"]{background:var(--g);color:#fff;border-color:var(--g)}
+.adm-rows{display:grid;gap:8px;margin:0 0 10px}
+.adm-row{display:grid;grid-template-columns:minmax(120px,1.4fr) minmax(80px,.8fr) 74px auto auto;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.adm-row input,.adm-row select{min-height:38px;font-size:15px;flex:none;width:100%;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit}
+.adm-row .meta{grid-column:1/-1;font-size:12px;color:var(--muted);line-height:1.4}
+.adm-row.ed{border-color:var(--gold)}.adm-row.del{opacity:.45}.adm-row.del input{text-decoration:line-through}
+.adm-row label{display:flex;gap:4px;align-items:center;font-size:14px;white-space:nowrap}.adm-row label input{width:auto;min-height:0}
+.adm-x{min-height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:inherit}
+.adm-live{display:grid;gap:8px}.adm-live li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.adm-live{list-style:none;padding:0;margin:0 0 10px}
+.adm-bar{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);width:max-content;z-index:5;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;max-width:calc(100% - 20px);box-shadow:0 10px 30px rgba(0,40,30,.18)}
+.adm-bar[hidden]{display:none}.adm-bar b{padding:0 6px}.adm-bar .tg{min-height:38px}
+@media(max-width:640px){.adm-row{grid-template-columns:1fr 1fr}.adm-bar{bottom:58px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
 </head>
@@ -181,7 +199,8 @@ th:first-child,td:first-child{text-align:left}
 <section class="stage" id="game">
   <canvas id="scene" role="img" aria-label="3D офіс: програмісти бігають між столами, їх треба ловити й садити на свої місця"></canvas>
   <div class="hud">
-    <div class="pill"><span class="l">Рівень</span><span class="v" id="hLvl">1</span></div>
+    <div class="pill" id="pLvl"><span class="l">Рівень</span><span class="v" id="hLvl">1</span></div>
+    <button class="pill adm" id="pAdm" type="button" hidden><span class="l">Режим</span><span class="v">Адмін</span></button>
     <div class="pill"><span class="l">Бали</span><span class="v" id="hScore">0</span></div>
     <div class="pill" id="pTime"><span class="l">Час</span><span class="v" id="hTime">0</span></div>
     <div class="pill"><span class="l">За кодом</span><span class="v" id="hSeat">0/0</span></div>
@@ -268,6 +287,46 @@ th:first-child,td:first-child{text-align:left}
       <div class="row"><button class="btn ghost" id="bAgain" type="button">Грати знову</button></div>
     </div>
   </div>
+  <div class="ov" id="ovPin" hidden role="dialog" aria-modal="true" aria-labelledby="pinT">
+    <div class="box">
+      <h2 id="pinT">Вхід для адміна</h2>
+      <p>Введи PIN адміна.</p>
+      <form id="fPin" class="row">
+        <input id="iPin" type="password" autocomplete="off" inputmode="text" aria-label="PIN адміна" required>
+        <button class="btn" type="submit">Увійти</button>
+      </form>
+      <p class="small" id="pinMsg" aria-live="polite"></p>
+      <div class="row"><button class="btn ghost" id="bPinX" type="button">Скасувати</button></div>
+    </div>
+  </div>
+
+  <div class="ov" id="ovAdmin" hidden role="dialog" aria-modal="true" aria-labelledby="admT">
+    <div class="box box--adm">
+      <button class="drawer__x" id="bAdmX" type="button" aria-label="Закрити адмінку">×</button>
+      <h2 id="admT">Адмін</h2>
+      <div class="adm-tabs" role="tablist">
+        <button class="tg" type="button" role="tab" data-tab="top" aria-selected="true">🏆 Рейтинг</button>
+        <button class="tg" type="button" role="tab" data-tab="desk" aria-selected="false">🪑 Столи</button>
+        <button class="tg" type="button" role="tab" data-tab="live" aria-selected="false">👀 Зараз грають</button>
+      </div>
+      <div data-pane="top">
+        <p class="small">Правки лягають поверх справжніх результатів. Справжні ігри зберігаються далі, а «Повернути оригінальні» прибирає всі правки. Жовта рамка: змінено адміном.</p>
+        <div class="adm-rows" id="admRows"></div>
+        <div class="row" style="justify-content:flex-start"><button class="btn ghost" id="bAdmAdd" type="button">+ Новий гравець</button><button class="btn" id="bAdmSave" type="button">Зберегти зміни</button><button class="btn ghost" id="bAdmOrig" type="button">↩ Повернути оригінальні</button></div>
+      </div>
+      <div data-pane="desk" hidden>
+        <p class="small">Розстав столи, до яких гравці несуть програмістів. Розстановка діє для всіх нових ігор.</p>
+        <div class="row" style="justify-content:flex-start"><button class="btn" id="bDeskMove" type="button">Рухати столи</button><button class="btn ghost" id="bDeskReset" type="button">Стандартна розстановка</button></div>
+      </div>
+      <div data-pane="live" hidden>
+        <p class="small">Гравці, які грають просто зараз. Оновлюється щосекунди.</p>
+        <ul class="adm-live" id="admLive"></ul>
+      </div>
+      <p class="small" id="admMsg" aria-live="polite"></p>
+      <div class="row" style="justify-content:flex-start"><button class="btn ghost" id="bAdmOut" type="button">Вийти з режиму адміна</button></div>
+    </div>
+  </div>
+  <div class="adm-bar" id="admBar" hidden></div>
 </section>
 
 <aside class="drawer" id="drawer" aria-label="Рейтинг та історія оцінок" aria-hidden="true">
@@ -518,6 +577,7 @@ const PLANTS = []; // easter egg: three different pots in a row -> +500
 const BOTTLES = []; // easter egg: all 7 bar bottles left to right -> +1500
 const LOGOS = []; // easter egg: both Mgroup logos (wall sign, floor mat) -> +1000 once per game
 const desks = [], devs = [];
+let LAYOUT = null; // admin desk layout [{x, z}] from the server
 const DOOR = { z: 3.2, hinge: null, open: 0, want: 0 };
 const BOARD = { z: -1.4, ctx: null, tex: null, n: 0 };
 const BOARD_SPOTS = [{ x: -7.15, z: -2.5, who: null }, { x: -7.15, z: -1.4, who: null }, { x: -7.15, z: -0.3, who: null }];
@@ -655,7 +715,8 @@ function buildDesks(n) {
   for (let i = 0; i < n; i++) {
     const row = i < per ? 0 : 1, col = row ? i - per : i, cnt = row ? n - per : per;
     const gap = cnt > 3 ? Math.min(3.1, (FW - 5.2) / (cnt - 1)) : 3.1;
-    const x = (col - (cnt - 1) / 2) * gap, z = row ? 2.1 : -1.4;
+    let x = (col - (cnt - 1) / 2) * gap, z = row ? 2.1 : -1.4;
+    if (LAYOUT && LAYOUT[i]) { x = LAYOUT[i].x; z = LAYOUT[i].z; }
     const g = new T.Group(); g.position.set(x, 0, z);
     const color = COLORS[i % COLORS.length];
     const rug = new T.Mesh(new T.CylinderGeometry(0.95, 0.95, 0.02, 24), mat(color, { transparent: true, opacity: 0.35 })); rug.position.set(0, 0.012, 0.75);
@@ -1298,6 +1359,7 @@ function loop(now) {
     hud();
     if (G.state === 'play' && G.time <= 0) gameOver();
   }
+  if (G.state === 'watch') watchStep(dt);
   if (renderer) { updateScene(dt); renderer.render(scene, cam); }
   requestAnimationFrame(loop);
 }
@@ -1361,6 +1423,232 @@ else { $('sTxt').textContent = 'Цей браузер не показує 3D (We
 hud();
 requestAnimationFrame(loop);
 
+/* ---------- admin mode (10 taps on «Рівень» + PIN checked by the worker) and live players ---------- */
+const ADM = { tok: null, taps: [], tab: 'top', rows: [], liveT: null, watch: null, drag: null, off: null, plane: T ? new T.Plane(new T.Vector3(0, 1, 0), 0) : null };
+try { const t = sessionStorage.getItem('mg-adm') || ''; if (+t.split('.')[0] > Date.now()) ADM.tok = t; } catch {}
+const admOn = () => { $('pAdm').hidden = !ADM.tok; };
+admOn();
+$('pLvl').addEventListener('pointerdown', () => {
+  const now = performance.now(); // taps less than 1.5 s apart count, a longer gap starts over
+  if (ADM.taps.length && now - ADM.taps[ADM.taps.length - 1] > 1500) ADM.taps = [];
+  ADM.taps.push(now);
+  if (ADM.taps.length >= 10) { ADM.taps = []; admOpen(); }
+});
+$('pAdm').addEventListener('click', () => admOpen());
+function admOpen() {
+  if (G.state === 'play') setPause(true);
+  if (!ADM.tok) { $('ovPin').hidden = false; $('pinMsg').textContent = ''; $('iPin').value = ''; $('iPin').focus(); return; }
+  $('ovAdmin').hidden = false; admTab(ADM.tab);
+}
+function admClose() {
+  $('ovAdmin').hidden = true; clearInterval(ADM.liveT); ADM.liveT = null;
+  if (G.state === 'play' && !$('drawer').classList.contains('open')) setPause(false);
+}
+$('bPinX').addEventListener('click', () => { $('ovPin').hidden = true; if (G.state === 'play') setPause(false); });
+$('fPin').addEventListener('submit', async (e) => {
+  e.preventDefault(); const m = $('pinMsg');
+  try {
+    const d = await api('/admin/login', { key: $('iPin').value.trim() });
+    ADM.tok = d.tok; try { sessionStorage.setItem('mg-adm', d.tok); } catch {}
+    $('iPin').value = ''; $('ovPin').hidden = true; admOn(); admOpen();
+  } catch (err) { m.textContent = err.code === 'rate' ? 'Забагато спроб, зачекай хвилину.' : 'PIN не підходить.'; m.className = 'small err'; }
+});
+$('bAdmX').addEventListener('click', admClose);
+$('bAdmOut').addEventListener('click', () => { ADM.tok = null; try { sessionStorage.removeItem('mg-adm'); } catch {} admOn(); admClose(); flash('Режим адміна вимкнено'); });
+document.querySelectorAll('#ovAdmin [data-tab]').forEach((b) => b.addEventListener('click', () => admTab(b.dataset.tab)));
+async function admApi(path, body = {}) {
+  try { return await api(path, Object.assign({ tok: ADM.tok }, body)); }
+  catch (err) {
+    if (err.code === 'admin') { ADM.tok = null; try { sessionStorage.removeItem('mg-adm'); } catch {} admOn(); admClose(); $('ovPin').hidden = false; $('pinMsg').textContent = 'Сесія адміна закінчилась, введи PIN ще раз.'; }
+    throw err;
+  }
+}
+const admMsg = (t, bad) => { const m = $('admMsg'); m.textContent = t; m.className = bad ? 'small err' : 'small ok'; };
+function admTab(tab) {
+  ADM.tab = tab; admMsg('');
+  document.querySelectorAll('#ovAdmin [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  document.querySelectorAll('#ovAdmin [data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
+  clearInterval(ADM.liveT); ADM.liveT = null;
+  if (tab === 'top') admLoadTop();
+  if (tab === 'live') { admLive(); ADM.liveT = setInterval(admLive, 1000); }
+}
+/* leaderboard editor */
+const LOG_NAMES = { seat: 'посадки', level: 'бонуси рівнів', final: 'фінал', tip: 'премії тобі', prem: 'премії команді', dollar: 'долари', home: 'day off', rain: 'монети', egg_logos: 'логотипи', egg_bottles: 'пляшки', egg_plants: 'вазони' };
+function logText(r) {
+  const out = [];
+  if (r.dur) out.push(`гра ${Math.floor(r.dur / 60)}:${String(r.dur % 60).padStart(2, '0')}`);
+  const L = r.log;
+  if (L) {
+    out.push(L.ok ? 'сума збігається ✅' : `⚠️ сума журналу ${L.sum}, а результат ${r.score}`);
+    out.push(Object.keys(LOG_NAMES).filter((k) => L[k]).map((k) => `${LOG_NAMES[k]} ${L[k][0]}× = ${L[k][1]}`).join(', '));
+  } else out.push('журналу немає (рекорд до 14.12 або стара версія гри)');
+  return out.filter(Boolean).join(' · ');
+}
+async function admLoadTop() {
+  try {
+    const d = await admApi('/admin/top'); const E = d.edits || {};
+    ADM.rows = d.rows.map((r) => { const e = E[r.pid]; return { pid: r.pid, real: r, name: r.name, score: r.score, level: r.level || 1, won: !!r.won, del: !!(e && e.del), ...(e && !e.del ? { name: e.name, score: e.score, level: e.level, won: !!e.won } : {}) }; })
+      .concat(Object.entries(E).filter(([pid, e]) => pid.startsWith('adm-') && !e.del).map(([pid, e]) => ({ pid, real: null, name: e.name, score: e.score, level: e.level, won: !!e.won, at: e.at })));
+    ADM.rows.sort((a, b) => b.score - a.score); admDraw();
+  } catch (err) { if (err.code !== 'admin') admMsg('Не вдалося завантажити рейтинг.', true); }
+}
+const admEdited = (r) => !r.real || r.del || r.name !== r.real.name || +r.score !== +r.real.score || +r.level !== +(r.real.level || 1) || !!r.won !== !!r.real.won;
+function admDraw() {
+  const box = $('admRows'); box.replaceChildren();
+  if (!ADM.rows.length) { box.textContent = 'Рейтинг порожній.'; return; }
+  ADM.rows.forEach((r) => {
+    const el = document.createElement('div'); el.className = 'adm-row' + (admEdited(r) ? ' ed' : '') + (r.del ? ' del' : '');
+    const nm = Object.assign(document.createElement('input'), { value: r.name, maxLength: 24 }); nm.setAttribute('aria-label', 'Ім\'я');
+    const sc = Object.assign(document.createElement('input'), { type: 'number', min: 0, max: 999999, value: r.score }); sc.setAttribute('aria-label', 'Бали');
+    const lv = document.createElement('select'); lv.setAttribute('aria-label', 'Рівень');
+    for (let i = 1; i <= FINAL; i++) lv.add(new Option('рів. ' + i, i, false, i === +r.level));
+    const wl = document.createElement('label'); const wc = Object.assign(document.createElement('input'), { type: 'checkbox', checked: r.won }); wl.append(wc, '👑');
+    const del = Object.assign(document.createElement('button'), { type: 'button', className: 'adm-x', textContent: r.del ? '↩' : '🗑' }); del.setAttribute('aria-label', r.del ? 'Повернути рядок' : 'Прибрати з рейтингу');
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = r.real ? (admEdited(r) ? `оригінал: ${r.real.name}, ${r.real.score}, рівень ${r.real.level || 1}${r.real.won ? ', 👑' : ''} · ` : '') + logText(r.real) : 'доданий адміном';
+    const upd = () => { r.name = nm.value.trim() || r.name; r.score = Math.max(0, Math.floor(+sc.value) || 0); r.level = +lv.value; r.won = wc.checked; el.classList.toggle('ed', admEdited(r)); };
+    [nm, sc, lv, wc].forEach((x) => x.addEventListener('input', upd));
+    del.addEventListener('click', () => { if (!r.real) ADM.rows.splice(ADM.rows.indexOf(r), 1); else r.del = !r.del; admDraw(); });
+    el.append(nm, sc, lv, wl, del, meta); box.appendChild(el);
+  });
+}
+$('bAdmAdd').addEventListener('click', () => {
+  ADM.rows.unshift({ pid: 'adm-' + (crypto.randomUUID ? crypto.randomUUID().slice(0, 13) : String(Date.now())), real: null, name: 'Новий гравець', score: 0, level: 1, won: false, at: new Date().toISOString() });
+  admDraw(); const f = $('admRows').querySelector('input'); if (f) { f.focus(); f.select(); }
+});
+async function admPutEdits(edits) {
+  const d = await admApi('/admin/edits', { edits });
+  boardRows = d.top || []; drawBoard();
+}
+$('bAdmSave').addEventListener('click', async () => {
+  const edits = {};
+  ADM.rows.forEach((r) => {
+    if (r.del) { if (r.real) edits[r.pid] = { del: true }; return; }
+    if (admEdited(r)) edits[r.pid] = { name: r.name, score: r.score, level: r.level, won: r.won, at: r.at };
+  });
+  try { await admPutEdits(Object.keys(edits).length ? edits : null); admMsg(`Збережено. Правок: ${Object.keys(edits).length}.`); admLoadTop(); }
+  catch (err) { if (err.code !== 'admin') admMsg('Не вдалося зберегти.', true); }
+});
+$('bAdmOrig').addEventListener('click', async () => {
+  if (!confirm('Прибрати всі правки адміна й показати справжні результати?')) return;
+  try { await admPutEdits(null); admMsg('Повернуто оригінальні результати.'); admLoadTop(); }
+  catch (err) { if (err.code !== 'admin') admMsg('Не вдалося повернути.', true); }
+});
+/* desk layout editor */
+const admIdle = () => G.state === 'idle' || G.state === 'over' || G.state === 'layout';
+function admBar(html) { const b = $('admBar'); b.replaceChildren(); html.forEach((x) => b.appendChild(x)); b.hidden = !html.length; }
+const tgBtn = (txt, fn) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'tg', textContent: txt }); b.addEventListener('click', fn); return b; };
+function toStart() {
+  G.state = 'idle'; admBar([]); devs.splice(0).forEach((d) => scene && scene.remove(d.g)); shuffle();
+  if (renderer) buildDesks(Math.max(4, Math.min(NAMES.length, latest ? latest.gold_stores : 6)));
+  ['ovLevel', 'ovOver', 'ovQuiz'].forEach((id) => { $(id).hidden = true; }); $('ovStart').hidden = false; hud();
+}
+$('bDeskMove').addEventListener('click', () => {
+  if (!renderer) return;
+  if (!admIdle()) { admMsg('Спочатку заверши поточну гру.', true); return; }
+  admClose(); G.state = 'layout'; ['ovStart', 'ovOver', 'ovLevel'].forEach((id) => { $(id).hidden = true; });
+  devs.splice(0).forEach((d) => scene.remove(d.g)); buildDesks(NAMES.length);
+  const b = document.createElement('b'); b.textContent = 'Тягни столи мишкою або пальцем';
+  admBar([b, tgBtn('💾 Зберегти', async () => {
+    const l = desks.map((k) => ({ x: +k.x.toFixed(2), z: +k.z.toFixed(2) }));
+    try { await admApi('/admin/layout', { desks: l }); LAYOUT = l; flash('Розстановку збережено'); toStart(); } catch (err) { if (err.code !== 'admin') flash('Не вдалося зберегти'); }
+  }), tgBtn('Скасувати', () => toStart())]);
+  flash('Режим столів');
+});
+$('bDeskReset').addEventListener('click', async () => {
+  if (!admIdle()) { admMsg('Спочатку заверши поточну гру.', true); return; }
+  try { await admApi('/admin/layout', { desks: null }); LAYOUT = null; admMsg('Повернуто стандартну розстановку.'); if (renderer && G.state === 'idle') buildDesks(Math.max(4, Math.min(NAMES.length, latest ? latest.gold_stores : 6))); }
+  catch (err) { if (err.code !== 'admin') admMsg('Не вдалося.', true); }
+});
+if (renderer) {
+  cv.addEventListener('pointerdown', (e) => {
+    if (G.state !== 'layout') return; setPtr(e);
+    const h = ray.intersectObjects(desks.map((k) => k.g), true); if (!h.length) return;
+    let o = h[0].object; const k = desks.find((dk) => { let x = o; while (x) { if (x === dk.g) return true; x = x.parent; } return false; }); if (!k) return;
+    if (ray.ray.intersectPlane(ADM.plane, hitPt)) ADM.off = { x: k.x - hitPt.x, z: k.z - hitPt.z };
+    ADM.drag = k; cv.classList.add('hold'); try { cv.setPointerCapture(e.pointerId); } catch {}
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (G.state !== 'layout' || !ADM.drag) return; setPtr(e);
+    if (!ray.ray.intersectPlane(ADM.plane, hitPt)) return;
+    const k = ADM.drag, x = Math.max(-FW / 2 + 1.2, Math.min(FW / 2 - 1.2, hitPt.x + ADM.off.x)), z = Math.max(-FD / 2 + 1, Math.min(FD / 2 - 1.6, hitPt.z + ADM.off.z));
+    k.x = x; k.z = z; k.seatX = x; k.seatZ = z + 0.75; k.g.position.set(x, 0, z);
+  });
+  const up = () => { if (ADM.drag) { ADM.drag = null; cv.classList.remove('hold'); } };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+}
+/* live: every player's game reports its state; the admin watches one and can make it harder */
+const liveState = () => ({
+  lv: G.level, sc: G.score, t: Math.max(0, G.time), s: `${devs.filter(isDone).length}/${devs.length}`, g: G.paused ? 'pause' : 'play', nd: desks.length,
+  r: roster.slice(0, devs.length),
+  d: devs.map((d) => [d.g.position.x, d.g.position.z, d.state, d.i]),
+});
+const LIVE_CMD = {
+  up: () => { let n = 0; devs.forEach((d) => { if (d.state === 'seat') { sendRunning(d); d.boost = 1; n++; } }); flash(n ? 'Хтось підняв усіх з-за столів 😈' : 'Хтось хотів підняти команду 😈'); sfx.escape(); },
+  fast: () => { devs.forEach((d) => { d.boost = 2.5; }); flash('Хтось підігнав команду: бігають швидше 💨'); },
+  time: () => { G.time = Math.max(3, G.time - 10); hud(); flash('Мінус 10 секунд 😈'); sfx.wrong(); },
+  msg: () => flash('Адмін дивиться твою гру 👀'),
+};
+setInterval(async () => {
+  if (!apiOk || G.state !== 'play' || document.hidden) return;
+  try {
+    const d = await api('/live/ping', { pid: pid(), name: store.get('mg-name') || '', st: liveState() });
+    (d.cmds || []).forEach((c) => { if (G.state === 'play' && LIVE_CMD[c]) LIVE_CMD[c](); });
+  } catch {}
+}, 1500);
+async function admLive() {
+  try {
+    const d = await admApi('/live/list'); const ul = $('admLive'); ul.replaceChildren();
+    const list = (d.players || []).filter((p) => p.pid !== pid());
+    if (!list.length) { const li = document.createElement('li'); li.textContent = 'Зараз ніхто не грає.'; ul.appendChild(li); return; }
+    list.forEach((p) => {
+      const li = document.createElement('li'), info = document.createElement('span'), st = p.st || {};
+      info.textContent = `${p.name} · рівень ${st.lv || '?'} · ${st.sc || 0} балів · ${Math.ceil(st.t || 0)} с · за кодом ${st.s || '?'}${st.g === 'pause' ? ' · пауза' : ''}`;
+      li.append(info, tgBtn('Дивитись', () => watchStart(p)));
+      ul.appendChild(li);
+    });
+  } catch (err) { if (err.code !== 'admin') admMsg('Список гравців недоступний.', true); }
+}
+function watchStart(p) {
+  if (!renderer) return;
+  if (!admIdle()) { admMsg('Спочатку заверши свою гру.', true); return; }
+  admClose(); ['ovStart', 'ovOver', 'ovLevel'].forEach((id) => { $(id).hidden = true; });
+  G.state = 'watch'; ADM.watch = { pid: p.pid, name: p.name, gone: 0, nd: 0 }; devs.splice(0).forEach((d) => scene.remove(d.g));
+  const who = document.createElement('b'); who.textContent = '👀 ' + p.name;
+  const cmd = (c, txt) => tgBtn(txt, async () => { try { await admApi('/live/cmd', { pid: p.pid, cmd: c }); flash('Надіслано'); } catch {} });
+  admBar([who, cmd('up', '🪑 Підняти всіх'), cmd('fast', '💨 Пришвидшити'), cmd('time', '⏱ −10 с'), cmd('msg', '👀 Привіт'), tgBtn('Вийти', watchStop)]);
+  watchPoll(); ADM.watch.t = setInterval(watchPoll, 1000);
+}
+function watchStop() { if (ADM.watch) clearInterval(ADM.watch.t); ADM.watch = null; G.score = 0; G.level = 1; G.time = 0; toStart(); }
+async function watchPoll() {
+  const W = ADM.watch; if (!W) return;
+  let p = null; try { const d = await admApi('/live/list'); p = (d.players || []).find((x) => x.pid === W.pid); } catch { return; }
+  if (!ADM.watch) return;
+  if (!p || !p.st) { if (++W.gone >= 4) { flash(`${W.name}: гра завершилась`); watchStop(); } return; }
+  W.gone = 0; const st = p.st;
+  if (Array.isArray(st.r) && st.r.length) st.r.forEach((n, i) => { if (n) roster[i] = n; });
+  if (st.nd && st.nd !== W.nd) { W.nd = st.nd; buildDesks(st.nd); devs.splice(0).forEach((d) => scene.remove(d.g)); }
+  const want = new Set(st.d.map((a) => a[3]));
+  for (let k = devs.length - 1; k >= 0; k--) if (!want.has(devs[k].i)) { scene.remove(devs[k].g); devs.splice(k, 1); }
+  st.d.forEach(([x, z, state, i]) => {
+    let d = devs.find((v) => v.i === i);
+    if (!d) { d = makeDev(i); d.g.position.set(x, 0, z); devs.push(d); }
+    d.wx = x; d.wz = z; d.state = state;
+  });
+  G.level = st.lv; G.score = st.sc; G.time = st.t; hud();
+}
+function watchStep(dt) {
+  devs.forEach((d) => {
+    if (d.wx === undefined) return; d.t += dt;
+    const p = d.g.position, dx = d.wx - p.x, dz = d.wz - p.z, dist = Math.hypot(dx, dz), seated = d.state === 'seat';
+    if (dist > 4) p.set(d.wx, 0, d.wz); else { const k = Math.min(1, dt * 6); p.x += dx * k; p.z += dz * k; }
+    d.g.visible = d.state !== 'home'; d.legL.visible = d.legR.visible = !seated; d.laptop.visible = !seated; d.cup.visible = d.state === 'bar';
+    p.y = seated ? 0.05 : d.state === 'held' || d.state === 'carried' ? 0.9 : 0;
+    if (seated) d.g.rotation.y = Math.PI; else if (dist > 0.03) { d.g.rotation.y = Math.atan2(dx, dz); const w = Math.sin(d.t * 12) * 0.6; d.legL.rotation.x = w; d.legR.rotation.x = -w; }
+  });
+  if (G.time > 0) G.time = Math.max(0, G.time - dt);
+}
+
 applyRows(seedRows());
 (async () => {
   try {
@@ -1368,6 +1656,7 @@ applyRows(seedRows());
     apiOk = true;
     if (Array.isArray(d.sales) && d.sales.length) applyRows(d.sales.concat(seedRows().filter((r) => !d.sales.some((x) => x.id === r.id))));
     boardRows = d.top || []; drawBoard();
+    if (Array.isArray(d.layout) && d.layout.length) { LAYOUT = d.layout; if (G.state === 'idle' && renderer) buildDesks(desks.length || 6); }
     return;
   } catch { apiOk = false; }
   try { db = await claude.use('db'); } catch { db = null; }
