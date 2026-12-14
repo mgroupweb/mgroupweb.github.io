@@ -53,7 +53,7 @@ const dedupe = (list) => {
 };
 // Developers per level (game: min(NAMES.length, 2 + level), 8 names).
 const perLevel = (l) => Math.min(8, 2 + l);
-const MS_PER_SEAT = 600; // nobody grabs and drops a running developer faster than this (Iryna/Oleh help included)
+const MS_PER_SEAT = 1500; // real time per seated developer (Iryna/Oleh help included): 8 levels >= 73.5 s, honest runs take 2+ min
 const RUN_TTL = 3 * 3600 * 1000;
 const enc = new TextEncoder();
 async function hmac(env, msg) {
@@ -64,10 +64,16 @@ const cleanPid = (v) => String(v || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40)
 
 const publicTop = (list) => dedupe(unbanned(list)).slice(0, SHOW).map(({ pid, won, run, ...r }) => (won ? { ...r, won: true } : r));
 
-// Loose upper bound of what a fair run can score after `level` levels (seats, level bonus,
-// time bonus, boss/euro/bonus pickups), so obvious console edits are rejected.
-// + 2000 final bonus from Oleh, + 1000 for the two-logo easter egg (once per game)
-const maxScore = (level) => 1500 * level * (level + 1) / 2 + 3000;
+// Upper bound of what a fair run can score after `level` levels, built from the game's own rules
+// per level L (devs c, timer T): seats 10L*c, level bonus 50L + T*L (all time left), 4 dollars 5L,
+// Vitalii every 16 s (4 premiums 15L + a tip 25L), 3 days off 5L; then +20% slack, + 2000 for
+// Oleh's final bonus and + 1000 for the logo easter egg. Level 8 = 28,028 (best honest run ~14.5K).
+// The old bound (57,000) let a console-edited 56,000 through on 14.12.
+const levelMax = (l) => {
+  const c = perLevel(l), t = 30 + 6 * c - Math.min(15, 2 * (l - 1)), visits = l >= 2 ? Math.ceil(t / 16) : 0;
+  return 10 * l * c + 50 * l + t * l + 20 * l + (60 * l + 25 * l) * visits + 15 * l;
+};
+const maxScore = (level) => { let s = 0; for (let l = 1; l <= level; l++) s += levelMax(l); return Math.round(s * 1.2) + 3000; };
 
 async function readJSON(env, key, fallback) {
   try { return (await env.KV.get(key, 'json')) || fallback; } catch { return fallback; }
