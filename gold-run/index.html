@@ -983,10 +983,11 @@ const ray = T ? new T.Raycaster() : null, ptr = T ? new T.Vector2() : null, plan
 
 // ---------- obstacle avoidance: desks, chairs, the bar counter, the tree and plants are rectangles;
 // a walker heading at its target that would cross one goes for the best outer corner of it instead ----------
-const STATIC_OBS = [[2.62, 7.38, -4.62, -3.6], [-3.9, -2.4, -5.25, -3.7], [-7.75, -6.65, -5.25, -4.15], [6.65, 7.75, -5.25, -4.15], [-7.75, -6.65, 4.05, 5.15], [6.65, 7.75, 4.05, 5.15]];
+const STATIC_OBS = [[2.62, 7.38, -4.62, -3.6], [-3.9, -2.4, -5.25, -3.7], [-7.75, -6.65, -5.25, -4.15], [-7.75, -6.65, 4.05, 5.15], [6.65, 7.75, 4.05, 5.15]];
 function obstacles() {
   const o = STATIC_OBS.slice();
-  desks.forEach((k) => { if (!k.g.visible) return; o.push([k.x - 0.97, k.x + 0.97, k.z - 0.5, k.z + 0.5], [k.x - 0.34, k.x + 0.34, k.z + 0.48, k.z + 1.1]); });
+  // desk and its chair are one box: overlapping boxes hide each other's corners and walkers would shuttle between them
+  desks.forEach((k) => { if (!k.g.visible) return; o.push([k.x - 0.97, k.x + 0.97, k.z - 0.5, k.z + 1.1]); });
   return o;
 }
 const inRect = (x, z, b, r) => x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r;
@@ -1005,9 +1006,10 @@ function turn(g, ang, dt) { // smooth heading, shortest way round
 function steer(p, tx, tz, step, r = 0.22) {
   const obs = obstacles(); let gx = tx, gz = tz, best = 2, hitB = null;
   const w = p._wp; // waypoint memory kept on the position vector
-  if (w && Math.hypot(w.tx - tx, w.tz - tz) < 0.3 && Math.hypot(w.x - p.x, w.z - p.z) > 0.1 && !obs.some((b) => !inRect(p.x, p.z, b, r) && segHit(p.x, p.z, w.x, w.z, b, r) >= 0)) {
+  if (w && Math.hypot(w.tx - tx, w.tz - tz) < 0.3 && Math.hypot(w.x - p.x, w.z - p.z) > 0.01 && !obs.some((b) => !inRect(p.x, p.z, b, r) && segHit(p.x, p.z, w.x, w.z, b, r) >= 0)) {
     return moveTo(p, w.x, w.z, tx, tz, step);
   }
+  if (w && Math.hypot(w.x - p.x, w.z - p.z) <= 0.01) p._last = [w.x, w.z]; // reached: never bounce straight back to it
   p._wp = null;
   obs.forEach((b) => { if (inRect(tx, tz, b, r)) return; const t = segHit(p.x, p.z, tx, tz, b, r); if (t >= 0 && t < best) { best = t; hitB = b; } });
   if (hitB) {
@@ -1016,12 +1018,13 @@ function steer(p, tx, tz, step, r = 0.22) {
     cs.forEach(([cx, cz]) => {
       if (Math.abs(cx) > FW / 2 - 0.25 || Math.abs(cz) > FD / 2 - 0.25) return;
       if (Math.hypot(cx - p.x, cz - p.z) < 0.12) return;
+      if (p._last && Math.hypot(cx - p._last[0], cz - p._last[1]) < 0.12 && Math.hypot(tx - (p._lt || [1e9])[0], tz - (p._lt || [0, 1e9])[1]) < 0.3) return;
       if (obs.some((b) => b !== hitB && inRect(cx, cz, b, r))) return;
-      if (!inside && segHit(p.x, p.z, cx, cz, hitB, r) >= 0) return; // never cut across the box to a far corner
+      if (!inside && segHit(p.x, p.z, cx, cz, hitB, r * 0.85) >= 0) return; // never cut across the box to a far corner (edge-hugging is fine)
       // a corner from which the target is still behind the same box costs a detour round it
       const sc = Math.hypot(cx - p.x, cz - p.z) + Math.hypot(tx - cx, tz - cz) + (segHit(cx, cz, tx, tz, hitB, r) >= 0 ? 2.5 : 0); if (sc < bs) { bs = sc; bc = [cx, cz]; }
     });
-    if (bc) { gx = bc[0]; gz = bc[1]; p._wp = { x: gx, z: gz, tx, tz }; }
+    if (bc) { gx = bc[0]; gz = bc[1]; p._wp = { x: gx, z: gz, tx, tz }; p._lt = [tx, tz]; }
   }
   return moveTo(p, gx, gz, tx, tz, step);
 }
@@ -1032,7 +1035,7 @@ function moveTo(p, gx, gz, tx, tz, step) {
 }
 // characters keep personal space: walkers that overlap are pushed apart (never into furniture);
 // seated, held and carried ones stay put, bosses push devs aside
-const WALKING = ['run', 'tobar', 'toboard', 'gohome', 'bar', 'board'];
+const WALKING = ['run', 'tobar', 'toboard', 'gohome'];
 function separate(dt) {
   const R = 0.62, obs = obstacles(), push = (d, x, z) => { const p = d.g.position, nx = p.x + x, nz = p.z + z; if (!obs.some((b) => inRect(nx, nz, b, 0.2)) && Math.abs(nx) < FW / 2 - 0.3 && Math.abs(nz) < FD / 2 - 0.3) { p.x = nx; p.z = nz; } };
   const ws = devs.filter((d) => d.g.visible && WALKING.includes(d.state));
@@ -1041,8 +1044,9 @@ function separate(dt) {
     const A = ws[a], B = ws[b], dx = B.g.position.x - A.g.position.x, dz = B.g.position.z - A.g.position.z; let d = Math.hypot(dx, dz);
     if (d >= R) continue;
     let ux = dx, uz = dz; if (d < 1e-4) { const t = Math.random() * 6.28; ux = Math.cos(t); uz = Math.sin(t); d = 1; }
-    const k = Math.min(R - d, 3 * dt) / Math.hypot(ux, uz), sa = still(A) ? 0 : still(B) ? 1 : 0.5, sb = 1 - sa;
-    push(A, -ux * k * sa * 2, -uz * k * sa * 2); push(B, ux * k * sb * 2, uz * k * sb * 2);
+    // gentle and partly sideways, so two walkers meeting in a narrow aisle slip past each other instead of locking
+    const n = Math.hypot(ux, uz), k = Math.min(R - d, 0.9 * dt), px = ux / n, pz = uz / n, sx = -pz, sz = px;
+    push(A, (-px * 0.6 - sx * 0.8) * k, (-pz * 0.6 - sz * 0.8) * k); push(B, (px * 0.6 + sx * 0.8) * k, (pz * 0.6 + sz * 0.8) * k);
   }
   [BOSS, HERO, PAY, TAN].forEach((P) => {
     if (!P.g || !P.g.visible) return; const q = P.g.position;
@@ -1644,7 +1648,7 @@ function updateBoss(dt, now) {
     DOL.next = now + 9000 + Math.random() * 7000; flash('Iryna повертається до своїх задач'); return;
   }
   let tx, tz;
-  if (BOSS.carry) { const desk = desks[BOSS.carry.i]; tx = desk.seatX; tz = desk.seatZ + 0.55; }
+  if (BOSS.carry) { const desk = desks[BOSS.carry.i]; tx = desk.seatX; tz = desk.seatZ + 0.72; }
   else {
     let best = null, bd = 1e9;
     devs.forEach((d) => { if (['run', 'tobar', 'bar', 'toboard', 'board'].includes(d.state)) { const q = Math.hypot(d.g.position.x - p.x, d.g.position.z - p.z); if (q < bd) { bd = q; best = d; } } });
