@@ -1612,6 +1612,20 @@ const LIVE_CMD = {
   fast: () => { devs.forEach((d) => { d.boost = 2.5; }); flash('Хтось підігнав команду: бігають швидше 💨'); },
   time: () => { G.time = Math.max(3, G.time - 10); hud(); flash('Мінус 10 секунд 😈'); sfx.wrong(); },
   plus: () => { G.time += 10; hud(); say('Тримай +10 секунд від адміна ⏱'); },
+  rm: () => { // one developer goes home: one less to seat (like Tetiana's day off, no points)
+    const d = devs.find((v) => !isDone(v) && v.state !== 'held' && v.state !== 'carried') || devs.find((v) => v.state === 'seat');
+    if (!d) return;
+    if (d.state === 'seat') sendRunning(d);
+    if (d.spot) { d.spot.who = null; d.spot = null; }
+    d.state = 'home'; d.g.visible = false; hud(); say(`Адмін відпустив ${d.role} додому 🏠`); checkDone();
+  },
+  add: () => { // one more developer: a free desk gets its owner, or someone comes back from home
+    let d = devs.find((v) => v.state === 'home');
+    if (d) { d.g.visible = true; d.g.position.set(DOOR_X, 0, DOOR.z); sendRunning(d); }
+    else if (devs.length < desks.length && devs.length < roster.length) { d = makeDev(devs.length); const [x, z] = aislePoint(); d.g.position.set(x, 0, z); sendRunning(d); devs.push(d); }
+    else { say('Адмін хотів додати програміста, але вільних столів немає 😅'); return; }
+    hud(); say(`Адмін привів ще одного: ${d.role} 🏃`);
+  },
   msg: () => say('Привіт! Я дивлюсь твою гру 👀'),
 };
 setInterval(async () => {
@@ -1651,7 +1665,7 @@ function watchStart(p) {
   const go = Object.assign(document.createElement('button'), { type: 'submit', className: 'tg', textContent: 'Надіслати' });
   form.append(inp, go); form.addEventListener('submit', async (e) => { e.preventDefault(); if (await send(inp.value)) inp.value = ''; });
   row.append(pick, form);
-  admBar([who, cmd('up', '🪑 Підняти всіх'), cmd('fast', '💨 Пришвидшити'), cmd('time', '⏱ −10 с'), cmd('plus', '⏱ +10 с'), cmd('msg', '👋 Привіт'), tgBtn('Вийти', watchStop), row]);
+  admBar([who, cmd('up', '🪑 Підняти всіх'), cmd('fast', '💨 Пришвидшити'), cmd('time', '⏱ −10 с'), cmd('plus', '⏱ +10 с'), cmd('rm', '➖ Програміст'), cmd('add', '➕ Програміст'), cmd('msg', '👋 Привіт'), tgBtn('Вийти', watchStop), row]);
   watchPoll(); ADM.watch.t = setInterval(watchPoll, 1000);
 }
 function watchStop() { if (ADM.watch) clearInterval(ADM.watch.t); ADM.watch = null; G.score = 0; G.level = 1; G.time = 0; toStart(); }
