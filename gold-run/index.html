@@ -651,64 +651,87 @@ function logoPlane(fg, sub, bg, w) {
   return m;
 }
 
-// toilet cubicle on the right: partitions on legs, WC door that opens on click, toilet, sink, mirror
-const WC = { x0: 6.75, x1: 7.95, z0: -2.3, z1: -0.3, door: null, open: 0, want: 0, until: 0, hit: null };
+// toilet cubicle on the right: partitions on legs, WC door on the aisle side, toilet, basin, mirror.
+// Developers sometimes walk in (state towc -> inwc), the door shuts, the lock turns red, then they come out.
+const WC = { x0: 6.75, x1: 7.95, z0: -2.3, z1: -0.3, door: null, open: 0, want: 0, until: 0, hit: null, who: null };
+const WC_DOOR = () => [WC.x1 - 0.46, WC.z1 + 0.5]; // spot in front of the door
 function buildWC() {
   const { x0, x1, z0, z1 } = WC, H = 2.0, lift = 0.12, th = 0.05;
   const lam = mat(0xdde5ea, { roughness: 0.5 }), alu = mat(0xb9c2c8, { metalness: 0.4, roughness: 0.3 });
   const panel = (w, d, cx, cz) => { const m = new T.Mesh(new T.BoxGeometry(w, H - lift, d), lam); m.position.set(cx, lift + (H - lift) / 2, cz); m.castShadow = true; m.receiveShadow = true; scene.add(m);
     const rail = new T.Mesh(new T.BoxGeometry(w + 0.02, 0.04, d + 0.02), alu); rail.position.set(cx, H + 0.02, cz); scene.add(rail); };
   const foot = (fx, fz) => { const f = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, lift, 8), alu); f.position.set(fx, lift / 2, fz); scene.add(f); };
-  const dz0 = -0.55, dz1 = dz0 - 0.78; // door opening on the office side
-  panel(x1 - x0, th, (x0 + x1) / 2, z0); panel(x1 - x0, th, (x0 + x1) / 2, z1); panel(th, z1 - z0, x1, (z0 + z1) / 2);
-  panel(th, dz1 - z0, x0, (z0 + dz1) / 2); panel(th, z1 - dz0, x0, (dz0 + z1) / 2);
-  [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [x0, dz0], [x0, dz1]].forEach(([a, b]) => foot(a, b));
+  const hx = x1 - 0.06, ox = hx - 0.78; // door opening on the front side
+  panel(x1 - x0, th, (x0 + x1) / 2, z0); panel(th, z1 - z0, x0, (z0 + z1) / 2); panel(th, z1 - z0, x1, (z0 + z1) / 2);
+  panel(ox - x0, th, (x0 + ox) / 2, z1); panel(x1 - hx, th, (hx + x1) / 2, z1);
+  [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [ox, z1], [hx, z1]].forEach(([a, b]) => foot(a, b));
   const tile = document.createElement('canvas'); tile.width = tile.height = 128; const tx = tile.getContext('2d');
   tx.fillStyle = '#f3f5f6'; tx.fillRect(0, 0, 128, 128); tx.strokeStyle = '#c9d0d4'; tx.lineWidth = 2; for (let i = 0; i <= 128; i += 32) { tx.beginPath(); tx.moveTo(i, 0); tx.lineTo(i, 128); tx.moveTo(0, i); tx.lineTo(128, i); tx.stroke(); }
   const tt = new T.CanvasTexture(tile); tt.wrapS = tt.wrapT = T.RepeatWrapping; tt.repeat.set(2.4, 4);
   const fl = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), mat(0xffffff, { map: tt, roughness: 0.3 })); fl.rotation.x = -Math.PI / 2; fl.position.set((x0 + x1) / 2, 0.006, (z0 + z1) / 2); fl.receiveShadow = true; scene.add(fl);
-  // door on a hinge, swings out into the office
-  const hinge = new T.Group(); hinge.position.set(x0, 0, dz0);
-  const dp = new T.Mesh(new T.BoxGeometry(0.04, H - lift - 0.05, 0.76), mat(0xc5d0d7, { roughness: 0.45 })); dp.position.set(0, lift + (H - lift) / 2, -0.38); dp.castShadow = true;
-  const lock = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.02, 12), mat(0x2ecc71)); lock.rotation.z = Math.PI / 2; lock.position.set(-0.03, 1.05, -0.68);
-  const handle = new T.Mesh(new T.BoxGeometry(0.03, 0.03, 0.14), alu); handle.position.set(-0.05, 0.95, -0.64);
+  // door on a hinge at its right edge, swings out into the aisle
+  const hinge = new T.Group(); hinge.position.set(hx, 0, z1);
+  const dp = new T.Mesh(new T.BoxGeometry(0.76, H - lift - 0.05, 0.04), mat(0xc5d0d7, { roughness: 0.45 })); dp.position.set(-0.38, lift + (H - lift) / 2, 0); dp.castShadow = true;
+  const lock = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.02, 12), mat(0xd72c0d)); lock.rotation.x = Math.PI / 2; lock.position.set(-0.68, 1.05, 0.03);
+  const handle = new T.Mesh(new T.BoxGeometry(0.14, 0.03, 0.03), alu); handle.position.set(-0.64, 0.95, 0.05);
   const sc = document.createElement('canvas'); sc.width = 256; sc.height = 256; const sx = sc.getContext('2d');
   sx.fillStyle = '#1f2544'; sx.beginPath(); sx.arc(128, 128, 120, 0, Math.PI * 2); sx.fill();
   sx.fillStyle = '#fff'; sx.font = '700 104px Rubik, sans-serif'; sx.textAlign = 'center'; sx.textBaseline = 'middle'; sx.fillText('WC', 128, 136);
-  const sign = new T.Mesh(new T.PlaneGeometry(0.34, 0.34), new T.MeshBasicMaterial({ map: new T.CanvasTexture(sc), transparent: true })); sign.rotation.y = -Math.PI / 2; sign.position.set(-0.025, 1.5, -0.38);
+  const sign = new T.Mesh(new T.PlaneGeometry(0.34, 0.34), new T.MeshBasicMaterial({ map: new T.CanvasTexture(sc), transparent: true })); sign.position.set(-0.38, 1.5, 0.025);
   hinge.add(dp, lock, handle, sign); scene.add(hinge); WC.door = hinge; WC.lock = lock;
-  // toilet against the right partition, facing the door
-  const china = mat(0xffffff, { roughness: 0.2 });
-  const tank = new T.Mesh(new T.BoxGeometry(0.18, 0.4, 0.44), china); tank.position.set(x1 - 0.13, 0.62, -1.5);
-  const bowl = new T.Mesh(new T.SphereGeometry(0.22, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), china); bowl.rotation.x = Math.PI; bowl.scale.set(1.2, 1.3, 0.9); bowl.position.set(x1 - 0.42, 0.4, -1.5);
-  const pedestal = new T.Mesh(new T.CylinderGeometry(0.11, 0.14, 0.2, 16), china); pedestal.position.set(x1 - 0.38, 0.1, -1.5);
-  const seat = new T.Mesh(new T.TorusGeometry(0.17, 0.035, 8, 24), china); seat.rotation.x = Math.PI / 2; seat.scale.set(1.3, 1, 1); seat.position.set(x1 - 0.42, 0.42, -1.5);
-  const water = new T.Mesh(new T.CircleGeometry(0.15, 20), mat(0x9fd8ef, { roughness: 0.1 })); water.rotation.x = -Math.PI / 2; water.scale.set(1.25, 1, 1); water.position.set(x1 - 0.42, 0.36, -1.5);
-  const lid = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.03, 24), china); lid.rotation.z = Math.PI / 2 - 0.12; lid.scale.set(1, 1, 1); lid.position.set(x1 - 0.25, 0.62, -1.5);
-  const flush = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.02, 12), alu); flush.position.set(x1 - 0.13, 0.83, -1.5);
+  // toilet against the back partition, facing the door
+  const china = mat(0xffffff, { roughness: 0.2 }), cx = (x0 + x1) / 2 + 0.1;
+  const tank = new T.Mesh(new T.BoxGeometry(0.44, 0.4, 0.18), china); tank.position.set(cx, 0.62, z0 + 0.13);
+  const bowl = new T.Mesh(new T.SphereGeometry(0.22, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), china); bowl.rotation.x = Math.PI; bowl.scale.set(0.9, 1.3, 1.2); bowl.position.set(cx, 0.4, z0 + 0.42);
+  const pedestal = new T.Mesh(new T.CylinderGeometry(0.11, 0.14, 0.2, 16), china); pedestal.position.set(cx, 0.1, z0 + 0.38);
+  const seat = new T.Mesh(new T.TorusGeometry(0.17, 0.035, 8, 24), china); seat.rotation.x = Math.PI / 2; seat.scale.set(1, 1.3, 1); seat.position.set(cx, 0.42, z0 + 0.42);
+  const water = new T.Mesh(new T.CircleGeometry(0.15, 20), mat(0x9fd8ef, { roughness: 0.1 })); water.rotation.x = -Math.PI / 2; water.scale.set(1, 1.25, 1); water.position.set(cx, 0.36, z0 + 0.42);
+  const lid = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.03, 24), china); lid.rotation.x = Math.PI / 2 - 0.12; lid.position.set(cx, 0.62, z0 + 0.25);
+  const flush = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.02, 12), alu); flush.position.set(cx, 0.83, z0 + 0.13);
   [tank, bowl, pedestal, seat, lid].forEach((m) => { m.castShadow = true; });
   scene.add(tank, bowl, pedestal, seat, water, lid, flush);
-  const roll = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 0.1, 16), china); roll.rotation.z = Math.PI / 2; roll.position.set(x1 - 0.6, 0.72, z0 + 0.1);
-  const holder = new T.Mesh(new T.BoxGeometry(0.14, 0.02, 0.04), alu); holder.position.set(x1 - 0.6, 0.79, z0 + 0.05); scene.add(roll, holder);
-  // small hand basin and mirror on the back partition
-  const basin = new T.Mesh(new T.SphereGeometry(0.16, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), china); basin.rotation.x = Math.PI; basin.scale.set(1, 0.6, 0.8); basin.position.set(x0 + 0.35, 0.85, z0 + 0.18);
-  const rim = new T.Mesh(new T.TorusGeometry(0.16, 0.02, 6, 20), china); rim.rotation.x = Math.PI / 2; rim.scale.set(1, 0.8, 1); rim.position.set(x0 + 0.35, 0.85, z0 + 0.18);
-  const tap = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.14, 8), alu); tap.position.set(x0 + 0.35, 0.92, z0 + 0.06); tap.rotation.x = 0.9;
-  const mirror = new T.Mesh(new T.PlaneGeometry(0.4, 0.5), mat(0xcfe3ee, { metalness: 0.5, roughness: 0.05 })); mirror.position.set(x0 + 0.35, 1.4, z0 + 0.03);
+  const roll = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 0.1, 16), china); roll.rotation.x = Math.PI / 2; roll.position.set(x1 - 0.1, 0.72, z0 + 0.75);
+  const holder = new T.Mesh(new T.BoxGeometry(0.04, 0.02, 0.14), alu); holder.position.set(x1 - 0.05, 0.79, z0 + 0.75); scene.add(roll, holder);
+  // small hand basin and mirror on the left partition
+  const bz = z1 - 0.55;
+  const basin = new T.Mesh(new T.SphereGeometry(0.16, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), china); basin.rotation.x = Math.PI; basin.scale.set(0.8, 0.6, 1); basin.position.set(x0 + 0.18, 0.85, bz);
+  const rim = new T.Mesh(new T.TorusGeometry(0.16, 0.02, 6, 20), china); rim.rotation.x = Math.PI / 2; rim.scale.set(0.8, 1, 1); rim.position.set(x0 + 0.18, 0.85, bz);
+  const tap = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.14, 8), alu); tap.position.set(x0 + 0.06, 0.92, bz); tap.rotation.z = -0.9;
+  const mirror = new T.Mesh(new T.PlaneGeometry(0.5, 0.4), mat(0xcfe3ee, { metalness: 0.5, roughness: 0.05 })); mirror.rotation.y = Math.PI / 2; mirror.position.set(x0 + 0.03, 1.4, bz);
   scene.add(basin, rim, tap, mirror);
-  const hit = new T.Mesh(new T.BoxGeometry(x1 - x0 + 0.3, 2.2, z1 - z0 + 0.2), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  WC.seat = [cx, z0 + 0.5];
+  const hit = new T.Mesh(new T.BoxGeometry(x1 - x0 + 0.2, 2.2, z1 - z0 + 0.2), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
   hit.position.set((x0 + x1) / 2, 1.1, (z0 + z1) / 2); scene.add(hit); WC.hit = hit;
 }
 function wcTap() {
-  WC.want = 1; WC.until = performance.now() + 2600;
-  sfx.grab(); popAt(WC.x0 - 0.4, 2.5, -0.9, Math.random() < 0.5 ? '🚽 Вільно' : '🚽 Хтось вийшов з чатом у руці', 0x40d0ff);
+  const busy = WC.who && WC.who.state === 'inwc';
+  if (!busy) { WC.want = 1; WC.until = performance.now() + 2600; }
+  sfx.grab(); popAt(WC.x1 - 0.46, 2.5, WC.z1 + 0.3, busy ? `🚽 Зайнято: ${WC.who.name}` : '🚽 Вільно', busy ? 0xd72c0d : 0x40d0ff);
+}
+function goWC(d) {
+  if (WC.who || !WC.door) return false;
+  sendRunning(d); d.state = 'towc'; WC.who = d; [d.tx, d.tz] = WC_DOOR();
+  return true;
+}
+function wcIn(d, now) {
+  d.state = 'inwc'; d.wcUntil = now + 3500 + Math.random() * 3500;
+  WC.want = 1; WC.until = now + 650;
+  d.g.position.set(WC.seat[0], 0.12, WC.seat[1]); d.g.rotation.y = 0; d.body.position.y = 0.92;
+  d.legL.rotation.x = d.legR.rotation.x = -1.4;
+}
+function wcOut(d, now) {
+  WC.want = 1; WC.until = now + 900; WC.who = null;
+  const [x, z] = WC_DOOR(); sendRunning(d); d.g.position.set(x, 0, z);
+  popAt(x, 2.3, z, '🧼 Помив руки', 0x40d0ff);
 }
 function updateWC(dt) {
   if (!WC.door) return;
+  if (WC.who && !devs.includes(WC.who)) WC.who = null; // a new level rebuilt the team
+  if (WC.who && !['towc', 'inwc'].includes(WC.who.state)) { if (WC.who.state !== 'held') WC.who.legL.rotation.x = WC.who.legR.rotation.x = 0; WC.who = null; }
   if (WC.want && performance.now() > WC.until) WC.want = 0;
   WC.open += (WC.want - WC.open) * Math.min(1, dt * 6);
   WC.door.rotation.y = WC.open * 1.35;
-  WC.lock.material.color.setHex(WC.open > 0.1 ? 0x2ecc71 : 0xd72c0d);
+  WC.lock.material.color.setHex(WC.who && WC.who.state === 'inwc' ? 0xd72c0d : 0x2ecc71);
 }
 // espresso machine on the bar: steel body, gauge, group head with a cup under it, steam rising
 const COFFEE = { puffs: [], t: 0 };
@@ -1171,7 +1194,7 @@ function makeDev(i) {
 // typing at the desk, flailing when carried, looking around while waiting.
 function alive(d, dt) {
   if (!d.torso || !d.g.visible) return;
-  const t = d.t, st = d.state, moving = st === 'run' || st === 'tobar' || st === 'toboard' || st === 'gohome';
+  const t = d.t, st = d.state, moving = st === 'run' || st === 'tobar' || st === 'toboard' || st === 'gohome' || st === 'towc';
   d.blink -= dt; if (d.blink < -0.13) d.blink = 1.8 + Math.random() * 3.5; // eyes shut for 0.13 s
   d.eyes.forEach((e) => { e.scale.y = d.blink < 0 ? 0.12 : 1; });
   const sq = moving ? Math.abs(Math.sin(t * 12)) : 0;
@@ -1184,6 +1207,8 @@ function alive(d, dt) {
     d.head.rotation.y = Math.sin(t * 9) * 0.35; d.head.rotation.x = 0;
   } else if (st === 'board') {
     d.armR.rotation.x = -1.9 + Math.sin(t * 14) * 0.35; d.armL.rotation.x = 0; d.head.rotation.y = 0; d.head.rotation.x = -0.05;
+  } else if (st === 'inwc') { // scrolling the phone on the toilet
+    d.armL.rotation.x = d.armR.rotation.x = -1.0 + Math.sin(t * 2) * 0.05; d.head.rotation.x = 0.35; d.head.rotation.y = Math.sin(t * 0.7) * 0.15;
   } else if (st === 'bar') {
     d.armR.rotation.x = -0.4 - Math.max(0, Math.sin(t * 3)) * 1.2; d.armL.rotation.x = 0; d.head.rotation.y = Math.sin(t * 1.3) * 0.3; d.head.rotation.x = 0;
   } else {
@@ -1251,7 +1276,7 @@ function moveTo(p, gx, gz, tx, tz, step) {
 }
 // characters keep personal space: walkers that overlap are pushed apart (never into furniture);
 // seated, held and carried ones stay put, bosses push devs aside
-const WALKING = ['run', 'tobar', 'toboard', 'gohome'];
+const WALKING = ['run', 'tobar', 'toboard', 'gohome', 'towc'];
 function separate(dt) {
   const R = 0.62, obs = obstacles(), push = (d, x, z) => { const p = d.g.position, nx = p.x + x, nz = p.z + z; if (!obs.some((b) => inRect(nx, nz, b, 0.2)) && Math.abs(nx) < FW / 2 - 0.3 && Math.abs(nz) < FD / 2 - 0.3) { p.x = nx; p.z = nz; } };
   const ws = devs.filter((d) => d.g.visible && WALKING.includes(d.state));
@@ -1286,7 +1311,7 @@ function goBoard(d) {
   sendRunning(d); d.state = 'toboard'; d.spot = sp; sp.who = d; d.tx = sp.x; d.tz = sp.z;
   return true;
 }
-const wander = (d) => (Math.random() < 0.5 ? goBoard(d) || goBar(d) : goBar(d) || goBoard(d));
+const wander = (d) => (Math.random() < 0.25 && goWC(d)) || (Math.random() < 0.5 ? goBoard(d) || goBar(d) : goBar(d) || goBoard(d));
 function goBar(d) {
   const sp = BAR_SPOTS.find((b) => !b.who); if (!sp) return false;
   sendRunning(d); d.state = 'tobar'; d.spot = sp; sp.who = d; d.tx = sp.x; d.tz = sp.z;
@@ -1888,11 +1913,12 @@ function loop(now) {
     G.time -= dt;
     devs.forEach((d) => {
       d.t += dt;
-      if (d.state === 'run' || d.state === 'tobar' || d.state === 'toboard') {
+      if (d.state === 'run' || d.state === 'tobar' || d.state === 'toboard' || d.state === 'towc') {
         const sp = G.speed * (1 + d.boost) * (reduce ? 0.7 : 1); d.boost = Math.max(0, d.boost - dt);
         const dx = d.tx - d.g.position.x, dz = d.tz - d.g.position.z, dist = Math.hypot(dx, dz);
         if (dist < 0.2) {
           if (d.state === 'toboard') { d.state = 'board'; d.boardUntil = now + 3000 + Math.random() * 3000; d.nextInk = 0; d.g.rotation.y = -Math.PI / 2; d.legL.rotation.x = d.legR.rotation.x = 0; return; }
+          if (d.state === 'towc') { wcIn(d, now); return; }
           if (d.state === 'tobar') { d.state = 'bar'; d.barUntil = now + 2500 + Math.random() * 3500; d.g.rotation.y = Math.PI; d.cup.visible = true; d.legL.rotation.x = d.legR.rotation.x = 0; return; }
           const [x, z] = aislePoint(); d.tx = x; d.tz = z;
         }
@@ -1904,6 +1930,8 @@ function loop(now) {
         d.body.rotation.z = Math.sin(d.t * 9) * 0.08;
         if (now > d.nextInk) { scribble(d); d.nextInk = now + 350 + Math.random() * 300; }
         if (now > d.boardUntil) { d.body.rotation.z = 0; sendRunning(d); }
+      } else if (d.state === 'inwc') {
+        if (now > d.wcUntil) wcOut(d, now);
       } else if (d.state === 'bar') {
         d.cup.position.y = 1.2 + Math.max(0, Math.sin(d.t * 3)) * 0.28;
         if (now > d.barUntil) sendRunning(d);
@@ -1922,7 +1950,7 @@ function loop(now) {
         const w = Math.sin(d.t * 18) * 0.5; d.legL.rotation.x = w; d.legR.rotation.x = -w; d.g.rotation.z = Math.sin(d.t * 6) * 0.15;
       } else if (d.state === 'seat') {
         d.g.rotation.z = 0; d.body.position.y = 0.92 + Math.sin(d.t * 20) * 0.01;
-        if (now > d.sitUntil) { if (!wander(d)) { sendRunning(d); d.boost = 0.6; } flash(d.state === 'toboard' ? `${d.name}: йде до дошки` : `${d.name}: перерва в барі`); sfx.escape(); }
+        if (now > d.sitUntil) { if (!wander(d)) { sendRunning(d); d.boost = 0.6; } flash(d.state === 'toboard' ? `${d.name}: йде до дошки` : d.state === 'towc' ? `${d.name}: відійшов у туалет 🚽` : `${d.name}: перерва в барі`); sfx.escape(); }
       }
       if (d.state !== 'held') d.g.rotation.z = 0;
     });
