@@ -173,6 +173,7 @@ th:first-child,td:first-child{text-align:left}
 }
 @media(max-height:500px){.stage{min-height:0}.hud{padding:6px 8px;gap:6px}.pill{padding:3px 8px}.pill .l{font-size:10px}.pill .v{font-size:15px}.ctl{bottom:6px;right:8px}.tg{min-height:38px}.tg .txt{display:none}.tg .ico{font-size:17px}.tg--main .txt{display:inline}.ov{padding:8px}.box{padding:14px 16px}.box h1,.box h2{font-size:22px}.box .big{font-size:28px}}
 @media(prefers-reduced-motion:reduce){.msg.show{animation:none;opacity:1}.bar i{transition:none}}
+.riddles{margin:6px 0 12px;padding-left:22px;display:grid;gap:10px}.riddles li{font-style:italic;line-height:1.45;color:#2d3a45}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
 </head>
@@ -222,6 +223,14 @@ th:first-child,td:first-child{text-align:left}
       <h3>Етапи</h3>
       <ol class="stages" id="stages"></ol>
       <p class="lead2">Бонус за рівень: 50 × рівень + секунди, що лишились, × рівень. Час закінчився, а хтось не за столом: дедлайн зірвано, рахунок можна зберегти в рейтинг.</p>
+      <h3>Пасхалки</h3>
+      <p class="lead2">В офісі сховано 4 пасхалки. Розгадай загадку, зроби, що в ній сказано, і отримаєш бонусні бали. Кожна спрацьовує раз за гру, а гра після неї триває.</p>
+      <ol class="riddles">
+        <li>Нас двоє, і ми однакові на ім’я,<br>одна дивиться на тебе згори, друга лежить у тебе під ногами.<br>Привітайся з обома, поки не охололи.</li>
+        <li>Сім кольорів<br>усі однакові, та не кожна йде першою.<br>Читай їх, як читаєш цей рядок,<br>збився, тож починай спочатку.</li>
+        <li>Ми любимо воду,<br>поки троє з нас не відчують твій дотик.<br>Одну й ту саму двічі не чіпай.</li>
+        <li>Я рахую ваші мільйони на стіні,<br>постукай тричі, і я поділюся.<br>Лови те, що падає з неба:<br>скільки встигнеш, стільки й твоє.</li>
+      </ol>
       <div class="row"><button class="btn" id="bRulesOk" type="button">Зрозуміло</button></div>
     </div>
   </div>
@@ -293,6 +302,8 @@ const TIERS = ['Select', 'Silver', 'Gold', 'Platinum', 'Diamond'];
 const FINAL = 8, FINAL_BONUS = 2000;
 // Easter eggs only add points (once per game each); the game goes on. Sum must stay within the worker's egg allowance (3000).
 const EGG_PTS = { logos: 1000, bottles: 1500, plants: 500 };
+// Coin rain egg: tap the sales screen 3 times in 3 s -> RAIN_N coins fall for a few seconds, each tapped coin +RAIN_PTS (max 600).
+const RAIN_N = 30, RAIN_PTS = 20;
 const lvlName = (n) => n >= FINAL ? 'Фінал' : TIERS[Math.min(TIERS.length - 1, n - 1)] + (n > TIERS.length ? ' +' + (n - TIERS.length) : '');
 const NAMES = ['Anzhela Bazalinska', 'Bohdan Predchuk', 'Dmitriy Ryzhko', 'Olha Laba', 'Roman Kovban', 'Vita Romanenko', 'Vladyslav Hurskyi', 'Yevhenii Kovalenko'];
 const COLORS = [0xe4572e, 0x2e86de, 0xf2c14e, 0x8e44ad, 0x16a085, 0xe84393, 0x34495e, 0xd35400, 0x00b894, 0x6c5ce7, 0xc0392b, 0x0984e3];
@@ -594,7 +605,7 @@ function buildOffice() {
   const cnv = document.createElement('canvas'); cnv.width = 512; cnv.height = 200; screenCtx = cnv.getContext('2d');
   screenTex = new T.CanvasTexture(cnv);
   const frame = new T.Mesh(new T.BoxGeometry(5.4, 2.2, 0.12), mat(0x1d2b36)); frame.position.set(0, 1.7, -FD / 2 + 0.06); scene.add(frame);
-  const scr = new T.Mesh(new T.PlaneGeometry(5.1, 1.99), new T.MeshBasicMaterial({ map: screenTex })); scr.position.set(0, 1.7, -FD / 2 + 0.13); scene.add(scr);
+  const scr = new T.Mesh(new T.PlaneGeometry(5.1, 1.99), new T.MeshBasicMaterial({ map: screenTex })); scr.position.set(0, 1.7, -FD / 2 + 0.13); scene.add(scr); RAIN.screen = scr;
   drawScreen();
   // plants + coffee machine
   [[-7.2, -4.7], [7.2, -4.7], [-7.2, 4.6], [7.2, 4.6]].forEach(([x, z]) => {
@@ -772,6 +783,36 @@ function nextQuiz() {
   return QUIZ[i];
 }
 const EGG = { taps: [] };
+const RAIN = { screen: null, taps: [], on: false, left: 0, spawnIn: 0, coins: [], got: 0 };
+function screenTap() {
+  if (G.eggs.rain) { popAt(0, 3.0, -FD / 2 + 0.6, 'Вже забрано', 0x9aa5ad); return; }
+  const now = performance.now();
+  RAIN.taps = RAIN.taps.filter((t) => now - t < 3000); RAIN.taps.push(now);
+  sfx.grab(); popAt(0, 3.0, -FD / 2 + 0.6, `💰 ${RAIN.taps.length}/3`, 0xf2c14e);
+  if (RAIN.taps.length >= 3) { RAIN.taps = []; G.eggs.rain = true; RAIN.on = true; RAIN.left = RAIN_N; RAIN.spawnIn = 0; RAIN.got = 0; flash('Пасхалка! Монетний дощ: лови монети! 💰'); sfx.cash(); }
+}
+function rainCoin() {
+  const g = new T.Group();
+  const c = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 0.07, 18), mat(0xf7c843, { metalness: 0.1, roughness: 0.35, emissive: 0x7a5200 })); c.rotation.x = Math.PI / 2;
+  const hit = new T.Mesh(new T.SphereGeometry(0.6, 8, 6), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  g.add(c, hit); g.position.set((Math.random() - 0.5) * 13, 6.5, (Math.random() - 0.5) * 7.5); scene.add(g);
+  RAIN.coins.push({ g, hit, v: 1.5 + Math.random() * 1.1, spin: 3 + Math.random() * 4 });
+}
+function updateRain(dt) {
+  if (!RAIN.on || !scene) return;
+  if (RAIN.left > 0) { RAIN.spawnIn -= dt; while (RAIN.spawnIn <= 0 && RAIN.left > 0) { rainCoin(); RAIN.left--; RAIN.spawnIn += 7 / RAIN_N; } }
+  RAIN.coins = RAIN.coins.filter((k) => { k.g.position.y -= k.v * dt; k.g.rotation.y += k.spin * dt; if (k.g.position.y > 0.15) return true; scene.remove(k.g); return false; });
+  if (!RAIN.left && !RAIN.coins.length) rainEnd();
+}
+function rainCatch(k) {
+  scene.remove(k.g); RAIN.coins = RAIN.coins.filter((x) => x !== k);
+  RAIN.got++; G.score += RAIN_PTS; hud(); sfx.coin(); popAt(k.g.position.x, k.g.position.y + 0.4, k.g.position.z, `+${RAIN_PTS}`, 0xf2c14e);
+}
+function rainEnd() {
+  if (!RAIN.on) return;
+  RAIN.on = false; RAIN.left = 0; RAIN.coins.forEach((k) => scene && scene.remove(k.g)); RAIN.coins = [];
+  flash(`Монетний дощ: ${RAIN.got} з ${RAIN_N} монет, +${RAIN.got * RAIN_PTS}`);
+}
 function plantTap(p) {
   const now = performance.now();
   EGG.taps = EGG.taps.filter((t) => now - t.at < 6000 && t.i !== p.i); EGG.taps.push({ i: p.i, at: now });
@@ -860,6 +901,7 @@ if (renderer) {
   cv.addEventListener('pointerdown', (e) => {
     if (G.state !== 'play' || G.paused) return;
     setPtr(e);
+    if (RAIN.on && RAIN.coins.length) { const rh = ray.intersectObjects(RAIN.coins.map((k) => k.hit), false); if (rh.length) { rainCatch(RAIN.coins.find((k) => k.hit === rh[0].object)); return; } }
     if (EUR.active && ray.intersectObject(EUR.g, true).length) { catchEuro(); return; }
     if ((TAN.phase === 'enter' || TAN.phase === 'wait') && ray.intersectObject(TAN.hit, false).length) { tanGo(); return; }
     if (PAY.phase !== 'off' && !PAY.tipped && ray.intersectObject(PAY.hit, false).length) { tipPlayer(); return; }
@@ -868,7 +910,8 @@ if (renderer) {
     if (!hits.length) {
       const ph = ray.intersectObjects(PLANTS, false); if (ph.length) { plantTap(ph[0].object.userData.plant); return; }
       const bh = ray.intersectObjects(BOTTLES, false); if (bh.length) { bottleTap(bh[0].object.userData.bottle); return; }
-      const lh = ray.intersectObjects(LOGOS, false); if (lh.length) logoTap(lh[0].object.userData.logo);
+      const lh = ray.intersectObjects(LOGOS, false); if (lh.length) { logoTap(lh[0].object.userData.logo); return; }
+      if (RAIN.screen && ray.intersectObject(RAIN.screen, false).length) screenTap();
       return;
     }
     let o = hits[0].object; while (o && !o.userData.dev) o = o.parent;
@@ -1147,6 +1190,7 @@ function updateTan(dt, now) {
 }
 
 function resetBonus() {
+  rainEnd();
   payResetAll(); tanReset(); devs.forEach((d) => { d.paid = false; });
   if (HERO.g && HERO.phase !== 'off') { HERO.phase = 'off'; HERO.g.visible = false; HERO.hit = false; DOOR.want = 0; }
   if (EUR.g) { EUR.active = false; EUR.g.visible = false; EUR.next = performance.now() + 5000 + Math.random() * 5000; }
@@ -1246,7 +1290,7 @@ function loop(now) {
       }
       if (d.state !== 'held') d.g.rotation.z = 0;
     });
-    updateBoss(dt, now); updateDollar(dt, now); updateEuro(dt, now); updateHero(dt); updatePay(dt, now); updateTan(dt, now);
+    updateBoss(dt, now); updateDollar(dt, now); updateEuro(dt, now); updateHero(dt); updatePay(dt, now); updateTan(dt, now); updateRain(dt);
     if (G.state === 'play' && G.time <= 10 && Math.ceil(G.time) !== G.lastTick) { G.lastTick = Math.ceil(G.time); sfx.tick(); }
     hud();
     if (G.state === 'play' && G.time <= 0) gameOver();
@@ -1305,9 +1349,9 @@ $('fName').addEventListener('submit', async (e) => {
   } catch { out.textContent = 'Не збережено: у тебе немає права записувати в рейтинг. Попроси власника дати доступ «може взаємодіяти».'; out.className = 'small err'; }
 });
 
-$('bStart').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.eggs = {}; BEGG.n = 0; LEGG.taps = []; EGG.taps = []; newRun(); startLevel(); });
+$('bStart').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.eggs = {}; BEGG.n = 0; LEGG.taps = []; EGG.taps = []; RAIN.taps = []; newRun(); startLevel(); });
 $('bNext').addEventListener('click', () => { G.level += 1; startLevel(); });
-$('bAgain').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.eggs = {}; BEGG.n = 0; LEGG.taps = []; EGG.taps = []; newRun(); startLevel(); });
+$('bAgain').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.eggs = {}; BEGG.n = 0; LEGG.taps = []; EGG.taps = []; RAIN.taps = []; newRun(); startLevel(); });
 
 if (renderer) { buildOffice(); buildDesks(6); buildBonus(); buildHero(); buildPay(); buildTan(); }
 else { $('sTxt').textContent = 'Цей браузер не показує 3D (WebGL), але рейтинг і дані працюють.'; $('bStart').disabled = true; }

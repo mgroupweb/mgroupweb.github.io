@@ -66,14 +66,14 @@ const publicTop = (list) => dedupe(unbanned(list)).slice(0, SHOW).map(({ pid, wo
 // Upper bound of what a fair run can score after `level` levels, built from the game's own rules
 // per level L (devs c, timer T): seats 10L*c, level bonus 50L + T*L (all time left), 4 dollars 5L,
 // Vitalii every 16 s (4 premiums 15L + a tip 25L), 3 days off 5L; then +20% slack, + 2000 for
-// Oleh's final bonus and + 3000 for the three easter eggs (logos 1000, bottles 1500, pots 500;
-// they only add points, the game goes on). Level 8 = 30,028 (best honest run ~14.5K).
+// Oleh's final bonus and + 3600 for the easter eggs (logos 1000, bottles 1500, pots 500, coin rain
+// up to 600; they only add points, the game goes on). Level 8 = 30,628 (best honest run ~14.5K).
 // The old bound (57,000) let a console-edited 56,000 through on 14.12.
 const levelMax = (l) => {
   const c = perLevel(l), t = 30 + 6 * c - Math.min(15, 2 * (l - 1)), visits = l >= 2 ? Math.ceil(t / 16) : 0;
   return 10 * l * c + 50 * l + t * l + 20 * l + (60 * l + 25 * l) * visits + 15 * l;
 };
-const maxScore = (level) => { let s = 0; for (let l = 1; l <= level; l++) s += levelMax(l); return Math.round(s * 1.2) + 5000; };
+const maxScore = (level) => { let s = 0; for (let l = 1; l <= level; l++) s += levelMax(l); return Math.round(s * 1.2) + 5600; };
 
 async function readJSON(env, key, fallback) {
   try { return (await env.KV.get(key, 'json')) || fallback; } catch { return fallback; }
