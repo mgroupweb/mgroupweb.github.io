@@ -725,6 +725,22 @@ function buildDesks(n) {
     const gap = cnt > 3 ? Math.min(3.1, (FW - 5.2) / (cnt - 1)) : 3.1;
     let x = (col - (cnt - 1) / 2) * gap, z = row ? 2.1 : -1.4;
     if (LAYOUT && LAYOUT[i]) { x = LAYOUT[i].x; z = LAYOUT[i].z; }
+    makeDesk(i, x, z);
+  }
+}
+// One extra desk while playing (admin «+ programmer» with no free desk): the admin layout spot if
+// there is one, else the first spot on a fixed grid clear of other desks. Same result on every
+// screen that has the same desks, so the admin's live view adds it in the same place.
+function addDesk() {
+  const i = desks.length; if (i >= NAMES.length) return null;
+  const free = (x, z) => desks.every((k) => Math.abs(k.x - x) > 2.1 || Math.abs(k.z - z) > 1.9);
+  let spot = LAYOUT && LAYOUT[i] && free(LAYOUT[i].x, LAYOUT[i].z) ? LAYOUT[i] : null;
+  if (!spot) for (const z of [-1.4, 2.1, 0.35, -3.2, 3.6]) { for (let x = -5.6; x <= 5.6 && !spot; x += 1.4) if (free(x, z)) spot = { x, z }; if (spot) break; }
+  if (!spot) spot = { x: 0, z: 0.35 };
+  return makeDesk(i, spot.x, spot.z);
+}
+function makeDesk(i, x, z) {
+  {
     const g = new T.Group(); g.position.set(x, 0, z);
     const color = COLORS[i % COLORS.length];
     const rug = new T.Mesh(new T.CylinderGeometry(0.95, 0.95, 0.02, 24), mat(color, { transparent: true, opacity: 0.35 })); rug.position.set(0, 0.012, 0.75);
@@ -741,7 +757,8 @@ function buildDesks(n) {
     const plate = tag(i < roster.length ? first(roster[i]) : 'вільний', color, 1.25); plate.position.set(0, 1.75, -0.25);
     g.add(rug, top, ...legs, mon, screen, stand, chair, back, post, plate);
     scene.add(g);
-    desks.push({ g, x, z, color, screenMat, seatX: x, seatZ: z + 0.75, taken: null });
+    const k = { g, x, z, color, screenMat, seatX: x, seatZ: z + 0.75, taken: null };
+    desks.push(k); return k;
   }
 }
 
@@ -1622,8 +1639,13 @@ const LIVE_CMD = {
   add: () => { // one more developer: a free desk gets its owner, or someone comes back from home
     let d = devs.find((v) => v.state === 'home');
     if (d) { d.g.visible = true; d.g.position.set(DOOR_X, 0, DOOR.z); sendRunning(d); }
-    else if (devs.length < desks.length && devs.length < roster.length) { d = makeDev(devs.length); const [x, z] = aislePoint(); d.g.position.set(x, 0, z); sendRunning(d); devs.push(d); }
-    else { say('Адмін хотів додати програміста, але вільних столів немає 😅'); return; }
+    else if (devs.length < roster.length) {
+      const desk = devs.length < desks.length ? null : addDesk(); // no free desk: the admin brings one too
+      if (devs.length >= desks.length) { say('Адмін хотів додати програміста, але місця для столу немає 😅'); return; }
+      d = makeDev(devs.length); const [x, z] = aislePoint(); d.g.position.set(x, 0, z); sendRunning(d); devs.push(d);
+      hud(); say(desk ? `Адмін привів ${d.role} і приніс новий стіл 🪑🏃` : `Адмін привів ще одного: ${d.role} 🏃`); return;
+    }
+    else { say('Усі 8 програмістів уже в офісі 😅'); return; }
     hud(); say(`Адмін привів ще одного: ${d.role} 🏃`);
   },
   msg: () => say('Привіт! Я дивлюсь твою гру 👀'),
@@ -1676,7 +1698,8 @@ async function watchPoll() {
   if (!p || !p.st) { if (++W.gone >= 4) { flash(`${W.name}: гра завершилась`); watchStop(); } return; }
   W.gone = 0; const st = p.st;
   if (Array.isArray(st.r) && st.r.length) st.r.forEach((n, i) => { if (n) roster[i] = n; });
-  if (st.nd && st.nd !== W.nd) { W.nd = st.nd; buildDesks(st.nd); devs.splice(0).forEach((d) => scene.remove(d.g)); }
+  if (st.nd && W.nd && st.nd > W.nd && st.nd - W.nd <= 2) { while (desks.length < st.nd && addDesk()); W.nd = st.nd; }
+  else if (st.nd && st.nd !== W.nd) { W.nd = st.nd; buildDesks(st.nd); devs.splice(0).forEach((d) => scene.remove(d.g)); }
   const want = new Set(st.d.map((a) => a[3]));
   for (let k = devs.length - 1; k >= 0; k--) if (!want.has(devs[k].i)) { scene.remove(devs[k].g); devs.splice(k, 1); }
   st.d.forEach(([x, z, state, i]) => {
