@@ -454,6 +454,7 @@ const sfx = {
   level: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.2, 'triangle', 0.18, i * 0.12)),
   over: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.32, 'sawtooth', 0.1, i * 0.22)),
   tick: () => tone(1250, 0.04, 'square', 0.06),
+  scuttle: () => { for (let k = 0; k < 6; k++) tone(2400 + Math.random() * 900, 0.025, 'square', 0.035, k * 0.045); },
   cash: () => { tone(1568, 0.06, 'square', 0.08); tone(2093, 0.12, 'square', 0.08, 0.06); tone(2637, 0.18, 'triangle', 0.07, 0.14); },
   bonk: () => { tone(140, 0.25, 'square', 0.28, 0, 55); tone(90, 0.35, 'sawtooth', 0.18, 0.02, 40); [784, 988, 1319].forEach((f, i) => tone(f, 0.12, 'triangle', 0.12, 0.25 + i * 0.08)); }
 };
@@ -484,7 +485,7 @@ function setPause(on) {
   const shift = now - (G.pausedAt || now); G.paused = false;
   devs.forEach((d) => { ['sitUntil', 'barUntil', 'boardUntil', 'nextInk'].forEach((k) => { if (isFinite(d[k])) d[k] += shift; }); });
   if (BOSS.active) BOSS.until += shift;
-  DOL.next += shift; EUR.next += shift; PAY.next += shift; TAN.next += shift;
+  DOL.next += shift; EUR.next += shift; PAY.next += shift; TAN.next += shift; ROACH.next += shift; ROACH.wait += shift;
   if (G.state === 'play') { musicStart(); flash('Гра триває'); }
 }
 function drawer(open) {
@@ -757,6 +758,58 @@ function buildTree(x, z) {
     g.add(box, r1, r2);
   });
   scene.add(g);
+}
+/* ---------- cockroach: every 12-22 s it scuttles across the floor in a zigzag, stops, wiggles its
+   antennae and runs off. No points, it is only there to pull the eye away from the developers. ---------- */
+const ROACH = { g: null, on: false, next: 0, wait: 0, path: [], legs: [], ant: [], t: 0 };
+function buildRoach() {
+  const g = new T.Group();
+  const shell = mat(0x4a2511, { flatShading: false, roughness: 0.25, metalness: 0.3 });
+  const body = new T.Mesh(new T.SphereGeometry(0.17, 18, 12), shell); body.scale.set(0.75, 0.38, 1.35); body.position.y = 0.09;
+  const head = new T.Mesh(new T.SphereGeometry(0.07, 12, 8), mat(0x2b140a, { flatShading: false })); head.position.set(0, 0.08, 0.24);
+  const stripe = new T.Mesh(new T.BoxGeometry(0.008, 0.02, 0.38), mat(0x1a0c05)); stripe.position.set(0, 0.155, -0.02);
+  g.add(body, head, stripe);
+  const legM = mat(0x2b140a);
+  for (let k = 0; k < 6; k++) {
+    const side = k < 3 ? -1 : 1, row = k % 3;
+    const lg = new T.Group(); lg.position.set(0.09 * side, 0.07, 0.12 - row * 0.12);
+    const l = new T.Mesh(new T.CylinderGeometry(0.008, 0.006, 0.2, 4), legM); l.rotation.z = side * 1.15; l.position.set(0.08 * side, -0.035, 0);
+    lg.add(l); g.add(lg); ROACH.legs.push(lg);
+  }
+  [-1, 1].forEach((side) => {
+    const a = new T.Group(); a.position.set(0.03 * side, 0.1, 0.29);
+    const m = new T.Mesh(new T.CylinderGeometry(0.004, 0.003, 0.34, 4), legM); m.rotation.x = 1.25; m.rotation.z = -side * 0.35; m.position.set(0.05 * side, 0.05, 0.15);
+    a.add(m); g.add(a); ROACH.ant.push(a);
+  });
+  g.scale.setScalar(1.25); g.visible = false; scene.add(g); ROACH.g = g;
+  ROACH.next = performance.now() + 9000 + Math.random() * 6000;
+}
+function roachStart() {
+  const ex = FW / 2 - 0.3, ez = FD / 2 - 0.3, side = Math.floor(Math.random() * 4);
+  const edge = (s) => s === 0 ? [-ex, (Math.random() - 0.5) * 2 * ez] : s === 1 ? [ex, (Math.random() - 0.5) * 2 * ez] : s === 2 ? [(Math.random() - 0.5) * 2 * ex, -ez + 0.6] : [(Math.random() - 0.5) * 2 * ex, ez];
+  const [x0, z0] = edge(side), [x1, z1] = edge(side ^ 1);
+  ROACH.path = [];
+  for (let k = 1; k <= 3; k++) { const u = k / 4; ROACH.path.push([x0 + (x1 - x0) * u + (Math.random() - 0.5) * 3, z0 + (z1 - z0) * u + (Math.random() - 0.5) * 2.5]); }
+  ROACH.path.push([x1, z1]);
+  ROACH.g.position.set(x0, 0.02, z0); ROACH.g.visible = true; ROACH.on = true; ROACH.wait = 0; sfx.scuttle();
+}
+function updateRoach(dt, now) {
+  if (!ROACH.g) return;
+  if (!ROACH.on) { if (G.state === 'play' && now > ROACH.next) roachStart(); return; }
+  ROACH.t += dt; const p = ROACH.g.position;
+  ROACH.ant.forEach((a, k) => { a.rotation.y = Math.sin(ROACH.t * 14 + k * 2) * 0.35; });
+  if (now < ROACH.wait) { ROACH.legs.forEach((l) => { l.rotation.y = 0; }); return; }
+  const [tx, tz] = ROACH.path[0], dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
+  if (dist < 0.1) {
+    ROACH.path.shift();
+    if (!ROACH.path.length) { ROACH.on = false; ROACH.g.visible = false; ROACH.next = now + 12000 + Math.random() * 10000; return; }
+    if (Math.random() < 0.6) ROACH.wait = now + 250 + Math.random() * 700; else sfx.scuttle();
+    return;
+  }
+  const sp = 4.6 * Math.min(1, dt * 60) ; const st = Math.min(dist, sp * dt);
+  p.x += dx / dist * st; p.z += dz / dist * st;
+  const want = Math.atan2(dx, dz); let dr = want - ROACH.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); ROACH.g.rotation.y += dr * Math.min(1, dt * 14);
+  ROACH.legs.forEach((l, k) => { l.rotation.y = Math.sin(ROACH.t * 40 + (k % 2) * Math.PI) * 0.5; });
 }
 function updateTree(dt) {
   if (!TREE.star) return; TREE.t += dt;
@@ -1425,6 +1478,7 @@ function updateTan(dt, now) {
 }
 
 function resetBonus() {
+  if (ROACH.g) { ROACH.g.visible = false; ROACH.on = false; ROACH.next = performance.now() + 8000 + Math.random() * 6000; }
   rainEnd();
   payResetAll(); tanReset(); devs.forEach((d) => { d.paid = false; });
   if (HERO.g && HERO.phase !== 'off') { HERO.phase = 'off'; HERO.g.visible = false; HERO.hit = false; DOOR.want = 0; }
@@ -1527,7 +1581,7 @@ function loop(now) {
     });
     devs.forEach((d) => alive(d, dt));
     aliveBoss(BOSS, dt, !!BOSS.carry); aliveBoss(HERO, dt); aliveBoss(PAY, dt); aliveBoss(TAN, dt, TAN.phase === 'wait' ? false : undefined);
-    updateBoss(dt, now); updateDollar(dt, now); updateEuro(dt, now); updateHero(dt); updatePay(dt, now); updateTan(dt, now); updateRain(dt);
+    updateBoss(dt, now); updateDollar(dt, now); updateEuro(dt, now); updateHero(dt); updatePay(dt, now); updateTan(dt, now); updateRain(dt); updateRoach(dt, now);
     if (G.state === 'play' && G.time <= 10 && Math.ceil(G.time) !== G.lastTick) { G.lastTick = Math.ceil(G.time); sfx.tick(); }
     hud();
     if (G.state === 'play' && G.time <= 0) gameOver();
@@ -1591,7 +1645,7 @@ $('bStart').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 
 $('bNext').addEventListener('click', () => { G.level += 1; startLevel(); });
 $('bAgain').addEventListener('click', () => { shuffle(); G.level = 1; G.score = 0; G.won = false; G.eggs = {}; BEGG.n = 0; LEGG.taps = []; EGG.taps = []; RAIN.taps = []; newRun(); startLevel(); });
 
-if (renderer) { buildOffice(); buildDesks(6); buildBonus(); buildHero(); buildPay(); buildTan(); }
+if (renderer) { buildOffice(); buildDesks(6); buildBonus(); buildHero(); buildPay(); buildTan(); buildRoach(); }
 else { $('sTxt').textContent = 'Цей браузер не показує 3D (WebGL), але рейтинг і дані працюють.'; $('bStart').disabled = true; }
 hud();
 requestAnimationFrame(loop);
