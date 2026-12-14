@@ -695,7 +695,7 @@ function buildOffice() {
   scene.add(new T.HemisphereLight(0xffffff, 0x406b5a, 0.85));
   const sun = new T.DirectionalLight(0xffffff, 0.75); sun.position.set(5, 12, 7); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3; sun.shadow.bias = -0.0005; Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 }); scene.add(sun);
-  const floorMat = mat(0xffffff, { map: parquetTex(), roughness: 0.55 });
+  const floorMat = mat(0xffffff, { map: parquetTex(), roughness: 0.95 });
   const floor = new T.Mesh(new T.BoxGeometry(FW, 0.2, FD), [mat(0x8a6a4a), mat(0x8a6a4a), floorMat, mat(0x8a6a4a), mat(0x8a6a4a), mat(0x8a6a4a)]); floor.position.y = -0.1; floor.receiveShadow = true; scene.add(floor);
   const wall = new T.Mesh(new T.BoxGeometry(FW, 3, 0.3), mat(0xf2f0eb, { roughness: 0.9 })); wall.position.set(0, 1.5, -FD / 2 - 0.15); wall.receiveShadow = true; scene.add(wall);
   const side = new T.Mesh(new T.BoxGeometry(0.3, 3, FD), mat(0xe8e5df, { roughness: 0.9 })); side.position.set(-FW / 2 - 0.15, 1.5, 0); side.receiveShadow = true; scene.add(side);
@@ -929,18 +929,23 @@ function addDesk() {
   if (!spot) spot = { x: 0, z: 0.35 };
   return makeDesk(i, spot.x, spot.z);
 }
-// realistic surfaces: parquet floor, walnut bar, stone counter top, keyboard keys, glass bottle shape
+// realistic surfaces: carpet-tile floor, walnut bar, stone counter top, keyboard keys, glass bottle shape
+// office floor: grey carpet tiles laid in alternating directions, so oak desks stand out
 function parquetTex() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d');
-  const tones = ['#c79a68', '#bf9160', '#cfa372', '#b88a5a', '#c49764'];
-  const pw = 64, ph = 256;
-  for (let col = 0; col < 1024 / pw; col++) for (let row = -1; row < 1024 / ph + 1; row++) {
-    const y = row * ph + (col % 2 ? ph / 2 : 0) + (col * 37 % 3) * 20;
-    x.fillStyle = tones[(col * 7 + row * 3 + 10) % tones.length]; x.fillRect(col * pw, y, pw, ph);
-    for (let k = 0; k < 9; k++) { x.strokeStyle = `rgba(110,70,35,${0.05 + Math.random() * 0.08})`; x.lineWidth = 1 + Math.random() * 1.5; const gx = col * pw + 4 + Math.random() * (pw - 8); x.beginPath(); x.moveTo(gx, y); x.bezierCurveTo(gx + 3, y + ph / 3, gx - 3, y + ph * 2 / 3, gx + 1, y + ph); x.stroke(); }
-    x.strokeStyle = 'rgba(70,45,25,0.45)'; x.lineWidth = 2; x.strokeRect(col * pw, y, pw, ph);
+  const n = 8, sz = 1024 / n, tones = ['#6e747a', '#686e74', '#73797e', '#6b7177'];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const px = i * sz, py = j * sz;
+    x.fillStyle = tones[(i * 3 + j * 5) % tones.length]; x.fillRect(px, py, sz, sz);
+    const vert = (i + j) % 2 === 0;
+    for (let k = 0; k < 32; k++) {
+      x.fillStyle = `rgba(${k % 2 ? '255,255,255' : '40,44,48'},0.045)`;
+      if (vert) x.fillRect(px + k * sz / 32, py, sz / 64, sz); else x.fillRect(px, py + k * sz / 32, sz, sz / 64);
+    }
+    for (let k = 0; k < 500; k++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '30,34,38'},${0.05 + Math.random() * 0.08})`; x.fillRect(px + Math.random() * sz, py + Math.random() * sz, 2, 2); }
+    x.strokeStyle = 'rgba(50,55,60,0.35)'; x.lineWidth = 1.5; x.strokeRect(px + 0.5, py + 0.5, sz - 1, sz - 1);
   }
-  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4, 2.75); t.anisotropy = 8; return t;
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(2, 1.375); t.anisotropy = 8; return t;
 }
 let DWOOD = null;
 function darkWoodMat() {
