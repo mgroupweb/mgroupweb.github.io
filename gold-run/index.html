@@ -650,6 +650,43 @@ function logoPlane(fg, sub, bg, w) {
   return m;
 }
 
+// espresso machine on the bar: steel body, gauge, group head with a cup under it, steam rising
+const COFFEE = { puffs: [], t: 0 };
+function buildCoffee(x, y, z) {
+  const g = new T.Group(); g.position.set(x, y, z);
+  const steel = mat(0xdfe5e9, { metalness: 0.2, roughness: 0.35, flatShading: false });
+  const dark = mat(0x23292e, { flatShading: false, roughness: 0.4 });
+  const add = (geo, m, px, py, pz) => { const o = new T.Mesh(geo, m); o.position.set(px, py, pz); o.castShadow = true; g.add(o); return o; };
+  add(new T.BoxGeometry(0.64, 0.1, 0.5), dark, 0, 0.05, 0);
+  add(new T.BoxGeometry(0.64, 0.6, 0.24), steel, 0, 0.4, -0.13);
+  add(new T.BoxGeometry(0.66, 0.1, 0.5), steel, 0, 0.75, 0);
+  add(new T.BoxGeometry(0.46, 0.025, 0.22), mat(0x9aa4aa, { metalness: 0.3, roughness: 0.35 }), 0, 0.112, 0.1);
+  add(new T.CylinderGeometry(0.075, 0.075, 0.09, 16), steel, 0, 0.5, 0.06);
+  add(new T.CylinderGeometry(0.065, 0.05, 0.05, 16), dark, 0, 0.43, 0.06);
+  add(new T.BoxGeometry(0.035, 0.03, 0.2), dark, 0, 0.43, 0.2);
+  add(new T.CylinderGeometry(0.055, 0.042, 0.09, 16), mat(0xffffff, { flatShading: false }), 0, 0.17, 0.07);
+  const crema = add(new T.CircleGeometry(0.05, 16), mat(0x7a4a26), 0, 0.212, 0.07); crema.rotation.x = -Math.PI / 2;
+  const gauge = add(new T.CylinderGeometry(0.07, 0.07, 0.02, 20), mat(0xf4f1ea, { flatShading: false }), -0.2, 0.6, 0.0); gauge.rotation.x = Math.PI / 2;
+  const rim = add(new T.TorusGeometry(0.07, 0.012, 6, 20), dark, -0.2, 0.6, 0.012);
+  const needle = add(new T.BoxGeometry(0.008, 0.06, 0.005), mat(0xd72c0d), -0.2, 0.615, 0.014); needle.rotation.z = -0.6;
+  [[0.14, 0x2ecc71], [0.2, 0xf2c14e]].forEach(([px, c]) => add(new T.SphereGeometry(0.018, 8, 6), new T.MeshBasicMaterial({ color: c }), px, 0.62, 0.005));
+  add(new T.CylinderGeometry(0.03, 0.03, 0.03, 10), dark, 0.2, 0.52, 0.01).rotation.x = Math.PI / 2;
+  const wand = add(new T.CylinderGeometry(0.012, 0.012, 0.32, 6), steel, 0.26, 0.4, 0.08); wand.rotation.z = 0.15;
+  [-0.14, 0, 0.14].forEach((px) => add(new T.CylinderGeometry(0.045, 0.035, 0.07, 12), mat(0xffffff, { flatShading: false }), px, 0.835, -0.02));
+  for (let k = 0; k < 4; k++) {
+    const pf = new T.Mesh(new T.SphereGeometry(0.035, 8, 6), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+    pf.userData.ph = k / 4; g.add(pf); COFFEE.puffs.push(pf);
+  }
+  scene.add(g);
+}
+function updateCoffee(dt) {
+  COFFEE.t += dt;
+  COFFEE.puffs.forEach((pf) => {
+    const f = (COFFEE.t * 0.45 + pf.userData.ph) % 1;
+    pf.position.set(Math.sin((f + pf.userData.ph) * 9) * 0.025, 0.24 + f * 0.3, 0.07);
+    pf.scale.setScalar(0.6 + f * 1.4); pf.material.opacity = 0.45 * Math.sin(f * Math.PI);
+  });
+}
 function buildOffice() {
   if (!renderer) return;
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -683,15 +720,28 @@ function buildOffice() {
   drawScreen();
   buildTree(-3.15, -4.5);
   // plants + coffee machine
-  [[-7.2, -4.7], [7.2, -4.7], [-7.2, 4.6], [7.2, 4.6]].forEach(([x, z]) => {
-    const pot = new T.Mesh(new T.CylinderGeometry(0.3, 0.24, 0.5, 8), mat(0xffffff)); pot.position.set(x, 0.25, z);
-    const leaf = new T.Mesh(new T.IcosahedronGeometry(0.55, 0), mat(0x2fa870)); leaf.position.set(x, 0.95, z);
-    pot.castShadow = leaf.castShadow = true; scene.add(pot, leaf);
+  const potShape = [[0, 0], [0.19, 0], [0.26, 0.06], [0.31, 0.18], [0.32, 0.3], [0.29, 0.42], [0.25, 0.48], [0.28, 0.5], [0.3, 0.55], [0.27, 0.57], [0.24, 0.53]].map(([a, b]) => new T.Vector2(a, b));
+  const potGeo = new T.LatheGeometry(potShape, 28);
+  const leafGeo = new T.SphereGeometry(0.5, 12, 8);
+  [[-7.2, -4.7, 0xffffff], [7.2, -4.7, 0xc8643c], [-7.2, 4.6, 0x1f2544], [7.2, 4.6, 0x9fc9b0]].forEach(([x, z, pc], pi) => {
+    const pot = new T.Mesh(potGeo, mat(pc, { flatShading: false, roughness: 0.45, side: T.DoubleSide })); pot.position.set(x, 0, z);
+    const soil = new T.Mesh(new T.CircleGeometry(0.25, 20), mat(0x4a3020)); soil.rotation.x = -Math.PI / 2; soil.position.set(x, 0.5, z);
+    const leaf = new T.Group(); leaf.position.set(x, 0.52, z);
+    const greens = [0x2fa870, 0x3cbf7f, 0x23905c, 0x48c98a];
+    for (let k = 0; k < 18; k++) {
+      const pv = new T.Group(); pv.rotation.order = 'YXZ';
+      pv.rotation.y = k * 2.39996 + pi; pv.rotation.x = -(0.35 + (k % 4) * 0.22 + (k < 5 ? 0.5 : 0));
+      const len = 0.3 + ((k * 7) % 5) * 0.05;
+      const lf = new T.Mesh(leafGeo, mat(greens[k % 4], { flatShading: false, roughness: 0.5, side: T.DoubleSide }));
+      lf.scale.set(0.26, 0.05, len * 2); lf.position.z = len * 0.95; lf.rotation.x = 0.25; lf.castShadow = true;
+      const vein = new T.Mesh(new T.CylinderGeometry(0.008, 0.012, len * 1.6, 4), mat(0x1d6b44)); vein.rotation.x = Math.PI / 2; vein.position.set(0, 0.02, len * 0.8);
+      pv.add(lf, vein); leaf.add(pv);
+    }
+    pot.castShadow = true; scene.add(pot, soil, leaf);
     const hit = new T.Mesh(new T.CylinderGeometry(0.85, 0.85, 1.9, 8), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
     hit.position.set(x, 0.95, z); hit.userData.plant = { i: PLANTS.length, x, z, leaf }; scene.add(hit); PLANTS.push(hit);
   });
-  const sign = logoPlane('#1F2544', 'office', null, 3.6); sign.position.set(-5.3, 2.05, -FD / 2 + 0.02); scene.add(sign);
-  const glow = new T.Mesh(new T.BoxGeometry(3.9, 0.05, 0.05), new T.MeshBasicMaterial({ color: 0x40d0ff })); glow.position.set(-5.3, 1.25, -FD / 2 + 0.05); scene.add(glow);
+  const sign = logoPlane('#1F2544', null, null, 3.6); sign.position.set(-5.3, 2.05, -FD / 2 + 0.02); scene.add(sign);
   const mat2 = logoPlane('#ffffff', 'office', '#1F2544', 2.6); mat2.rotation.x = -Math.PI / 2; mat2.position.set(0, 0.012, FD / 2 - 0.75); scene.add(mat2);
   [[sign, -5.3, 2.05, -FD / 2 + 0.3], [mat2, 0, 0.3, FD / 2 - 0.75]].forEach(([m, x, y, z], i) => { m.userData.logo = { i, x, y, z, m }; LOGOS.push(m); });
   const counter = new T.Mesh(new T.BoxGeometry(4.4, 1.05, 0.8), mat(0x6b3f24)); counter.position.set(5.0, 0.52, -4.1);
@@ -702,7 +752,7 @@ function buildOffice() {
     const b = new T.Mesh(new T.CylinderGeometry(0.08, 0.1, 0.42, 8), mat(c, { transparent: true, opacity: 0.85 })); b.position.set(3.3 + k * 0.55, 2.24, -FD / 2 + 0.2); scene.add(b);
     const hit = new T.Mesh(new T.BoxGeometry(0.5, 0.8, 0.5), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.copy(b.position); hit.userData.bottle = { i: k, b }; scene.add(hit); BOTTLES.push(hit);
   });
-  const cm = new T.Mesh(new T.BoxGeometry(0.6, 0.7, 0.5), mat(0x2d3436)); cm.position.set(6.6, 1.47, -4.2); scene.add(cm);
+  buildCoffee(6.6, 1.12, -4.15);
   BAR_SPOTS.forEach((sp) => { const st = new T.Mesh(new T.CylinderGeometry(0.22, 0.18, 0.08, 10), mat(0x40d0ff)); st.position.set(sp.x, 0.7, sp.z + 0.05); const pl = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 0.7, 6), mat(0x555f66)); pl.position.set(sp.x, 0.35, sp.z + 0.05); scene.add(st, pl); });
   const barTag = tag('BAR', 0x40d0ff, 1.5); barTag.position.set(5.0, 2.75, -FD / 2 + 0.3); scene.add(barTag);
   const size = () => {
@@ -884,9 +934,19 @@ function makeDesk(i, x, z) {
     const screenMat = new T.MeshStandardMaterial({ color: 0x0c1a14, emissive: color, emissiveIntensity: 0.15 });
     const screen = new T.Mesh(new T.PlaneGeometry(0.85, 0.5), screenMat); screen.position.set(0, 1.2, -0.215);
     const stand = new T.Mesh(new T.BoxGeometry(0.08, 0.3, 0.08), mat(0x1d2b36)); stand.position.set(0, 0.95, -0.25);
-    const chair = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 0.12, 12), mat(color)); chair.position.set(0, 0.48, 0.75);
-    const back = new T.Mesh(new T.BoxGeometry(0.6, 0.55, 0.08), mat(color)); back.position.set(0, 0.8, 1.05);
-    const post = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 0.42, 6), mat(0x555f66)); post.position.set(0, 0.22, 0.75);
+    // office chair: soft rounded seat and back, gas lift, five-star base on casters
+    const soft = mat(color, { flatShading: false, roughness: 0.55 });
+    const metal = mat(0x4a535a, { flatShading: false, roughness: 0.4, metalness: 0.2 });
+    const chair = new T.Mesh(new T.SphereGeometry(0.32, 20, 12), soft); chair.scale.set(1, 0.24, 0.95); chair.position.set(0, 0.5, 0.75);
+    const back = new T.Mesh(new T.SphereGeometry(0.3, 20, 14), soft); back.scale.set(0.98, 1.05, 0.22); back.position.set(0, 0.9, 1.08); back.rotation.x = -0.12;
+    const spine = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 0.42, 8), metal); spine.position.set(0, 0.68, 1.02); spine.rotation.x = -0.35;
+    const post = new T.Group();
+    const lift = new T.Mesh(new T.CylinderGeometry(0.035, 0.045, 0.36, 10), metal); lift.position.set(0, 0.26, 0.75); post.add(lift, spine);
+    for (let s = 0; s < 5; s++) {
+      const a = s * Math.PI * 2 / 5, arm = new T.Mesh(new T.BoxGeometry(0.045, 0.04, 0.3), metal);
+      arm.position.set(Math.sin(a) * 0.15, 0.08, 0.75 + Math.cos(a) * 0.15); arm.rotation.y = a; post.add(arm);
+      const wheel = new T.Mesh(new T.SphereGeometry(0.04, 8, 6), mat(0x1d2124, { flatShading: false })); wheel.position.set(Math.sin(a) * 0.29, 0.04, 0.75 + Math.cos(a) * 0.29); post.add(wheel);
+    }
     [top, mon, chair, back].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
     const plate = tag(i < roster.length ? first(roster[i]) : 'вільний', color, 1.25); plate.position.set(0, 1.75, -0.25);
     g.add(rug, top, ...legs, mon, screen, stand, chair, back, post, plate);
@@ -1460,7 +1520,7 @@ function updateHero(dt) {
   } else if (HERO.phase === 'leave') { if (walk(-FW / 2 + 0.4, DOOR.z, 6) < 0.1) { HERO.phase = 'off'; HERO.g.visible = false; DOOR.want = 0; } }
 }
 function updateScene(dt) {
-  updateTree(dt);
+  updateTree(dt); updateCoffee(dt);
   if (HERO.phase === 'party' && G.state !== 'play') updateHero(dt);
   if (DOOR.hinge) { DOOR.open += (DOOR.want - DOOR.open) * Math.min(1, dt * 6); DOOR.hinge.rotation.y = -DOOR.open * 1.4; }
   if (HERO.wave && HERO.wave.material.opacity > 0) { HERO.wave.scale.multiplyScalar(1 + dt * 4); HERO.wave.material.opacity = Math.max(0, HERO.wave.material.opacity - dt * 1.2); }
