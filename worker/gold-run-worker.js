@@ -7,7 +7,7 @@
 // Routes (CORS only for mgroupweb.github.io and the local preview):
 //   GET  /data   -> { sales: [{id, gold_sales, gold_required, gold_stores}], top: [{name, score, level, at, won?}] }
 //   POST /start  {pid} -> { run, sig }   signed run ticket, issued when a game starts
-//   POST /score  {pid, name, score, level, won, egg, cleared, run, sig, h} -> { ok, top, best }
+//   POST /score  {pid, name, score, level, won, eggs, cleared, log, run, sig, h} -> { ok, top, best }
 // Anti-bot: a score needs a ticket signed here (RUN_KEY secret) for that pid, enough real
 // time since the ticket for the levels claimed, and the page's input signals (h): real
 // (isTrusted) taps, at least one per three developers seated, not machine-even rhythm, and no
@@ -61,7 +61,24 @@ async function hmac(env, msg) {
 }
 const cleanPid = (v) => String(v || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
 
-const publicTop = (list) => dedupe(unbanned(list)).slice(0, SHOW).map(({ pid, won, run, ...r }) => (won ? { ...r, won: true } : r));
+const publicTop = (list) => dedupe(unbanned(list)).slice(0, SHOW).map(({ pid, won, run, log, t0, dur, ...r }) => (won ? { ...r, won: true } : r));
+
+// Run log from the game: points booked by category ([count, points]) + time left per level + client
+// duration. Kept with the best run only (not public) so a top score can be checked line by line;
+// `sum` != score means the score was changed outside the game's own scoring (console edit).
+const LOG_KEYS = ['seat', 'level', 'final', 'tip', 'prem', 'dollar', 'home', 'rain', 'egg_logos', 'egg_bottles', 'egg_plants'];
+function cleanLog(raw, score) {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = {}; let sum = 0;
+  for (const k of LOG_KEYS) {
+    const e = raw[k];
+    if (Array.isArray(e) && e.length === 2) { const c = Math.max(0, Math.floor(+e[0]) || 0), p = Math.max(0, Math.floor(+e[1]) || 0); o[k] = [c, p]; sum += p; }
+  }
+  o.lv = Array.isArray(raw.lv) ? raw.lv.slice(0, FINAL).map((x) => Math.max(0, Math.floor(+x) || 0)) : [];
+  o.dur = Math.max(0, Math.floor(+raw.dur) || 0);
+  o.sum = sum; o.ok = sum === score;
+  return o;
+}
 
 // Upper bound of what a fair run can score after `level` levels, built from the game's own rules
 // per level L (devs c, timer T): seats 10L*c, level bonus 50L + T*L (all time left), 4 dollars 5L,
@@ -139,12 +156,13 @@ export default {
       if (i >= 0 && top[i].run && t < top[i].run) return json(req, { ok: false, error: 'run' }, 400);
       if (i < 0) i = top.findIndex((r) => nameKey(r.name) === nameKey(name));
       const at = new Date().toISOString();
+      const log = cleanLog(b.log, score), dur = Math.round(elapsed / 1000);
       let best = score;
       if (i >= 0) {
         best = Math.max(top[i].score, score);
         const won = !!top[i].won || wonNow;
-        top[i] = score > top[i].score ? { pid, name, score, level, at, won, run: t } : { ...top[i], name, won, run: Math.max(top[i].run || 0, t) };
-      } else top.push({ pid, name, score, level, at, won: wonNow, run: t });
+        top[i] = score > top[i].score ? { pid, name, score, level, at, won, run: t, t0: t, dur, log } : { ...top[i], name, won, run: Math.max(top[i].run || 0, t) };
+      } else top.push({ pid, name, score, level, at, won: wonNow, run: t, t0: t, dur, log });
       const kept = dedupe(top).slice(0, MAX_KEEP);
       await env.KV.put('top', JSON.stringify(kept));
       return json(req, { ok: true, best, top: publicTop(kept) });
