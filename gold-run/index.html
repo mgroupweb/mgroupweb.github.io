@@ -679,6 +679,7 @@ function buildOffice() {
   const frame = new T.Mesh(new T.BoxGeometry(5.4, 2.2, 0.12), mat(0x1d2b36)); frame.position.set(0, 1.7, -FD / 2 + 0.06); scene.add(frame);
   const scr = new T.Mesh(new T.PlaneGeometry(5.1, 1.99), new T.MeshBasicMaterial({ map: screenTex })); scr.position.set(0, 1.7, -FD / 2 + 0.13); scene.add(scr); RAIN.screen = scr;
   drawScreen();
+  buildTree(-3.15, -4.5);
   // plants + coffee machine
   [[-7.2, -4.7], [7.2, -4.7], [-7.2, 4.6], [7.2, 4.6]].forEach(([x, z]) => {
     const pot = new T.Mesh(new T.CylinderGeometry(0.3, 0.24, 0.5, 8), mat(0xffffff)); pot.position.set(x, 0.25, z);
@@ -716,6 +717,51 @@ function buildOffice() {
     cam.updateProjectionMatrix();
   };
   new ResizeObserver(size).observe(cv); size();
+}
+
+// New Year tree in the back of the office: cones, a glowing star, baubles, twinkling garland, presents
+const TREE = { lights: [], star: null, t: 0 };
+function buildTree(x, z) {
+  const g = new T.Group(); g.position.set(x, 0, z);
+  const sm = (c, o = {}) => mat(c, Object.assign({ flatShading: false, roughness: 0.55 }, o));
+  const trunk = new T.Mesh(new T.CylinderGeometry(0.1, 0.13, 0.4, 12), sm(0x6b3f24)); trunk.position.y = 0.2;
+  const stand = new T.Mesh(new T.CylinderGeometry(0.26, 0.3, 0.18, 16), sm(0xd72c0d)); stand.position.y = 0.09;
+  g.add(trunk, stand);
+  const green = mat(0x1f8f4e, { roughness: 0.7 });
+  [[0.68, 0.85, 0.75], [0.56, 0.75, 1.25], [0.42, 0.65, 1.7], [0.27, 0.5, 2.08]].forEach(([r, h, y]) => {
+    const c = new T.Mesh(new T.ConeGeometry(r, h, 14), green); c.position.y = y; c.castShadow = true; g.add(c);
+  });
+  const starM = sm(0xf7c843, { emissive: 0xf2c14e, emissiveIntensity: 0.9, metalness: 0.4 });
+  const star = new T.Group(); star.position.y = 2.45;
+  const core = new T.Mesh(new T.OctahedronGeometry(0.15, 0), starM); core.scale.set(1, 1.15, 0.45);
+  const core2 = core.clone(); core2.rotation.z = Math.PI / 4; star.add(core, core2); g.add(star); TREE.star = star;
+  const ballC = [0xd72c0d, 0xf2c14e, 0x40d0ff, 0xffffff, 0xe84393, 0x8e44ad];
+  [[0.62, 0.55, 8], [0.5, 1.05, 7], [0.38, 1.5, 6], [0.24, 1.9, 4]].forEach(([r, y, n], row) => {
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + row * 0.4;
+      const b = new T.Mesh(new T.SphereGeometry(0.065, 12, 8), sm(ballC[(k + row) % ballC.length], { metalness: 0.35, roughness: 0.25 }));
+      b.position.set(Math.sin(a) * r, y, Math.cos(a) * r); g.add(b);
+    }
+  });
+  const lightC = [0xfff3b0, 0xff6b6b, 0x7ee8ff, 0xb8ff9e];
+  for (let k = 0; k < 34; k++) { // spiral garland
+    const u = k / 34, y = 0.45 + u * 1.75, r = 0.7 - u * 0.5, a = u * Math.PI * 7;
+    const m = new T.MeshStandardMaterial({ color: lightC[k % 4], emissive: lightC[k % 4], emissiveIntensity: 1 });
+    const l = new T.Mesh(new T.SphereGeometry(0.035, 8, 6), m); l.position.set(Math.sin(a) * r, y, Math.cos(a) * r); g.add(l); TREE.lights.push(l);
+  }
+  [[0.55, 0.45, 0xd72c0d, 0xf2c14e], [-0.5, 0.55, 0x40d0ff, 0xffffff], [0.05, 0.75, 0x2ecc71, 0xd72c0d]].forEach(([dx, dz, c, rib], k) => {
+    const sz = [0.34, 0.28, 0.24][k];
+    const box = new T.Mesh(new T.BoxGeometry(sz, sz * 0.8, sz), sm(c)); box.position.set(dx, sz * 0.4, dz); box.rotation.y = k * 0.5; box.castShadow = true;
+    const r1 = new T.Mesh(new T.BoxGeometry(sz + 0.01, sz * 0.8 + 0.01, 0.05), sm(rib)); r1.position.copy(box.position); r1.rotation.y = box.rotation.y;
+    const r2 = r1.clone(); r2.rotation.y += Math.PI / 2;
+    g.add(box, r1, r2);
+  });
+  scene.add(g);
+}
+function updateTree(dt) {
+  if (!TREE.star) return; TREE.t += dt;
+  TREE.star.rotation.y += dt * 0.8;
+  TREE.lights.forEach((l, k) => { l.material.emissiveIntensity = reduce ? 0.9 : 0.35 + 0.75 * (0.5 + 0.5 * Math.sin(TREE.t * 3 + k * 1.7)); });
 }
 
 function buildDesks(n) {
@@ -1239,6 +1285,7 @@ function updateHero(dt) {
   } else if (HERO.phase === 'leave') { if (walk(-FW / 2 + 0.4, DOOR.z, 6) < 0.1) { HERO.phase = 'off'; HERO.g.visible = false; DOOR.want = 0; } }
 }
 function updateScene(dt) {
+  updateTree(dt);
   if (HERO.phase === 'party' && G.state !== 'play') updateHero(dt);
   if (DOOR.hinge) { DOOR.open += (DOOR.want - DOOR.open) * Math.min(1, dt * 6); DOOR.hinge.rotation.y = -DOOR.open * 1.4; }
   if (HERO.wave && HERO.wave.material.opacity > 0) { HERO.wave.scale.multiplyScalar(1 + dt * 4); HERO.wave.material.opacity = Math.max(0, HERO.wave.material.opacity - dt * 1.2); }
