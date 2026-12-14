@@ -25,7 +25,7 @@
 //   POST /admin/layout {tok, desks|null}         desk positions [{x, z}] for every player's office (KV "layout")
 //   POST /live/ping    {pid, name, st}  -> { cmds }   a player's game state every ~1.5 s (Durable Object Live, memory only)
 //   POST /live/list    {tok} -> { players }      who plays now (seen < 6 s) with their state
-//   POST /live/cmd     {tok, pid, cmd}           make it harder for that player: up | fast | time | msg
+//   POST /live/cmd     {tok, pid, cmd, text}     make it harder for that player: up | fast | time | msg, or say + text (message shown to the player)
 
 const ORIGINS = ['https://mgroupweb.github.io', 'http://localhost:8779'];
 const MAX_KEEP = 100;
@@ -210,7 +210,9 @@ export default {
       if (!env.LIVE) return json(req, { ok: false, error: 'live' }, 500);
       if (url.pathname === '/live/list') return json(req, await live(env, { op: 'list' }));
       if (url.pathname === '/live/cmd') {
-        const cmd = ['up', 'fast', 'time', 'msg'].includes(b.cmd) ? b.cmd : null; if (!cmd) return json(req, { ok: false, error: 'input' }, 400);
+        let cmd = ['up', 'fast', 'time', 'msg'].includes(b.cmd) ? b.cmd : null;
+        if (b.cmd === 'say') { const t = String(b.text || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, 120); cmd = t ? { c: 'say', t } : null; }
+        if (!cmd) return json(req, { ok: false, error: 'input' }, 400);
         return json(req, await live(env, { op: 'cmd', pid: cleanPid(b.pid), cmd }));
       }
       return json(req, { ok: false, error: 'not found' }, 404);

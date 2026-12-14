@@ -191,6 +191,13 @@ th:first-child,td:first-child{text-align:left}
 .adm-live{list-style:none;padding:0;margin:0 0 10px}
 .adm-bar{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);width:max-content;z-index:5;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;max-width:calc(100% - 20px);box-shadow:0 10px 30px rgba(0,40,30,.18)}
 .adm-bar[hidden]{display:none}.adm-bar b{padding:0 6px}.adm-bar .tg{min-height:38px}
+.say{position:absolute;left:50%;top:clamp(70px,14%,120px);transform:translateX(-50%);z-index:4;max-width:min(560px,calc(100% - 24px));width:max-content;background:#1d2b36;color:#fff;border-radius:16px;padding:10px 18px 12px;font-weight:600;font-size:clamp(16px,2.4vw,20px);line-height:1.35;text-align:center;box-shadow:0 14px 34px rgba(0,30,20,.3);pointer-events:none;animation:sayIn .35s cubic-bezier(.2,.9,.3,1.3)}
+.say[hidden]{display:none}.say__who{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#f2c14e;margin-bottom:2px}
+@keyframes sayIn{from{opacity:0;transform:translate(-50%,-12px) scale(.9)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.say{animation:none}}
+.adm-say{display:flex;gap:6px;flex-wrap:wrap;width:100%;justify-content:center}
+.adm-say select,.adm-say input{min-height:38px;font-size:15px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;padding:0 8px}
+.adm-say input{flex:1 1 220px;min-width:0}
 @media(max-width:640px){.adm-row{grid-template-columns:1fr 1fr}.adm-bar{bottom:58px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
@@ -208,6 +215,7 @@ th:first-child,td:first-child{text-align:left}
     <div class="pill real"><span class="l">Eligible sales до Gold</span><span class="v" id="hReal">…</span></div>
   </div>
   <div class="msg" id="msg"></div>
+  <div class="say" id="say" role="status" aria-live="polite" hidden><span class="say__who">💬 Адмін</span><span id="sayTxt"></span></div>
   <div class="ctl"><button class="tg tg--main" id="bDrawer" type="button" aria-controls="drawer" aria-expanded="false"><i class="ico" aria-hidden="true">🏆</i> <span class="txt">Рейтинг та історія</span></button><button class="tg" id="bRules" type="button" aria-controls="ovRules" aria-label="Правила та етапи"><i class="ico" aria-hidden="true">📖</i> <span class="txt">Правила</span></button><button class="tg" id="bSnd" type="button" aria-pressed="true"><i class="ico" aria-hidden="true">🔊</i> <span class="txt">Звук: увімк.</span></button><button class="tg" id="bMus" type="button" aria-pressed="true"><i class="ico" aria-hidden="true">🎵</i> <span class="txt">Музика: увімк.</span></button></div>
 
   <div class="ov" id="ovStart">
@@ -1592,17 +1600,24 @@ const liveState = () => ({
   r: roster.slice(0, devs.length),
   d: devs.map((d) => [d.g.position.x, d.g.position.z, d.state, d.i]),
 });
+// message from the admin: a dark bubble under the HUD for 6 s (longer text stays longer)
+let sayT = null;
+function say(text) {
+  $('sayTxt').textContent = String(text).slice(0, 120); const b = $('say'); b.hidden = true; void b.offsetWidth; b.hidden = false;
+  sfx.coin(); clearTimeout(sayT); sayT = setTimeout(() => { b.hidden = true; }, 4000 + String(text).length * 60);
+}
+const SAY_PRESETS = ['Привіт! Я дивлюсь твою гру 👀', 'Швидше, дедлайн горить! 🔥', 'Хто так садить програмістів? 😂', 'Gold сам себе не зробить 💰', 'Oleh вже питає, де реліз 😬', 'Кава в барі закінчилась, всі назад за код ☕', 'Ти точно не бот? 🤖', 'Красава, так тримати! 👏', 'Ще трохи, і Gold наш 🏆', 'Зараз буде весело 😈', 'Я б уже на твоєму місці панікував 😅', 'Vitalii несе премію, не проґав 💼'];
 const LIVE_CMD = {
   up: () => { let n = 0; devs.forEach((d) => { if (d.state === 'seat') { sendRunning(d); d.boost = 1; n++; } }); flash(n ? 'Хтось підняв усіх з-за столів 😈' : 'Хтось хотів підняти команду 😈'); sfx.escape(); },
   fast: () => { devs.forEach((d) => { d.boost = 2.5; }); flash('Хтось підігнав команду: бігають швидше 💨'); },
   time: () => { G.time = Math.max(3, G.time - 10); hud(); flash('Мінус 10 секунд 😈'); sfx.wrong(); },
-  msg: () => flash('Адмін дивиться твою гру 👀'),
+  msg: () => say('Привіт! Я дивлюсь твою гру 👀'),
 };
 setInterval(async () => {
   if (!apiOk || G.state !== 'play' || document.hidden) return;
   try {
     const d = await api('/live/ping', { pid: pid(), name: store.get('mg-name') || '', st: liveState() });
-    (d.cmds || []).forEach((c) => { if (G.state === 'play' && LIVE_CMD[c]) LIVE_CMD[c](); });
+    (d.cmds || []).forEach((c) => { if (G.state !== 'play') return; if (c && c.c === 'say') say(c.t); else if (LIVE_CMD[c]) LIVE_CMD[c](); });
   } catch {}
 }, 1500);
 async function admLive() {
@@ -1625,7 +1640,17 @@ function watchStart(p) {
   G.state = 'watch'; ADM.watch = { pid: p.pid, name: p.name, gone: 0, nd: 0 }; devs.splice(0).forEach((d) => scene.remove(d.g));
   const who = document.createElement('b'); who.textContent = '👀 ' + p.name;
   const cmd = (c, txt) => tgBtn(txt, async () => { try { await admApi('/live/cmd', { pid: p.pid, cmd: c }); flash('Надіслано'); } catch {} });
-  admBar([who, cmd('up', '🪑 Підняти всіх'), cmd('fast', '💨 Пришвидшити'), cmd('time', '⏱ −10 с'), cmd('msg', '👀 Привіт'), tgBtn('Вийти', watchStop)]);
+  const send = async (text) => { text = String(text || '').trim(); if (!text) return false; try { await admApi('/live/cmd', { pid: p.pid, cmd: 'say', text }); flash('Повідомлення надіслано'); return true; } catch { flash('Не надіслано'); return false; } };
+  const row = document.createElement('div'); row.className = 'adm-say';
+  const pick = document.createElement('select'); pick.setAttribute('aria-label', 'Готова фраза для гравця');
+  pick.add(new Option('💬 Готова фраза…', '')); SAY_PRESETS.forEach((t) => pick.add(new Option(t, t)));
+  pick.addEventListener('change', async () => { if (pick.value) await send(pick.value); pick.value = ''; });
+  const form = document.createElement('form'); form.className = 'adm-say'; form.style.flex = '1 1 260px';
+  const inp = Object.assign(document.createElement('input'), { maxLength: 120, placeholder: 'Своє повідомлення гравцю' }); inp.setAttribute('aria-label', 'Повідомлення гравцю');
+  const go = Object.assign(document.createElement('button'), { type: 'submit', className: 'tg', textContent: 'Надіслати' });
+  form.append(inp, go); form.addEventListener('submit', async (e) => { e.preventDefault(); if (await send(inp.value)) inp.value = ''; });
+  row.append(pick, form);
+  admBar([who, cmd('up', '🪑 Підняти всіх'), cmd('fast', '💨 Пришвидшити'), cmd('time', '⏱ −10 с'), cmd('msg', '👋 Привіт'), tgBtn('Вийти', watchStop), row]);
   watchPoll(); ADM.watch.t = setInterval(watchPoll, 1000);
 }
 function watchStop() { if (ADM.watch) clearInterval(ADM.watch.t); ADM.watch = null; G.score = 0; G.level = 1; G.time = 0; toStart(); }
