@@ -1611,6 +1611,7 @@ const LIVE_CMD = {
   up: () => { let n = 0; devs.forEach((d) => { if (d.state === 'seat') { sendRunning(d); d.boost = 1; n++; } }); flash(n ? 'Хтось підняв усіх з-за столів 😈' : 'Хтось хотів підняти команду 😈'); sfx.escape(); },
   fast: () => { devs.forEach((d) => { d.boost = 2.5; }); flash('Хтось підігнав команду: бігають швидше 💨'); },
   time: () => { G.time = Math.max(3, G.time - 10); hud(); flash('Мінус 10 секунд 😈'); sfx.wrong(); },
+  plus: () => { G.time += 10; hud(); say('Тримай +10 секунд від адміна ⏱'); },
   msg: () => say('Привіт! Я дивлюсь твою гру 👀'),
 };
 setInterval(async () => {
@@ -1650,7 +1651,7 @@ function watchStart(p) {
   const go = Object.assign(document.createElement('button'), { type: 'submit', className: 'tg', textContent: 'Надіслати' });
   form.append(inp, go); form.addEventListener('submit', async (e) => { e.preventDefault(); if (await send(inp.value)) inp.value = ''; });
   row.append(pick, form);
-  admBar([who, cmd('up', '🪑 Підняти всіх'), cmd('fast', '💨 Пришвидшити'), cmd('time', '⏱ −10 с'), cmd('msg', '👋 Привіт'), tgBtn('Вийти', watchStop), row]);
+  admBar([who, cmd('up', '🪑 Підняти всіх'), cmd('fast', '💨 Пришвидшити'), cmd('time', '⏱ −10 с'), cmd('plus', '⏱ +10 с'), cmd('msg', '👋 Привіт'), tgBtn('Вийти', watchStop), row]);
   watchPoll(); ADM.watch.t = setInterval(watchPoll, 1000);
 }
 function watchStop() { if (ADM.watch) clearInterval(ADM.watch.t); ADM.watch = null; G.score = 0; G.level = 1; G.time = 0; toStart(); }
