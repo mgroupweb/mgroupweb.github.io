@@ -454,6 +454,7 @@ const sfx = {
   level: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.2, 'triangle', 0.18, i * 0.12)),
   over: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.32, 'sawtooth', 0.1, i * 0.22)),
   tick: () => tone(1250, 0.04, 'square', 0.06),
+  splat: () => { tone(220, 0.12, 'sawtooth', 0.2, 0, 60); tone(90, 0.2, 'square', 0.18, 0.03, 45); },
   scuttle: () => { for (let k = 0; k < 6; k++) tone(2400 + Math.random() * 900, 0.025, 'square', 0.035, k * 0.045); },
   cash: () => { tone(1568, 0.06, 'square', 0.08); tone(2093, 0.12, 'square', 0.08, 0.06); tone(2637, 0.18, 'triangle', 0.07, 0.14); },
   bonk: () => { tone(140, 0.25, 'square', 0.28, 0, 55); tone(90, 0.35, 'sawtooth', 0.18, 0.02, 40); [784, 988, 1319].forEach((f, i) => tone(f, 0.12, 'triangle', 0.12, 0.25 + i * 0.08)); }
@@ -761,7 +762,7 @@ function buildTree(x, z) {
 }
 /* ---------- cockroach: every 12-22 s it scuttles across the floor in a zigzag, stops, wiggles its
    antennae and runs off. No points, it is only there to pull the eye away from the developers. ---------- */
-const ROACH = { g: null, on: false, next: 0, wait: 0, path: [], legs: [], ant: [], t: 0 };
+const ROACH = { g: null, on: false, next: 0, wait: 0, path: [], legs: [], ant: [], t: 0, hit: null, splat: null, dead: 0 };
 function buildRoach() {
   const g = new T.Group();
   const shell = mat(0x4a2511, { flatShading: false, roughness: 0.25, metalness: 0.3 });
@@ -781,7 +782,10 @@ function buildRoach() {
     const m = new T.Mesh(new T.CylinderGeometry(0.004, 0.003, 0.34, 4), legM); m.rotation.x = 1.25; m.rotation.z = -side * 0.35; m.position.set(0.05 * side, 0.05, 0.15);
     a.add(m); g.add(a); ROACH.ant.push(a);
   });
+  const hit = new T.Mesh(new T.SphereGeometry(0.55, 8, 6), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.y = 0.1; g.add(hit); ROACH.hit = hit;
   g.scale.setScalar(1.25); g.visible = false; scene.add(g); ROACH.g = g;
+  const sp = new T.Mesh(new T.CircleGeometry(0.32, 14), new T.MeshBasicMaterial({ color: 0x5a3a12, transparent: true, opacity: 0.8, depthWrite: false }));
+  sp.rotation.x = -Math.PI / 2; sp.visible = false; scene.add(sp); ROACH.splat = sp;
   ROACH.next = performance.now() + 9000 + Math.random() * 6000;
 }
 function roachStart() {
@@ -791,10 +795,17 @@ function roachStart() {
   ROACH.path = [];
   for (let k = 1; k <= 3; k++) { const u = k / 4; ROACH.path.push([x0 + (x1 - x0) * u + (Math.random() - 0.5) * 3, z0 + (z1 - z0) * u + (Math.random() - 0.5) * 2.5]); }
   ROACH.path.push([x1, z1]);
+  ROACH.g.scale.setScalar(1.25); ROACH.dead = 0; ROACH.splat.visible = false;
   ROACH.g.position.set(x0, 0.02, z0); ROACH.g.visible = true; ROACH.on = true; ROACH.wait = 0; sfx.scuttle();
 }
 function updateRoach(dt, now) {
   if (!ROACH.g) return;
+  if (ROACH.dead) {
+    const k = (now - ROACH.dead) / 1400;
+    ROACH.splat.material.opacity = 0.8 * Math.max(0, 1 - Math.max(0, k - 0.5) * 2);
+    if (k >= 1) { ROACH.dead = 0; ROACH.g.visible = false; ROACH.splat.visible = false; }
+    return;
+  }
   if (!ROACH.on) { if (G.state === 'play' && now > ROACH.next) roachStart(); return; }
   ROACH.t += dt; const p = ROACH.g.position;
   ROACH.ant.forEach((a, k) => { a.rotation.y = Math.sin(ROACH.t * 14 + k * 2) * 0.35; });
@@ -810,6 +821,14 @@ function updateRoach(dt, now) {
   p.x += dx / dist * st; p.z += dz / dist * st;
   const want = Math.atan2(dx, dz); let dr = want - ROACH.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); ROACH.g.rotation.y += dr * Math.min(1, dt * 14);
   ROACH.legs.forEach((l, k) => { l.rotation.y = Math.sin(ROACH.t * 40 + (k % 2) * Math.PI) * 0.5; });
+}
+// tapping the cockroach squashes it: splat, "Фу!" and +50 points
+function squashRoach() {
+  const now = performance.now(), p = ROACH.g.position;
+  ROACH.on = false; ROACH.dead = now; ROACH.next = now + 12000 + Math.random() * 10000;
+  ROACH.g.scale.set(1.6, 0.25, 1.6);
+  ROACH.splat.position.set(p.x, 0.013, p.z); ROACH.splat.material.opacity = 0.8; ROACH.splat.visible = true;
+  sfx.splat(); pts('roach', 50); popAt(p.x, 1.1, p.z, 'Фу! +50', 0x8b5a2b); hud();
 }
 function updateTree(dt) {
   if (!TREE.star) return; TREE.t += dt;
@@ -1151,6 +1170,7 @@ if (renderer) {
     setPtr(e);
     if (RAIN.on && RAIN.coins.length) { const rh = ray.intersectObjects(RAIN.coins.map((k) => k.hit), false); if (rh.length) { rainCatch(RAIN.coins.find((k) => k.hit === rh[0].object)); return; } }
     if (EUR.active && ray.intersectObject(EUR.g, true).length) { catchEuro(); return; }
+    if (ROACH.on && ray.intersectObject(ROACH.hit, false).length) { squashRoach(); return; }
     if ((TAN.phase === 'enter' || TAN.phase === 'wait') && ray.intersectObject(TAN.hit, false).length) { tanGo(); return; }
     if (PAY.phase !== 'off' && !PAY.tipped && ray.intersectObject(PAY.hit, false).length) { tipPlayer(); return; }
     if (DOL.active && ray.intersectObject(DOL.g, true).length) { catchDollar(); return; }
@@ -1478,7 +1498,7 @@ function updateTan(dt, now) {
 }
 
 function resetBonus() {
-  if (ROACH.g) { ROACH.g.visible = false; ROACH.on = false; ROACH.next = performance.now() + 8000 + Math.random() * 6000; }
+  if (ROACH.g) { ROACH.g.visible = false; ROACH.on = false; ROACH.dead = 0; ROACH.splat.visible = false; ROACH.next = performance.now() + 8000 + Math.random() * 6000; }
   rainEnd();
   payResetAll(); tanReset(); devs.forEach((d) => { d.paid = false; });
   if (HERO.g && HERO.phase !== 'off') { HERO.phase = 'off'; HERO.g.visible = false; HERO.hit = false; DOOR.want = 0; }

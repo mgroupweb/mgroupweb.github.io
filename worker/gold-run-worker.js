@@ -136,7 +136,7 @@ const cleanSt = (st) => {
 // Run log from the game: points booked by category ([count, points]) + time left per level + client
 // duration. Kept with the best run only (not public) so a top score can be checked line by line;
 // `sum` != score means the score was changed outside the game's own scoring (console edit).
-const LOG_KEYS = ['seat', 'level', 'final', 'tip', 'prem', 'dollar', 'home', 'rain', 'egg_logos', 'egg_bottles', 'egg_plants'];
+const LOG_KEYS = ['seat', 'level', 'final', 'tip', 'prem', 'dollar', 'home', 'rain', 'egg_logos', 'egg_bottles', 'egg_plants', 'roach'];
 function cleanLog(raw, score) {
   if (!raw || typeof raw !== 'object') return null;
   const o = {}; let sum = 0;
@@ -158,7 +158,7 @@ function cleanLog(raw, score) {
 // The old bound (57,000) let a console-edited 56,000 through on 14.12.
 const levelMax = (l) => {
   const c = perLevel(l), t = 30 + 6 * c - Math.min(15, 2 * (l - 1)), visits = l >= 2 ? Math.ceil(t / 16) : 0;
-  return 10 * l * c + 50 * l + t * l + 20 * l + (60 * l + 25 * l) * visits + 15 * l;
+  return 10 * l * c + 50 * l + t * l + 20 * l + (60 * l + 25 * l) * visits + 15 * l + 50 * Math.ceil(t / 12); // + squashed cockroaches
 };
 const maxScore = (level) => { let s = 0; for (let l = 1; l <= level; l++) s += levelMax(l); return Math.round(s * 1.2) + 5600; };
 
