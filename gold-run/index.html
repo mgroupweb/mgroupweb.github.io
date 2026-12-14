@@ -1536,6 +1536,15 @@ $('bAdmOrig').addEventListener('click', async () => {
 });
 /* desk layout editor */
 const admIdle = () => G.state === 'idle' || G.state === 'over' || G.state === 'layout';
+// The admin's own game blocks watching and the desk editor: offer to end it (not saved), then go on.
+function admLeave() {
+  if (G.state === 'watch') { if (ADM.watch) clearInterval(ADM.watch.t); ADM.watch = null; return true; }
+  if (admIdle()) return true;
+  if (!confirm('Твоя поточна гра завершиться без збереження в рейтинг. Продовжити?')) return false;
+  resetBonus(); musicStop(); G.paused = false; G.held = null; G.state = 'idle';
+  toStart();
+  return true;
+}
 function admBar(html) { const b = $('admBar'); b.replaceChildren(); html.forEach((x) => b.appendChild(x)); b.hidden = !html.length; }
 const tgBtn = (txt, fn) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'tg', textContent: txt }); b.addEventListener('click', fn); return b; };
 function toStart() {
@@ -1545,7 +1554,7 @@ function toStart() {
 }
 $('bDeskMove').addEventListener('click', () => {
   if (!renderer) return;
-  if (!admIdle()) { admMsg('Спочатку заверши поточну гру.', true); return; }
+  if (!admLeave()) return;
   admClose(); G.state = 'layout'; ['ovStart', 'ovOver', 'ovLevel'].forEach((id) => { $(id).hidden = true; });
   devs.splice(0).forEach((d) => scene.remove(d.g)); buildDesks(NAMES.length);
   const b = document.createElement('b'); b.textContent = 'Тягни столи мишкою або пальцем';
@@ -1556,7 +1565,7 @@ $('bDeskMove').addEventListener('click', () => {
   flash('Режим столів');
 });
 $('bDeskReset').addEventListener('click', async () => {
-  if (!admIdle()) { admMsg('Спочатку заверши поточну гру.', true); return; }
+  if (!admLeave()) return;
   try { await admApi('/admin/layout', { desks: null }); LAYOUT = null; admMsg('Повернуто стандартну розстановку.'); if (renderer && G.state === 'idle') buildDesks(Math.max(4, Math.min(NAMES.length, latest ? latest.gold_stores : 6))); }
   catch (err) { if (err.code !== 'admin') admMsg('Не вдалося.', true); }
 });
@@ -1611,7 +1620,7 @@ async function admLive() {
 }
 function watchStart(p) {
   if (!renderer) return;
-  if (!admIdle()) { admMsg('Спочатку заверши свою гру.', true); return; }
+  if (!admLeave()) return;
   admClose(); ['ovStart', 'ovOver', 'ovLevel'].forEach((id) => { $(id).hidden = true; });
   G.state = 'watch'; ADM.watch = { pid: p.pid, name: p.name, gone: 0, nd: 0 }; devs.splice(0).forEach((d) => scene.remove(d.g));
   const who = document.createElement('b'); who.textContent = '👀 ' + p.name;
