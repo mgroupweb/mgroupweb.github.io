@@ -793,7 +793,7 @@ function roachStart() {
   const edge = (s) => s === 0 ? [-ex, (Math.random() - 0.5) * 2 * ez] : s === 1 ? [ex, (Math.random() - 0.5) * 2 * ez] : s === 2 ? [(Math.random() - 0.5) * 2 * ex, -ez + 0.6] : [(Math.random() - 0.5) * 2 * ex, ez];
   const [x0, z0] = edge(side), [x1, z1] = edge(side ^ 1);
   ROACH.path = [];
-  for (let k = 1; k <= 3; k++) { const u = k / 4; ROACH.path.push([x0 + (x1 - x0) * u + (Math.random() - 0.5) * 3, z0 + (z1 - z0) * u + (Math.random() - 0.5) * 2.5]); }
+  for (let k = 1; k <= 3; k++) { const u = k / 4; let q; for (let n = 0; n < 12; n++) { q = [x0 + (x1 - x0) * u + (Math.random() - 0.5) * 3, z0 + (z1 - z0) * u + (Math.random() - 0.5) * 2.5]; if (freeSpot(q[0], q[1])) break; } ROACH.path.push(q); }
   ROACH.path.push([x1, z1]);
   ROACH.g.scale.setScalar(1.25); ROACH.dead = 0; ROACH.splat.visible = false;
   ROACH.g.position.set(x0, 0.02, z0); ROACH.g.visible = true; ROACH.on = true; ROACH.wait = 0; sfx.scuttle();
@@ -817,9 +817,8 @@ function updateRoach(dt, now) {
     if (Math.random() < 0.6) ROACH.wait = now + 250 + Math.random() * 700; else sfx.scuttle();
     return;
   }
-  const sp = 4.6 * Math.min(1, dt * 60) ; const st = Math.min(dist, sp * dt);
-  p.x += dx / dist * st; p.z += dz / dist * st;
-  const want = Math.atan2(dx, dz); let dr = want - ROACH.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); ROACH.g.rotation.y += dr * Math.min(1, dt * 14);
+  const m = steer(p, tx, tz, 4.6 * dt, 0.12);
+  const want = m.ang === null ? ROACH.g.rotation.y : m.ang; let dr = want - ROACH.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); ROACH.g.rotation.y += dr * Math.min(1, dt * 14);
   ROACH.legs.forEach((l, k) => { l.rotation.y = Math.sin(ROACH.t * 40 + (k % 2) * Math.PI) * 0.5; });
 }
 // tapping the cockroach squashes it: splat, "Фу!" and +50 points
@@ -858,12 +857,28 @@ function addDesk() {
   if (!spot) spot = { x: 0, z: 0.35 };
   return makeDesk(i, spot.x, spot.z);
 }
+// oak desk top: canvas grain texture, shared by all desks
+let WOOD = null;
+function woodMat() {
+  if (WOOD) return WOOD;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#b9824f'; x.fillRect(0, 0, 512, 128);
+  for (let k = 0; k < 46; k++) {
+    const y = Math.random() * 128, a = 0.05 + Math.random() * 0.12, dark = Math.random() < 0.6;
+    x.strokeStyle = dark ? `rgba(92,52,22,${a})` : `rgba(235,190,140,${a})`; x.lineWidth = 0.6 + Math.random() * 2.2;
+    x.beginPath(); x.moveTo(0, y); for (let i = 0; i <= 512; i += 32) x.lineTo(i, y + Math.sin(i / 70 + k) * (2 + Math.random() * 2)); x.stroke();
+  }
+  for (let k = 0; k < 3; k++) { const cx = Math.random() * 512, cy = 20 + Math.random() * 88; x.strokeStyle = 'rgba(92,52,22,0.25)'; for (let r = 3; r < 14; r += 3) { x.beginPath(); x.ellipse(cx, cy, r * 2.2, r * 0.7, 0, 0, Math.PI * 2); x.stroke(); } }
+  const t = new T.CanvasTexture(c); t.anisotropy = 4;
+  WOOD = mat(0xffffff, { map: t, roughness: 0.6, flatShading: false });
+  return WOOD;
+}
 function makeDesk(i, x, z) {
   {
     const g = new T.Group(); g.position.set(x, 0, z);
     const color = COLORS[i % COLORS.length];
     const rug = new T.Mesh(new T.CylinderGeometry(0.95, 0.95, 0.02, 24), mat(color, { transparent: true, opacity: 0.35 })); rug.position.set(0, 0.012, 0.75);
-    const top = new T.Mesh(new T.BoxGeometry(1.9, 0.1, 0.95), mat(0xf6f1e7)); top.position.y = 0.78;
+    const top = new T.Mesh(new T.BoxGeometry(1.9, 0.1, 0.95), woodMat()); top.position.y = 0.78;
     const legs = [[-0.85, -0.38], [0.85, -0.38], [-0.85, 0.38], [0.85, 0.38]].map(([a, b]) => { const l = new T.Mesh(new T.BoxGeometry(0.07, 0.76, 0.07), mat(0x555f66)); l.position.set(a, 0.38, b); return l; });
     const mon = new T.Mesh(new T.BoxGeometry(0.95, 0.6, 0.06), mat(0x1d2b36)); mon.position.set(0, 1.2, -0.25);
     const screenMat = new T.MeshStandardMaterial({ color: 0x0c1a14, emissive: color, emissiveIntensity: 0.15 });
@@ -966,9 +981,49 @@ function alive(d, dt) {
 const G = { state: 'idle', level: 1, score: 0, time: 0, speed: 1.6, restless: 0, held: null, last: 0, eggs: {}, log: { lv: [] } };
 const ray = T ? new T.Raycaster() : null, ptr = T ? new T.Vector2() : null, plane = T ? new T.Plane(new T.Vector3(0, 1, 0), -1.1) : null, hitPt = T ? new T.Vector3() : null;
 
+// ---------- obstacle avoidance: desks, chairs, the bar counter, the tree and plants are rectangles;
+// a walker heading at its target that would cross one goes for the best outer corner of it instead ----------
+const STATIC_OBS = [[2.62, 7.38, -4.62, -3.6], [-3.9, -2.4, -5.25, -3.7], [-7.75, -6.65, -5.25, -4.15], [6.65, 7.75, -5.25, -4.15], [-7.75, -6.65, 4.05, 5.15], [6.65, 7.75, 4.05, 5.15]];
+function obstacles() {
+  const o = STATIC_OBS.slice();
+  desks.forEach((k) => { if (!k.g.visible) return; o.push([k.x - 0.97, k.x + 0.97, k.z - 0.5, k.z + 0.5], [k.x - 0.34, k.x + 0.34, k.z + 0.48, k.z + 1.1]); });
+  return o;
+}
+const inRect = (x, z, b, r) => x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r;
+function segHit(x0, z0, x1, z1, b, r) { // entry fraction of the segment into the inflated box, or -1
+  let t0 = 0, t1 = 1; const d = [x1 - x0, z1 - z0], o = [x0, z0], lo = [b[0] - r, b[2] - r], hi = [b[1] + r, b[3] + r];
+  for (let a = 0; a < 2; a++) {
+    if (Math.abs(d[a]) < 1e-9) { if (o[a] <= lo[a] || o[a] >= hi[a]) return -1; continue; }
+    let u = (lo[a] - o[a]) / d[a], v = (hi[a] - o[a]) / d[a]; if (u > v) [u, v] = [v, u];
+    t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 >= t1) return -1;
+  }
+  return t0;
+}
+function steer(p, tx, tz, step, r = 0.22) {
+  const obs = obstacles(); let gx = tx, gz = tz, best = 2, hitB = null;
+  obs.forEach((b) => { if (inRect(tx, tz, b, r)) return; const t = segHit(p.x, p.z, tx, tz, b, r); if (t >= 0 && t < best) { best = t; hitB = b; } });
+  if (hitB) {
+    const m = r + 0.08, cs = [[hitB[0] - m, hitB[2] - m], [hitB[1] + m, hitB[2] - m], [hitB[0] - m, hitB[3] + m], [hitB[1] + m, hitB[3] + m]];
+    let bc = null, bs = 1e9; const inside = inRect(p.x, p.z, hitB, r);
+    cs.forEach(([cx, cz]) => {
+      if (Math.abs(cx) > FW / 2 - 0.25 || Math.abs(cz) > FD / 2 - 0.25) return;
+      if (Math.hypot(cx - p.x, cz - p.z) < 0.12) return;
+      if (obs.some((b) => b !== hitB && inRect(cx, cz, b, r))) return;
+      if (!inside && segHit(p.x, p.z, cx, cz, hitB, r) >= 0) return; // never cut across the box to a far corner
+      // a corner from which the target is still behind the same box costs a detour round it
+      const sc = Math.hypot(cx - p.x, cz - p.z) + Math.hypot(tx - cx, tz - cz) + (segHit(cx, cz, tx, tz, hitB, r) >= 0 ? 2.5 : 0); if (sc < bs) { bs = sc; bc = [cx, cz]; }
+    });
+    if (bc) { gx = bc[0]; gz = bc[1]; }
+  }
+  const dx = gx - p.x, dz = gz - p.z, dd = Math.hypot(dx, dz);
+  if (dd > 1e-6) { const st = Math.min(dd, step); p.x += dx / dd * st; p.z += dz / dd * st; }
+  return { ang: dd > 1e-6 ? Math.atan2(dx, dz) : null, dist: Math.hypot(tx - p.x, tz - p.z) };
+}
+const freeSpot = (x, z) => !obstacles().some((b) => inRect(x, z, b, 0.3));
 function aislePoint() {
   const zs = [-3.6, 0.35, 4.1];
-  return [(Math.random() - 0.5) * (FW - 2), zs[Math.floor(Math.random() * zs.length)] + (Math.random() - 0.5) * 0.8];
+  for (let k = 0; k < 20; k++) { const x = (Math.random() - 0.5) * (FW - 2), z = zs[Math.floor(Math.random() * zs.length)] + (Math.random() - 0.5) * 0.8; if (freeSpot(x, z)) return [x, z]; }
+  return [0, 0.35];
 }
 function sendRunning(d) {
   d.state = 'run'; d.body.rotation.z = 0; const [x, z] = aislePoint(); d.tx = x; d.tz = z;
@@ -1262,14 +1317,27 @@ function aliveBoss(P, dt, up) {
   else { P.armL.rotation.x = -sw * 0.9; P.armR.rotation.x = up === false ? -0.6 : P.legR.rotation.x * -0.9; }
   P.head.rotation.y = moving ? 0 : Math.sin(P.at * 1.1) * 0.35;
 }
+// white fur trims for the New Year costumes: hem ring, front strip, cuffs
+function furTrim(P, { hem = -0.33, hemR = 0.3, strip = true } = {}) {
+  const fur = P.sm(0xffffff, { roughness: 0.95 });
+  const ring = new T.Mesh(new T.TorusGeometry(hemR, 0.055, 10, 28), fur); ring.rotation.x = Math.PI / 2; ring.position.y = hem; P.body.add(ring);
+  if (strip) { const st = new T.Mesh(new T.SphereGeometry(0.06, 10, 8), fur); st.scale.set(1, 5.2, 0.6); st.position.set(0, -0.02, 0.27); P.body.add(st); }
+  [P.armL, P.armR].forEach((a) => { const c = new T.Mesh(new T.TorusGeometry(0.075, 0.03, 8, 16), fur); c.rotation.x = Math.PI / 2; c.position.y = -0.28; a.add(c); });
+  const col = new T.Mesh(new T.TorusGeometry(0.17, 0.045, 10, 24), fur); col.rotation.x = Math.PI / 2; col.position.y = 0.36; P.body.add(col);
+  return fur;
+}
 function buildBonus() {
   const g = new T.Group();
-  const P = roundPerson({ color: 0x1f2544, hair: 0x7a4b1e, fem: true }), { body, legL, legR } = P;
-  const bun = new T.Mesh(new T.SphereGeometry(0.13, 14, 10), P.hair.material); bun.position.set(0, 0.14, -0.22); P.head.add(bun);
-  const gold = P.sm(0xf7c843, { metalness: 0.5, roughness: 0.3, emissive: 0x7a5200, emissiveIntensity: 0.6 });
-  const crown = new T.Group(); crown.position.y = 0.27; crown.rotation.x = -0.15;
-  const band = new T.Mesh(new T.CylinderGeometry(0.17, 0.19, 0.09, 24, 1, true), gold); band.material.side = T.DoubleSide; crown.add(band);
-  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, tip = new T.Mesh(new T.ConeGeometry(0.045, 0.13, 8), gold); tip.position.set(Math.sin(a) * 0.17, 0.1, Math.cos(a) * 0.17); const gem = new T.Mesh(new T.SphereGeometry(0.022, 8, 6), P.sm(0xd72c0d)); gem.position.set(Math.sin(a) * 0.19, 0, Math.cos(a) * 0.19); crown.add(tip, gem); }
+  // Snihurka: ice-blue coat with white fur, kokoshnik with snowflake gems, long braid with a ribbon
+  const P = roundPerson({ color: 0x5fb3ea, hair: 0xe0b66a, legs: 0xffffff, fem: true }), { body, legL, legR } = P;
+  furTrim(P, { hem: -0.47, hemR: 0.39 });
+  const braid = new T.Group(); braid.position.set(0, -0.05, -0.24); braid.rotation.x = 0.25;
+  for (let k = 0; k < 5; k++) { const b = new T.Mesh(new T.SphereGeometry(0.075 - k * 0.006, 12, 10), P.hair.material); b.position.y = -k * 0.11; braid.add(b); }
+  const bow = new T.Mesh(new T.SphereGeometry(0.05, 10, 8), P.sm(0x40d0ff)); bow.scale.set(1.8, 0.8, 0.8); bow.position.y = -0.55; braid.add(bow); P.head.add(braid);
+  const silver = P.sm(0xeef6ff, { metalness: 0.45, roughness: 0.25, emissive: 0x9fd8ff, emissiveIntensity: 0.25 });
+  const crown = new T.Group(); crown.position.set(0, 0.1, 0.1); crown.rotation.x = -0.2;
+  const kok = new T.Mesh(new T.CylinderGeometry(0.31, 0.31, 0.035, 28, 1, false, Math.PI / 2, Math.PI), silver); kok.rotation.x = Math.PI / 2; kok.scale.set(1, 1, 0.9); crown.add(kok);
+  [[0, 0.17, 0.034], [-0.13, 0.1, 0.026], [0.13, 0.1, 0.026], [-0.22, 0.04, 0.02], [0.22, 0.04, 0.02]].forEach(([x, y, r]) => { const g2 = new T.Mesh(new T.OctahedronGeometry(r, 0), P.sm(0x40d0ff, { emissive: 0x40d0ff, emissiveIntensity: 0.5 })); g2.position.set(x, y + 0.12, 0.03); crown.add(g2); });
   P.head.add(crown);
   const aura = new T.Mesh(new T.TorusGeometry(0.62, 0.045, 8, 32), new T.MeshBasicMaterial({ color: 0xf2c14e })); aura.rotation.x = Math.PI / 2; aura.position.y = 0.03;
   const nt = tag(first(BOSS_NAME) + ' · бос', 0xf2c14e, 1.9); nt.position.y = 2.35;
@@ -1337,7 +1405,7 @@ function heroSmash() {
 function updateHero(dt) {
   if (HERO.phase === 'off' || !HERO.g) return;
   HERO.t += dt; const p = HERO.g.position;
-  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const st = Math.min(dist, sp * dt); p.x += dx / dist * st; p.z += dz / dist * st; HERO.g.rotation.y = Math.atan2(dx, dz); const w = Math.sin(HERO.t * 15) * 0.6; HERO.legL.rotation.x = w; HERO.legR.rotation.x = -w; } return dist; };
+  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const m = steer(p, tx, tz, sp * dt, 0.3); if (m.ang !== null) HERO.g.rotation.y = m.ang; const w = Math.sin(HERO.t * 15) * 0.6; HERO.legL.rotation.x = w; HERO.legR.rotation.x = -w; } return dist; };
   if (HERO.phase === 'party') {
     if (HERO.t > 0.6) DOOR.want = 0;
     if (walk(0, 1.2, 6) < 0.1) {
@@ -1367,13 +1435,21 @@ function updateScene(dt) {
 const PAY = { g: null, phase: 'off', t: 0, next: 0, queue: [], target: null, given: 0, tipped: false, pops: [] };
 function buildPay() {
   const g = new T.Group();
-  const P = roundPerson({ color: 0x2b2f3a, hair: 0x3b2a1e, legs: 0x1f2544, hairCut: 2.4 }), { body, legL, legR } = P;
-  const shirt = new T.Mesh(new T.SphereGeometry(0.12, 14, 10), P.sm(0xffffff)); shirt.scale.set(0.8, 2, 0.5); shirt.position.set(0, 0.08, 0.255);
-  const tie = new T.Mesh(new T.ConeGeometry(0.05, 0.3, 4), P.sm(0x40d0ff)); tie.rotation.x = Math.PI; tie.position.set(0, 0.06, 0.3);
-  body.add(shirt, tie);
-  const bag = new T.Mesh(new T.BoxGeometry(0.42, 0.3, 0.14), mat(0x6b3f24)); bag.position.set(0.42, 0.75, 0);
-  const strap = new T.Mesh(new T.BoxGeometry(0.03, 0.4, 0.03), mat(0x222222)); strap.position.set(0.42, 1.0, 0);
-  const sign = new T.Mesh(new T.BoxGeometry(0.2, 0.2, 0.02), mat(0x2ecc71)); sign.position.set(0.42, 0.75, 0.08);
+  // Did Moroz: red coat with white fur, belt, big white beard and moustache, red hat with a pompom
+  const P = roundPerson({ color: 0xc8201a, hair: 0xf2f2f2, legs: 0xa3170f, hairCut: 2.4 }), { body, legL, legR } = P;
+  const fur = furTrim(P);
+  const belt = new T.Mesh(new T.TorusGeometry(0.31, 0.03, 8, 28), P.sm(0x1b1b1b)); belt.rotation.x = Math.PI / 2; belt.position.y = -0.1; belt.scale.set(1, 0.92, 1);
+  const buckle = new T.Mesh(new T.BoxGeometry(0.09, 0.07, 0.02), P.sm(0xf2c14e, { metalness: 0.6 })); buckle.position.set(0, -0.1, 0.3); body.add(belt, buckle);
+  const beard = new T.Mesh(new T.SphereGeometry(0.2, 18, 14), fur); beard.scale.set(1.05, 1.15, 0.7); beard.position.set(0, -0.2, 0.13);
+  const mous = [-1, 1].map((sx) => { const m = new T.Mesh(new T.SphereGeometry(0.06, 10, 8), fur); m.scale.set(1.5, 0.7, 0.8); m.position.set(0.07 * sx, -0.06, 0.25); m.rotation.z = -0.3 * sx; return m; });
+  const nose = new T.Mesh(new T.SphereGeometry(0.04, 10, 8), P.sm(0xe8908a)); nose.position.set(0, -0.01, 0.27);
+  const hat = new T.Mesh(new T.ConeGeometry(0.25, 0.42, 20), P.sm(0xc8201a)); hat.position.set(0, 0.32, -0.02); hat.rotation.x = -0.35;
+  const brim = new T.Mesh(new T.TorusGeometry(0.25, 0.06, 10, 26), fur); brim.rotation.x = Math.PI / 2 - 0.12; brim.position.set(0, 0.14, 0);
+  const pom = new T.Mesh(new T.SphereGeometry(0.07, 12, 10), fur); pom.position.set(0, 0.5, -0.1);
+  P.head.add(beard, ...mous, nose, hat, brim, pom);
+  const bag = new T.Mesh(new T.SphereGeometry(0.24, 16, 12), P.sm(0x8b1a1a)); bag.scale.set(1, 1.15, 0.85); bag.position.set(0.44, 0.78, -0.05);
+  const strap = new T.Mesh(new T.TorusGeometry(0.06, 0.02, 6, 14), P.sm(0xf2c14e)); strap.rotation.x = Math.PI / 2; strap.position.set(0.44, 1.05, -0.05);
+  const sign = new T.Mesh(new T.BoxGeometry(0.18, 0.18, 0.02), mat(0x2ecc71)); sign.position.set(0.44, 0.78, 0.17);
   const hit = new T.Mesh(new T.CylinderGeometry(0.6, 0.6, 2.2, 8), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.y = 1.1;
   const nt = tag(first(PAY_NAME) + ' · премії', 0x2ecc71, 2.1); nt.position.y = 2.4;
   bag.castShadow = true;
@@ -1402,7 +1478,7 @@ function updatePay(dt, now) {
   for (let k = PAY.pops.length - 1; k >= 0; k--) { const q = PAY.pops[k]; q.t += dt; q.s.position.y += dt * 0.9; q.s.material.opacity = Math.max(0, 1 - q.t / 1.4); if (q.t > 1.4) { scene.remove(q.s); PAY.pops.splice(k, 1); } }
   if (PAY.phase === 'off') { if (G.state === 'play' && G.level >= 2 && now > PAY.next) payStart(now); return; }
   PAY.t += dt; const p = PAY.g.position;
-  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const st = Math.min(dist, sp * dt); p.x += dx / dist * st; p.z += dz / dist * st; PAY.g.rotation.y = Math.atan2(dx, dz); const w = Math.sin(PAY.t * 12) * 0.5; PAY.legL.rotation.x = w; PAY.legR.rotation.x = -w; } return dist; };
+  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const m = steer(p, tx, tz, sp * dt, 0.3); if (m.ang !== null) PAY.g.rotation.y = m.ang; const w = Math.sin(PAY.t * 12) * 0.5; PAY.legL.rotation.x = w; PAY.legR.rotation.x = -w; } return dist; };
   if (PAY.phase === 'enter') { if (PAY.t > 0.7) DOOR.want = 0; if (walk(-FW / 2 + 2, DOOR.z, 3.5) < 0.1) { PAY.phase = 'visit'; PAY.t = 0; } return; }
   if (PAY.phase === 'visit') {
     if (!PAY.target || PAY.target.state !== 'seat') {
@@ -1460,7 +1536,7 @@ function updateTan(dt, now) {
     return;
   }
   TAN.t += dt; const p = TAN.g.position;
-  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const st = Math.min(dist, sp * dt); p.x += dx / dist * st; p.z += dz / dist * st; TAN.g.rotation.y = Math.atan2(dx, dz); const w = Math.sin(TAN.t * 12) * 0.5; TAN.legL.rotation.x = w; TAN.legR.rotation.x = -w; } return dist; };
+  const walk = (tx, tz, sp) => { const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz); if (dist > 0.05) { const m = steer(p, tx, tz, sp * dt, 0.3); if (m.ang !== null) TAN.g.rotation.y = m.ang; const w = Math.sin(TAN.t * 12) * 0.5; TAN.legL.rotation.x = w; TAN.legR.rotation.x = -w; } return dist; };
   if (TAN.phase === 'enter' || TAN.phase === 'wait') {
     if (TAN.t > 0.7) DOOR.want = 0;
     if (TAN.phase === 'enter') { if (walk(DOOR_X + 2.2, DOOR.z - 0.4, 3.6) < 0.1) { TAN.phase = 'wait'; TAN.t = 0; TAN.ask.visible = true; TAN.legL.rotation.x = TAN.legR.rotation.x = 0; } return; }
@@ -1552,7 +1628,7 @@ function updateBoss(dt, now) {
     if (!desk.taken) { seat(d, desk); sfx.seat(); if (G.state === 'play') flash(`Iryna посадила: ${d.name}`); } else sendRunning(d);
     return;
   }
-  if (dist > 0.01) { p.x += dx / dist * step; p.z += dz / dist * step; BOSS.g.rotation.y = Math.atan2(dx, dz); }
+  if (dist > 0.01) { const m = steer(p, tx, tz, step, 0.3); if (m.ang !== null) BOSS.g.rotation.y = m.ang; }
 }
 
 function loop(now) {
@@ -1569,7 +1645,7 @@ function loop(now) {
           if (d.state === 'tobar') { d.state = 'bar'; d.barUntil = now + 2500 + Math.random() * 3500; d.g.rotation.y = Math.PI; d.cup.visible = true; d.legL.rotation.x = d.legR.rotation.x = 0; return; }
           const [x, z] = aislePoint(); d.tx = x; d.tz = z;
         }
-        else { d.g.position.x += dx / dist * sp * dt; d.g.position.z += dz / dist * sp * dt; d.g.rotation.y = Math.atan2(dx, dz); }
+        else { const m = steer(d.g.position, d.tx, d.tz, sp * dt); if (m.ang !== null) d.g.rotation.y = m.ang; }
         const sw = Math.sin(d.t * 12 * Math.max(1, sp / 1.6)) * 0.6; d.legL.rotation.x = sw; d.legR.rotation.x = -sw;
         d.body.position.y = 0.92 + Math.abs(Math.sin(d.t * 12)) * 0.04;
         if (d.state === 'run' && Math.random() < dt * 0.03 * G.level) wander(d);
@@ -1584,7 +1660,7 @@ function loop(now) {
         const dx = DOOR_X - d.g.position.x, dz = DOOR.z - d.g.position.z, dist = Math.hypot(dx, dz);
         if (dist < 0.25) { d.state = 'home'; d.g.visible = false; DOOR.want = 0; pts('home', 5 * G.level); hud(); checkDone(); return; }
         if (dist < 2) DOOR.want = 1;
-        const st = Math.min(dist, 2.6 * dt); d.g.position.x += dx / dist * st; d.g.position.z += dz / dist * st; d.g.rotation.y = Math.atan2(dx, dz);
+        const m = steer(d.g.position, DOOR_X, DOOR.z, 2.6 * dt); if (m.ang !== null) d.g.rotation.y = m.ang;
         const w = Math.sin(d.t * 10) * 0.5; d.legL.rotation.x = w; d.legR.rotation.x = -w;
       } else if (d.state === 'talk') {
         d.legL.rotation.x = d.legR.rotation.x = 0;
