@@ -6,6 +6,11 @@ CC-BY files are credited below and in the game menu. Textures were downscaled to
 
 | File | Source | Author | License |
 |---|---|---|---|
+| `models/rb_mil01.glb` | Microsoft Rocketbox "Military_Male_01" + clips m_idle_neutral_01, m_walk_neutral, m_run_neutral, m_crouch_idle: https://github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT |
+| `models/rb_mil04.glb` | Microsoft Rocketbox "Military_Male_04" + same clips | Microsoft | MIT |
+| `models/rb_pol01.glb` | Microsoft Rocketbox "Police_Male_01" + same clips | Microsoft | MIT |
+| `models/rb_biz01.glb` | Microsoft Rocketbox "Business_Male_01" + same clips | Microsoft | MIT |
+| `models/rb_bizf01.glb` | Microsoft Rocketbox "Business_Female_01" + clips f_idle_breathe_01, f_walk_neutral, f_run_neutral, f_cheer_01 | Microsoft | MIT |
 | `models/suit.glb` | "Business Man", Poly Pizza: https://poly.pizza/m/JFrLIKqvCH | Quaternius | CC0 1.0 |
 | `models/woman.glb` | "Woman Casual", Poly Pizza: https://poly.pizza/m/jpKRgGDxhk | Quaternius | CC0 1.0 |
 | `models/glock.glb` | "Glock", Poly Pizza: https://poly.pizza/m/q3lsX3tSta | J-Toastie | CC-BY 3.0 |
@@ -32,7 +37,7 @@ CC-BY files are credited below and in the game menu. Textures were downscaled to
 
 Library: three.js r128 and GLTFLoader (MIT), loaded from cdnjs / jsDelivr.
 
-Usage notes: `fighter.glb` is used for both teams, recoloured in code (Null Crew = desert tan, QA = navy). QA keeps the model's own M4; for Null Crew the M4 is hidden and `ak47.glb` is placed in the same hand. The model ships one static pose, so walking, aiming, flinching and falling are animated in code. `fps_akm.glb` and `fps_glock.glb` are the first person arms and weapons with their own idle, shoot and reload animations (sleeve colour changed in code). `suit.glb` (Null Crew operators, suit colours varied in code) holds `glock.glb` in the right hand and uses its own clips; `woman.glb` is Mia. Poly Haven props: textures downscaled to 512 px, geometry unchanged. The Mgroup logo signs use `assets/img/mgroup-logo.svg` (Mgroup's own brand). No other file was modified.
+Usage notes: the people in the game are Microsoft Rocketbox avatars (MIT License, Copyright (c) Microsoft Corporation; full text: https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE). Converted from FBX to glb in Blender: textures downscaled to 1024 px JPEG, specular maps dropped, clips retargeted onto each avatar and made in place; arms holding the rifle are posed in code (IK). Null Crew = Military_Male_01/04 (Kernel Panic = Military_Male_04, 12% larger), QA = Police_Male_01, Null Crew operators = Business_Male_01, Mia = Business_Female_01. The older models below stay in the folder as fallbacks. `fighter.glb` is used for both teams, recoloured in code (Null Crew = desert tan, QA = navy). QA keeps the model's own M4; for Null Crew the M4 is hidden and `ak47.glb` is placed in the same hand. The model ships one static pose, so walking, aiming, flinching and falling are animated in code. `fps_akm.glb` and `fps_glock.glb` are the first person arms and weapons with their own idle, shoot and reload animations (sleeve colour changed in code). `suit.glb` (Null Crew operators, suit colours varied in code) holds `glock.glb` in the right hand and uses its own clips; `woman.glb` is Mia. Poly Haven props: textures downscaled to 512 px, geometry unchanged. The Mgroup logo signs use `assets/img/mgroup-logo.svg` (Mgroup's own brand). No other file was modified.
 
 Everything else (levels, HUD, monitor screens, server rack fronts, synthesized WebAudio sounds, story, code animation) is original work by Mgroup.
 No models, maps, sounds, logos or names from Counter-Strike or any other commercial game are used.
