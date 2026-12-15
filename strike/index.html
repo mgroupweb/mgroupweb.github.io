@@ -550,11 +550,218 @@ const MP_HALF_PK = [
 // site: bomb sites A/B of the defending half, x is mirrored for the other team (keep in sync with SITE_DEF in worker/strike-worker.js)
 const MP_MAPS = {
   office: { name: 'Офіс: два крила', theme: 'office', half: MP_HALF, site: { x: 5.5, A: -7, B: 6 } },
-  warehouse: { name: 'Склад: стелажі', theme: 'warehouse', half: MP_HALF_WH, site: { x: 3.5, A: -6, B: 6 } },
-  parking: { name: 'Паркінг: колони', theme: 'parking', half: MP_HALF_PK, site: { x: 4.5, A: -5, B: 5 } }
+  warehouse: { name: 'Склад: стелажі', theme: 'warehouse', half: MP_HALF_WH, code: 'W', site: { x: 3.5, A: -6, B: 6 } },
+  parking: { name: 'Паркінг: колони', theme: 'parking', half: MP_HALF_PK, code: 'P', site: { x: 4.5, A: -5, B: 5 } },
+  // campaign stages as online maps: drawn whole (not mirrored), T = QA / defenders base, U = Null Crew / attackers base,
+  // site = fixed [x, z] of A and B (keep in sync with SITE_DEF in worker/strike-worker.js)
+  openspace: { name: 'Open space (етап 1)', lv: 0, code: 'OS', fixed: [
+'##################################',
+'#.T..T.......#...................#',
+'#.T..T.......#...................#',
+'#..dd..dd....#....dd..dd..dd.....#',
+'#............#...................#',
+'#..dd..dd.........dd..dd..dd.....#',
+'#................................#',
+'#.......c.............c......m...#',
+'#####..######.....########..######',
+'#................................#',
+'#........cc..........cc..........#',
+'#........cc..........cc..........#',
+'#................................#',
+'#..dd..dd..dd...a...dd..dd..dd...#',
+'#................................#',
+'#..dd..dd..dd.......dd..dd..dd...#',
+'#................................#',
+'######...######.######...######..#',
+'#...........#.....#........U..U..#',
+'#..c........#..m..#.....b.b......#',
+'#...........#.....#........U..U..#',
+'##################################'], site: { A: [-0.5, -7.5], B: [-10.5, 7.5] } },
+  lobby: { name: 'Лобі (етап 2)', lv: 1, code: 'L', fixed: [
+'####################################',
+'#.U....#....................#....U.#',
+'#......#...c............c...#......#',
+'#.U....#....................#....U.#',
+'#......g.....dddddddddd.....g......#',
+'#......g.....d........d.....g......#',
+'#..m...g....................g...a..#',
+'#......#....................#......#',
+'####..###....##......##....###..####',
+'#............##......##............#',
+'#..................................#',
+'#.........c..............c.........#',
+'#............##......##............#',
+'#............##......##............#',
+'#..b...............................#',
+'#..................m...............#',
+'#....##.......c..........c....##...#',
+'#....##........................##..#',
+'#gggggggggggg..........gggggggggggg#',
+'#...............T...T..............#',
+'#...............T...T..............#',
+'####################################'], site: { A: [-8.5, 3.5], B: [10.5, 4.5] } },
+  server: { name: 'Серверна (етап 3)', lv: 2, code: 'SR', fixed: [
+'####################################',
+'#...........#.........#.U.U........#',
+'#...........#.........#.....r.r.r..#',
+'#..cc.......#.........#.U.U.r.r.r..#',
+'#..cc...........ll..........r.r.r..#',
+'#...........#.........#.....r.r.r..#',
+'#.....a.....#.........#.....r.r.r..#',
+'######..#####...C.....###..........#',
+'#..................................#',
+'#..r.r.r.r.r.......................#',
+'#..r.r.r.r.r.....cc....r.r.r.r.r...#',
+'#..r.r.r.r.r.....cc....r.r.r.r.r...#',
+'#..r.r.r.r.r...........r.r.r.r.r...#',
+'#..r.r.r.r.r...........r.r.r.r.r...#',
+'#......................r.r.r.r.r...#',
+'#########...#####..#######...#######',
+'#............#.......#.............#',
+'#..bb........#...m...#.............#',
+'#............#.......#.............#',
+'#....ll..........C..........ll.....#',
+'#..................................#',
+'#....c.......#.......#.............#',
+'#............#.......#.......c.....#',
+'#.T..T.......#.......#.............#',
+'#.T..T.......#.......#....a........#',
+'####################################'], site: { A: [-9.5, -2.5], B: [0.5, 9.5] } },
+  meeting: { name: 'Переговорки (етап 4)', lv: 3, code: 'M', fixed: [
+'######################################',
+'#U.U.....#..........#.......#........#',
+'#........g..........g.......g....d...#',
+'#........g..dddd....g..dddd.g....d...#',
+'#........g..dddd....g..dddd.g....d...#',
+'#U.U..............................m..#',
+'#........#..........#.......#........#',
+'###..#############..####..#####..#####',
+'#....................................#',
+'#...........C...........C............#',
+'#....................................#',
+'#######..#######..#####..#####..######',
+'#.....#..#.....#..#...#..#...#..#....#',
+'#..a..#..#.....#..#...#..#...#..#....#',
+'#.....#..#.....#..#...#..#.c.#..#....#',
+'#..............#.............#.......#',
+'#.....#..#..........#.....#..........#',
+'#######..##########.#.#####..#####..##',
+'#....................................#',
+'#...c..........C.........C...........#',
+'#....................................#',
+'####..#######..##########..#####..####',
+'#.T....T....#..........#......#......#',
+'#..ll.......#....ddd...#..m...#......#',
+'#.T....T....#..........#......#......#',
+'######################################'], site: { A: [-3.5, 9.5], B: [8.5, 9.5] } },
+  roof: { name: 'Дах (етап 5)', lv: 4, code: 'R', fixed: [
+'##################################',
+'#............U......U............#',
+'#............U......U............#',
+'#...vv.......ll.......ll....vv...#',
+'#...vv......................vv...#',
+'#.........c..........c...........#',
+'#......b.........................#',
+'#..ll.........vv..vv.........ll..#',
+'#.............vv..vv.............#',
+'#.....c..........................#',
+'#..........l..........l....c.....#',
+'#..........l..........l..........#',
+'#..........l..........l..........#',
+'#.....a..........................#',
+'#.............vv..vv.......m.....#',
+'#..ll.........vv..vv.........ll..#',
+'#................................#',
+'#...........c..........c.........#',
+'#...vv......................vv...#',
+'#...vv.......ll.......ll....vv...#',
+'#............T......T............#',
+'#............T......T............#',
+'##################################'], site: { A: [-8.5, 3.0], B: [9.5, 4.0] } },
+  stock: { name: 'Склад (етап 6)', lv: 5, code: 'ST', fixed: [
+'########################################',
+'#..U..U.#..............................#',
+'#....a..#..ssssssssss....ssssssssss....#',
+'#..U..U....ssssssssss....ssssssssss....#',
+'#......................................#',
+'#.......#..............................#',
+'###..####..............................#',
+'#..........ssssssssss....ssssssssss....#',
+'#..........ssssssssss....ssssssssss....#',
+'#..ss..................................#',
+'#..ss...............................m..#',
+'#..ss..................................#',
+'#..ss......ssssssssss....ssssssssss....#',
+'#..........ssssssssss....ssssssssss....#',
+'#......................................#',
+'#..ss..................................#',
+'#..ss..................................#',
+'#..ss......ssssssssss....ssssssssss....#',
+'#..ss......ssssssssss....ssssssssss....#',
+'#......................................#',
+'#......................................#',
+'#..................................C...#',
+'#.....cc..C.......bb..........cc.......#',
+'#...T...T.....cc......C...b..........a.#',
+'#...T...T..............................#',
+'########################################'], site: { A: [-11.5, 0.5], B: [-1.5, 8.5] } },
+  garage: { name: 'Паркінг (етап 7)', lv: 6, code: 'G', fixed: [
+'########################################',
+'#.U..U..qq.qq....qq.qq....qq.qq........#',
+'#.......qq.qq.o..qq.qq.o..qq.qq.o....a.#',
+'#.U..U..qq.qq....qq.qq....qq.qq........#',
+'#ll.ll..qq.qq....qq.qq....qq.qq........#',
+'#......................................#',
+'#......................................#',
+'#......................................#',
+'#......................................#',
+'#.....qq.qq....qq.qq....qq.qq..........#',
+'#.a...qq.qq.o..qq.qq.o..qq.qq.o........#',
+'#.....qq.qq....qq.qq....qq.qq..........#',
+'#.....qq.qq....qq.qq....qq.qq..........#',
+'#...........o........o........o........#',
+'#......................................#',
+'#.................................qq...#',
+'#.....o.............m...o........oqq...#',
+'#.................................qq...#',
+'#.................................qq...#',
+'#...qq.qq....qq.qq....qq.qq.......qq...#',
+'#...qq.qq.o..qq.qq.o..qq.qq.o....T...T.#',
+'#...qq.qq....qq.qq....qq.qq............#',
+'#...qq.qq....qq.qq....qq.qq......T...T.#',
+'########################################'], site: { A: [16.5, -8.5], B: [-0.5, 4.5] } },
+  dc: { name: 'Дата-центр (етап 8)', lv: 7, code: 'D', fixed: [
+'########################################',
+'#U..U#......r.r.r.r......#.............#',
+'#....#......r.r.r.r......#.............#',
+'#U..U#......r.r.r.r......#...cc........#',
+'#.a.........r.r.r.r..........cc........#',
+'#....#......r.r.r.r......#.............#',
+'#....#...................#.........m...#',
+'##..###..#####..###..#####..#####..#####',
+'#......................................#',
+'#..r.r.r.r.......ll.......r.r.r.r......#',
+'#..r.r.r.r................r.r.r.r......#',
+'#..r.r.r.r..C.........C...r.r.r.r......#',
+'#..r.r.r.r................r.r.r.r......#',
+'#..r.r.r.r.......ll.......r.r.r.r......#',
+'#......................................#',
+'#####..#####..###..###..#####..####..###',
+'#.........#....................#.T...T.#',
+'#.........#.......r.r.r.r......#.......#',
+'#.........#.......r.r.r.r......#.T...T.#',
+'#....cc...........r.r.r.r..........a...#',
+'#....cc...#.......r.r.r.r......#.......#',
+'#.........#....................#...m...#',
+'########################################'], site: { A: [16.5, -8.0], B: [-2.5, 8.0] } }
 };
 const MP_MAP_IDS = Object.keys(MP_MAPS);
-function mpLevel(id) { const m = MP_MAPS[id] || MP_MAPS.office; return { name: m.name, theme: m.theme, mode: 'mp', map: m.half.map((r) => r + r.split('').reverse().join('').replace(/T/g, 'U')) }; }
+function mpLevel(id) {
+  const m = MP_MAPS[id] || MP_MAPS.office;
+  if (m.fixed) return { name: m.name, theme: LEVELS[m.lv].theme, mode: 'mp', map: m.fixed };
+  return { name: m.name, theme: m.theme, mode: 'mp', map: m.half.map((r) => r + r.split('').reverse().join('').replace(/T/g, 'U')) };
+}
+const mpFixed = () => !!(MP_MAPS[N.map] && MP_MAPS[N.map].fixed);
 
 const SOLID = { '#': 1, g: 1, r: 1, v: 1, l: 1, c: 1, C: 1, d: 1, b: 1, s: 1, o: 1, q: 1 }; // s pallet racking, o concrete pillar, q parked car (5 cells long = van)
 const THEMES = {
@@ -1338,10 +1545,10 @@ canvas.addEventListener('mousedown', (e) => {
   audio();
   if (!locked) { requestLock(); }
   if (e.button === 0) { input.fire = true; if (L) fireWeapon(); }
-  if (e.button === 2) input.zoom = true;
+  if (e.button === 2) input.tzoom = !input.tzoom;
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; if (e.button === 2) input.zoom = false; });
+addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; });
 addEventListener('mousemove', (e) => {
   if (state !== 'play' || IS_TOUCH) return;
   if (!locked && !(e.buttons & 1)) return;
@@ -1776,7 +1983,7 @@ function setWeapon(i, instant) {
   if (P.w !== i) P.lastW = P.w; P.w = i; WEAPONS.forEach((w, k) => { w.vm.visible = k === i; });
   const u = WEAPONS[i].vm.userData; Object.values(u.actions).forEach((a) => a.stop()); u.actions.Idle.play();
   const muzzle = WEAPONS[i].vm.userData.muzzle; muzzle.add(flash);
-  P.switching = instant ? 0 : .35; P.reloading = 0; updateAmmoHud();
+  P.switching = instant ? 0 : .35; P.reloading = 0; input.tzoom = false; updateAmmoHud();
 }
 function switchWeapon(i) { if (i === P.w || !P.alive) return; setWeapon(i); }
 function startReload() {
@@ -2203,6 +2410,8 @@ function updateZoom(dt) {
   const base = save.fov || 74, fov = base + ((WEAPONS[P.w] && WEAPONS[P.w].zoom || 20) - base) * P.zoom;
   if (Math.abs(camera.fov - fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
   vm.visible = P.zoom < .6; $('#scope').classList.toggle('on', P.zoom > .6);
+  // the hands are built for 74 deg: stretch them across the screen in x/y so a wider view never shows the cut sleeve
+  const vk = Math.tan(base * Math.PI / 360) / Math.tan(74 * Math.PI / 360); if (Math.abs(vm.scale.x - vk) > .001) vm.scale.set(vk, vk, 1);
 }
 function updatePickups(dt) {
   if (!(input.use || keys.KeyE)) P.useLatch = false;
@@ -2531,7 +2740,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = Null Crew (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'QA', n: 'Null Crew' };
-const CLIENT_VER = '20261215e'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261215f'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -2547,7 +2756,7 @@ const GEAR = { armor: 'Бронежилет', helmet: 'Бронежилет і �
 const NADE_MAX = { frag: 1, flash: 2, smoke: 1 };
 const BUY = { open: false };
 const defTeam = () => (N.round && N.round.atk === 'n' ? 'q' : 'n');
-function sitePos(name) { const st = (MP_MAPS[N.map] || MP_MAPS.office).site; return { x: defTeam() === 'q' ? -st.x : st.x, z: st[name] }; }
+function sitePos(name) { const st = (MP_MAPS[N.map] || MP_MAPS.office).site; if (mpFixed()) return { x: st[name][0], z: st[name][1] }; return { x: defTeam() === 'q' ? -st.x : st.x, z: st[name] }; }
 function canBuyNow() { const r = N.round; return !!r && P.alive && (r.phase === 'buy' || (r.phase === 'live' && serverNow() < (r.buyUntil || 0))); }
 function buyCost(k) { return k === 'helmet' && N.armor >= 100 ? 350 : PRICE[k]; }
 function buyOwned(k) { if (k === 'armor') return N.armor >= 100; if (k === 'helmet') return N.armor >= 100 && N.helmet; if (k === 'kit') return N.kit || N.team !== defTeam(); if (NADE_MAX[k]) return (P.gren[k] || 0) >= NADE_MAX[k]; return GUNS[k] && WEAPONS[GUNS[k].cls === 's' ? 1 : 0].id === k && (GUNS[k].cls === 's' || P.hasPrim !== false); }
@@ -2749,8 +2958,9 @@ function mpHurt(hp, by) {
 }
 function mpSpawnMe(sp, team, keep) {
   N.team = team || N.team;
-  const list = (L.tsp && (isFfa() ? L.tsp.q.concat(L.tsp.n) : L.tsp[N.team])) || [{ x: 0, z: 0 }], s0 = list[(isFfa() ? (sp | 0) + ((Math.random() * list.length) | 0) : (sp | 0)) % list.length];
-  P.pos.set(s0.x, 0, s0.z); P.yaw = s0.z < 0 ? Math.PI : 0; P.pitch = 0; // look out of the base, toward the middle row
+  const side = mpFixed() && N.mode === 'bomb' && N.round ? (N.team === defTeam() ? 'q' : 'n') : N.team;
+  const list = (L.tsp && (isFfa() ? L.tsp.q.concat(L.tsp.n) : L.tsp[side])) || [{ x: 0, z: 0 }], s0 = list[(isFfa() ? (sp | 0) + ((Math.random() * list.length) | 0) : (sp | 0)) % list.length];
+  P.pos.set(s0.x, 0, s0.z); P.yaw = mpFixed() ? Math.atan2(s0.x, s0.z) : s0.z < 0 ? Math.PI : 0; P.pitch = 0; // look out of the base, toward the middle row
   P.hp = 100; P.alive = true; P.crouch = false; P.reloading = 0; P.nextFire = 0; P.eye = 1.62; P.vy = 0; P.onGround = true;
   if (keep) { P.punchP = 0; P.punchY = 0; P.sprayN = 0; P.blind = 0; setWeapon(P.hasPrim === false ? 1 : 0, true); }
   else { resetLoadout(); setWeapon(0, true); }
@@ -2836,7 +3046,7 @@ function mpMsg(m) {
     case 'full': N.full = true; break;
   }
 }
-function quickRoom(n) { return (N.wantMode === 'ffa' ? 'FFA' : N.wantMode === 'bomb' ? 'BOMB' : 'OPEN') + (N.wantMap === 'office' ? '' : N.wantMap[0].toUpperCase()) + n; }
+function quickRoom(n) { return (N.wantMode === 'ffa' ? 'FFA' : N.wantMode === 'bomb' ? 'BOMB' : 'OPEN') + (N.wantMap === 'office' ? '' : (MP_MAPS[N.wantMap].code || 'X')) + n; }
 function mpConnect(room, quick) {
   mpClose();
   N.room = room; N.closing = false; N.full = false; N.quick = quick || 0; N.phase = 'play';
@@ -2945,7 +3155,7 @@ function mpScreen(room) {
   <p><b>Командний бій</b>: <b class="tq">QA</b> проти <b class="tn">Null Crew</b>, перемагає команда, яка першою набере 30 знешкоджень. <b>Кожен сам за себе</b>: усі проти всіх, перемагає той, хто першим набере 20. Бій триває до 8 хвилин, відродження через 3 секунди. <b>Підрив</b>: раунди без відродження, <b class="tn">Null Crew</b> закладають бомбу на точці A або B, <b class="tq">QA</b> захищають; за перемоги й знешкодження нараховуються гроші на закупівлю (клавіша B), після 7 раундів команди міняються сторонами, перемагає та, що першою виграє 8. Режим кімнати обирає той, хто її відкрив.</p>
   <div class="grid2">
     <label class="fld">Зброя на карті<select id="mpLoot"><option value="1">Так, 10 видів</option><option value="0">Ні</option></select></label>
-    <label class="fld">Карта<select id="mpMap">${MP_MAP_IDS.map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</select></label>
+    <label class="fld">Карта<select id="mpMap"><optgroup label="Онлайн-карти">${MP_MAP_IDS.filter((k) => !MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup><optgroup label="Карти кампанії">${MP_MAP_IDS.filter((k) => MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup></select></label>
     <label class="fld">Режим<select id="mpMode"><option value="team">Командний бій</option><option value="ffa">Кожен сам за себе</option><option value="bomb">Підрив: раунди й закупівля</option></select></label>
     <label class="fld">Нікнейм<input id="mpName" maxlength="16" value="${esc(nm)}" autocomplete="nickname"></label>
     <label class="fld">Команда<select id="mpTeam"><option value="auto">Автоматично, за балансом</option><option value="q">QA</option><option value="n">Null Crew</option></select></label>
@@ -2996,7 +3206,7 @@ window.__strike = {
   show(kind, anim, dist, yaw) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
     const u = makeUnit(kind), d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
     levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
-  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }
+  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun
 };
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),

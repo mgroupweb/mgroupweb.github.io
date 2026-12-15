@@ -1,6 +1,6 @@
 // Mgroup Strike: team multiplayer server (Cloudflare Worker + one Durable Object per room).
 // Clients are authoritative for their own movement; the room owns HP, kills, score, respawns and the match clock.
-// Endpoint: wss://mgroup-strike.<sub>.workers.dev/room/<CODE>?name=<nick>&team=q|n|auto&mode=team|ffa|bomb&map=office|warehouse|parking&ver=<client build>
+// Endpoint: wss://mgroup-strike.<sub>.workers.dev/room/<CODE>?name=<nick>&team=q|n|auto&mode=team|ffa|bomb&map=office|warehouse|parking|openspace|lobby|server|meeting|roof|stock|garage|dc&ver=<client build>
 // mode is fixed by whoever opens an empty room: team = QA vs Null Crew, ffa = every player for themself,
 // bomb = rounds with a buy phase and money: attackers plant a bomb on site A or B in the defenders' half, defenders stop or defuse it.
 // Separate from every other Mgroup worker on purpose (own script, own Durable Object class).
@@ -22,6 +22,8 @@ const MONEY0 = 800, MONEY_MAX = 16000, WIN_CASH = 3250, LOSS_CASH = 1400, LOSS_S
 const SITE_R = 2.6;
 // bomb sites per map (keep in sync with MP_MAPS in strike/index.html): x is negative in the QA half, positive in the Null Crew half
 const SITE_DEF = { office: { x: 5.5, A: -7, B: 6 }, warehouse: { x: 3.5, A: -6, B: 6 }, parking: { x: 4.5, A: -5, B: 5 } };
+// campaign maps: fixed [x, z] per site (whole map, defenders always spawn next to the sites)
+const SITE_FIXED = { openspace: { A: [-0.5, -7.5], B: [-10.5, 7.5] }, lobby: { A: [-8.5, 3.5], B: [10.5, 4.5] }, server: { A: [-9.5, -2.5], B: [0.5, 9.5] }, meeting: { A: [-3.5, 9.5], B: [8.5, 9.5] }, roof: { A: [-8.5, 3.0], B: [9.5, 4.0] }, stock: { A: [-11.5, 0.5], B: [-1.5, 8.5] }, garage: { A: [16.5, -8.5], B: [-0.5, 4.5] }, dc: { A: [16.5, -8.0], B: [-2.5, 8.0] } };
 const PRICE = { revolver: 600, smg2: 1050, smg: 1250, mp5: 1500, sawedoff: 1100, double: 1050, shotgun: 1200, pump590: 1300, autoshot: 2000, ak: 2700, sniper: 4750, armor: 650, helmet: 1000, frag: 300, flash: 200, smoke: 300, kit: 400 };
 const KILL_CASH = (w) => w === 2 ? 1500 : w >= 3 && w <= 7 ? 900 : w === 8 ? 100 : w >= 9 && w <= 11 ? 600 : 300; // codes = client GUN_CODES: 2 knife, 3-7 shotguns, 8 sniper, 9-11 SMGs, 13+ grenades
 
@@ -71,7 +73,7 @@ export class Room {
       ws.send(json({ t: 'full' })); ws.close(1000, 'full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    if (!this.players.size) { const md = url.searchParams.get('mode'), mp = url.searchParams.get('map'); this.mode = md === 'ffa' || md === 'bomb' ? md : 'team'; this.map = SITE_DEF[mp] ? mp : 'office'; this.resetMatch(false); }
+    if (!this.players.size) { const md = url.searchParams.get('mode'), mp = url.searchParams.get('map'); this.mode = md === 'ffa' || md === 'bomb' ? md : 'team'; this.map = SITE_DEF[mp] || SITE_FIXED[mp] ? mp : 'office'; this.resetMatch(false); }
     const counts = this.counts();
     let team = url.searchParams.get('team');
     if (!TEAMS.includes(team) || counts[team] - counts[team === 'q' ? 'n' : 'q'] >= 2) team = counts.q <= counts.n ? 'q' : 'n';
@@ -153,7 +155,10 @@ export class Room {
   }
 
   /* ================= bomb mode ================= */
-  site(name) { const def = this.r.atk === 'n' ? 'q' : 'n', st = SITE_DEF[this.map] || SITE_DEF.office; return { x: def === 'q' ? -st.x : st.x, z: st[name] }; }
+  site(name) {
+    const fx = SITE_FIXED[this.map]; if (fx) return { x: fx[name][0], z: fx[name][1] };
+    const def = this.r.atk === 'n' ? 'q' : 'n', st = SITE_DEF[this.map] || SITE_DEF.office; return { x: def === 'q' ? -st.x : st.x, z: st[name] };
+  }
   near(p, pos, r) { return p.v && Math.hypot(p.v[0] - pos.x, p.v[1] - pos.z) <= r; }
   alive(team) { let n = 0; for (const p of this.players.values()) if (p.team === team && p.alive) n++; return n; }
   roundInfo(p) {
