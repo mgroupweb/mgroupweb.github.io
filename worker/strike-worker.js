@@ -1,6 +1,6 @@
 // Mgroup Strike: team multiplayer server (Cloudflare Worker + one Durable Object per room).
 // Clients are authoritative for their own movement; the room owns HP, kills, score, respawns and the match clock.
-// Endpoint: wss://mgroup-strike.<sub>.workers.dev/room/<CODE>?name=<nick>&team=q|n|auto&mode=team|ffa|bomb&map=office|warehouse|parking|openspace|lobby|server|meeting|roof|stock|garage|dc&ver=<client build>
+// Endpoint: wss://mgroup-strike.<sub>.workers.dev/room/<CODE>?name=<nick>&team=q|n|auto&mode=team|ffa|bomb&bots=0..9&map=office|warehouse|parking|openspace|lobby|server|meeting|roof|stock|garage|dc&ver=<client build>
 // mode is fixed by whoever opens an empty room: team = QA vs Null Crew, ffa = every player for themself,
 // bomb = rounds with a buy phase and money: attackers plant a bomb on site A or B in the defenders' half, defenders stop or defuse it.
 // Separate from every other Mgroup worker on purpose (own script, own Durable Object class).
@@ -14,6 +14,11 @@ const RESPAWN_MS = 3000;
 const BREAK_MS = 10000;          // pause between matches
 const SPAWNS = 4;                // spawn points per team in the arena map
 const TEAMS = ['q', 'n'];        // q = QA team, n = Null Crew
+// bots: the room creator picks how many (URL bots=0..9, later the host can change it with {t:'bots', n}).
+// The room host (the human with the lowest id) runs their AI in the browser and sends their packets with a bot id;
+// the room treats a bot like any player for HP, kills, money and rounds.
+const BOT_NAMES = ['Бот Сокіл', 'Бот Рись', 'Бот Вовк', 'Бот Тур', 'Бот Беркут', 'Бот Яструб', 'Бот Лис', 'Бот Борсук', 'Бот Ворон'];
+const BOT_MSGS = ['s', 'f', 'h', 'act', 'done', 'bpick'];
 // bomb mode
 const ROUNDS_TO_WIN = 8, HALF = 7;
 const BUY_LATE_MS = 15000; // buying still works this long after the round goes live
@@ -60,6 +65,8 @@ export class Room {
     this.map = 'office';
     this.phase = 'play';
     this.r = null; // bomb mode round state
+    this.botsWant = 0;
+    this.host = 0;
     this.endsAt = 0;
     this.clock = null;
   }
@@ -69,11 +76,18 @@ export class Room {
     const pair = new WebSocketPair();
     const client = pair[0], ws = pair[1];
     ws.accept();
-    if (this.players.size >= MAX_PLAYERS) {
+    if (this.humans() >= MAX_PLAYERS) {
       ws.send(json({ t: 'full' })); ws.close(1000, 'full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    if (!this.players.size) { const md = url.searchParams.get('mode'), mp = url.searchParams.get('map'); this.mode = md === 'ffa' || md === 'bomb' ? md : 'team'; this.map = SITE_DEF[mp] || SITE_FIXED[mp] ? mp : 'office'; this.resetMatch(false); }
+    if (!this.humans()) {
+      for (const b of [...this.players.values()]) this.players.delete(b.id); // no leftovers from an earlier match
+      const md = url.searchParams.get('mode'), mp = url.searchParams.get('map'), nb = parseInt(url.searchParams.get('bots'), 10);
+      this.mode = md === 'ffa' || md === 'bomb' ? md : 'team'; this.map = SITE_DEF[mp] || SITE_FIXED[mp] ? mp : 'office';
+      this.botsWant = Number.isFinite(nb) ? Math.max(0, Math.min(MAX_PLAYERS - 1, nb)) : 0;
+      this.resetMatch(false);
+    }
+    if (this.players.size >= MAX_PLAYERS) { const b = [...this.players.values()].find((x) => x.bot); if (b) this.leave(b); } // a human takes a bot's place
     const counts = this.counts();
     let team = url.searchParams.get('team');
     if (!TEAMS.includes(team) || counts[team] - counts[team === 'q' ? 'n' : 'q'] >= 2) team = counts.q <= counts.n ? 'q' : 'n';
@@ -81,8 +95,10 @@ export class Room {
       money: MONEY0, armor: 0, helmet: false, kit: false, actT: 0, act: '' };
     if (this.mode === 'bomb' && this.r && this.r.phase !== 'warm' && this.r.phase !== 'buy') { p.alive = false; p.hp = 0; } // joins a live round: waits for the next one
     this.players.set(p.id, p);
-    ws.send(json({ t: 'hello', id: p.id, team, sp: this.spawnIdx(), players: this.list(), score: this.score, phase: this.phase, endsAt: this.endsAt, now: Date.now(), goal: this.goal(), mode: this.mode, map: this.map, max: MAX_PLAYERS, round: this.roundInfo(p) }));
+    if (!this.host) this.host = p.id;
+    ws.send(json({ t: 'hello', id: p.id, team, sp: this.spawnIdx(), players: this.list(), score: this.score, phase: this.phase, endsAt: this.endsAt, now: Date.now(), goal: this.goal(), mode: this.mode, map: this.map, max: MAX_PLAYERS, round: this.roundInfo(p), host: this.host, bots: this.botsWant }));
     this.broadcast({ t: 'join', p: this.pub(p) }, p);
+    this.syncBots();
     if (this.mode === 'bomb' && this.r && this.r.phase === 'warm') this.tryStartRounds();
     ws.addEventListener('message', (e) => this.onMessage(p, e.data));
     const bye = () => this.leave(p);
@@ -91,35 +107,73 @@ export class Room {
   }
 
   counts() { const c = { q: 0, n: 0 }; for (const p of this.players.values()) c[p.team]++; return c; }
+  dropBomb(p) { const b = this.mode === 'bomb' && this.r ? this.r.bomb : null; if (b && b.state === 'carried' && b.carrier === p.id) { b.state = 'dropped'; b.carrier = 0; b.x = p.v ? p.v[0] : 0; b.z = p.v ? p.v[1] : 0; this.broadcast({ t: 'bomb', b }); } }
+  electHost() { // lowest id among humans whose tab is in front (bots run in the host's browser), else any human
+    const hs = [...this.players.values()].filter((x) => !x.bot), live = hs.filter((x) => !x.away), pick = (live.length ? live : hs).reduce((a, x) => (!a || x.id < a.id ? x : a), null);
+    const id = pick ? pick.id : 0; if (id !== this.host) { this.host = id; if (id) this.broadcast({ t: 'host', id }); }
+  }
+  humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
+  bots() { return [...this.players.values()].filter((p) => p.bot); }
+  addBot() {
+    const c = this.counts(), team = this.mode === 'ffa' ? 'n' : c.q <= c.n ? 'q' : 'n', used = new Set([...this.players.values()].map((p) => p.name));
+    const p = { id: this.nextId++, name: BOT_NAMES.find((n) => !used.has(n)) || 'Бот', bot: true, ver: 'bot', team, hp: 100, alive: true, k: 0, d: 0, ws: null, v: null, win: Date.now(), msgs: 0, hitWin: Date.now(), hits: 0, spawnTimer: null,
+      money: MONEY0, armor: 0, helmet: false, kit: false, actT: 0, act: '' };
+    if (this.mode === 'bomb' && this.r && this.r.phase !== 'warm' && this.r.phase !== 'buy') { p.alive = false; p.hp = 0; }
+    this.players.set(p.id, p); this.broadcast({ t: 'join', p: this.pub(p) });
+    return p;
+  }
+  syncBots() { // bring the bot count to the wanted number (humans first) and keep the teams even
+    if (!this.humans()) return;
+    const bots = this.bots(), want = Math.max(0, Math.min(this.botsWant, MAX_PLAYERS - this.humans()));
+    while (bots.length > want) { const c = this.counts(), big = c.q >= c.n ? 'q' : 'n'; let i = bots.findIndex((b) => b.team === big); if (i < 0) i = bots.length - 1; this.leave(bots.splice(i, 1)[0]); }
+    while (bots.length < want) bots.push(this.addBot());
+    if (this.mode !== 'ffa') for (let k = 0; k < 6; k++) {
+      const c = this.counts(), big = c.q - c.n >= 2 ? 'q' : c.n - c.q >= 2 ? 'n' : ''; if (!big) break;
+      const carrier = this.r && this.r.bomb && this.r.bomb.state === 'carried' ? this.r.bomb.carrier : 0;
+      const b = bots.find((x) => x.team === big && x.id !== carrier) || bots.find((x) => x.team === big); if (!b) break;
+      this.dropBomb(b);
+      b.team = big === 'q' ? 'n' : 'q'; b.alive = false; b.hp = 0; this.broadcast({ t: 'team', id: b.id, team: b.team }); this.scheduleSpawn(b, 800);
+    }
+    if (this.mode === 'bomb' && this.r) { this.tryStartRounds(); this.checkRound(); }
+  }
   goal() { return this.mode === 'ffa' ? GOAL_FFA : GOAL; }
   foes(a, b) { return a !== b && (this.mode === 'ffa' || a.team !== b.team); }
-  pub(p) { return { id: p.id, name: p.name, team: p.team, hp: p.hp, alive: p.alive, k: p.k, d: p.d, v: p.v, ver: p.ver, money: this.mode === 'bomb' ? p.money : undefined }; }
+  pub(p) { return { id: p.id, name: p.name, team: p.team, hp: p.hp, alive: p.alive, k: p.k, d: p.d, v: p.v, ver: p.ver, bot: p.bot ? 1 : undefined, money: this.mode === 'bomb' ? p.money : undefined }; }
   list() { return [...this.players.values()].map((p) => this.pub(p)); }
   spawnIdx() { return (Math.random() * SPAWNS) | 0; }
-  send(p, o) { try { p.ws.send(typeof o === 'string' ? o : json(o)); } catch (e) { /* closed */ } }
+  send(p, o) { if (!p.ws) return; try { p.ws.send(typeof o === 'string' ? o : json(o)); } catch (e) { /* closed */ } }
   broadcast(o, except) { const s = json(o); for (const p of this.players.values()) if (p !== except) this.send(p, s); }
 
   onMessage(p, data) {
     if (typeof data !== 'string' || data.length > 400) return;
     const now = Date.now();
     if (now - p.win > 1000) { p.win = now; p.msgs = 0; }
-    if (++p.msgs > 90) return; // flood guard
+    if (++p.msgs > 90 + (p.id === this.host ? 45 * this.botsWant : 0)) return; // flood guard (the host also speaks for the bots)
     let m; try { m = JSON.parse(data); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
+    if (m.bot != null) { // the host acting for one of the bots
+      if (p.bot || p.id !== this.host || !BOT_MSGS.includes(m.t)) return;
+      const b = this.players.get(m.bot); if (!b || !b.bot) return; p = b;
+    } else if (m.t === 'bots') {
+      if (p.id !== this.host) return; const n = num(m.n, 0, MAX_PLAYERS - 1); if (n === null) return;
+      this.botsWant = Math.round(n); this.syncBots();
+      this.broadcast({ t: 'bots', n: this.botsWant }); this.broadcast({ t: 'msg', text: this.botsWant ? `Ботів у кімнаті: ${this.botsWant}` : 'Ботів вимкнено' });
+      return;
+    }
 
-    if (m.t === 's') { // own state: x, z, yaw, pitch, crouch, speed, weapon code (0 rifle, 1 pistol, 2 knife, 3+ weapons picked up on the map), height (jumps, crates; optional)
+    if (m.t === 's') { // own state (or a bot's, sent by the host): x, z, yaw, pitch, crouch, speed, weapon code (0 rifle, 1 pistol, 2 knife, 3+ weapons picked up on the map), height (jumps, crates; optional)
       const v = m.v; if (!Array.isArray(v) || (v.length !== 7 && v.length !== 8)) return;
       const x = num(v[0], -60, 60), z = num(v[1], -60, 60), yaw = num(v[2], -1e4, 1e4), pitch = num(v[3], -2, 2), spd = num(v[5], 0, 8);
       if (x === null || z === null || yaw === null || pitch === null || spd === null) return;
       const y = v.length === 8 ? (num(v[7], 0, 4) || 0) : 0;
       const w = num(v[6], 0, 15) || 0;
       p.v = [r2(x), r2(z), r2(yaw % (Math.PI * 2)), r2(pitch), v[4] ? 1 : 0, r2(spd), Math.round(w), r2(y)];
-      if (p.alive) this.broadcast({ t: 's', id: p.id, v: p.v }, p);
+      if (p.alive) this.broadcast({ t: 's', id: p.id, v: p.v }, p.bot ? null : p);
     } else if (m.t === 'f') { // shot for tracer and sound
       if (!p.alive || !Array.isArray(m.a) || !Array.isArray(m.b) || m.a.length !== 3 || m.b.length !== 3) return;
       const a = m.a.map((n) => num(n, -200, 200)), b = m.b.map((n) => num(n, -200, 200));
       if (a.includes(null) || b.includes(null)) return;
-      this.broadcast({ t: 'f', id: p.id, a: a.map(r2), b: b.map(r2), w: Math.round(num(m.w, 0, 15) || 0) }, p);
+      this.broadcast({ t: 'f', id: p.id, a: a.map(r2), b: b.map(r2), w: Math.round(num(m.w, 0, 15) || 0) }, p.bot ? null : p);
     } else if (m.t === 'h') { // shooter reports a hit
       if (this.phase !== 'play' || !p.alive) return;
       if (this.mode === 'bomb' && this.r && (this.r.phase === 'buy' || this.r.phase === 'over')) return;
@@ -138,6 +192,9 @@ export class Room {
       this.broadcast({ t: 'team', id: p.id, team: want });
       if (this.mode === 'bomb' && this.r) { const b = this.r.bomb; if (b.state === 'carried' && b.carrier === p.id) { b.state = 'dropped'; b.carrier = 0; b.x = p.v ? p.v[0] : 0; b.z = p.v ? p.v[1] : 0; this.broadcast({ t: 'bomb', b }); } this.checkRound(); this.tryStartRounds(); }
       this.scheduleSpawn(p, 800);
+      this.syncBots();
+    } else if (m.t === 'away') { // tab hidden / shown: the bots move to a browser that is in front
+      p.away = !!m.on; if (p.away ? p.id === this.host : this.players.size) this.electHost();
     } else if (this.mode === 'bomb' && this.r) {
       this.bombMsg(p, m, now);
     }
@@ -173,9 +230,14 @@ export class Room {
     if (first) { r.wins = { q: 0, n: 0 }; r.loss = { q: 0, n: 0 }; r.atk = 'n'; for (const p of this.players.values()) { p.money = MONEY0; p.armor = 0; p.helmet = false; p.kit = false; p.k = 0; p.d = 0; } }
     if (r.n === HALF + 1) { r.atk = r.atk === 'n' ? 'q' : 'n'; r.loss = { q: 0, n: 0 }; for (const p of this.players.values()) { p.money = MONEY0; p.armor = 0; p.helmet = false; p.kit = false; } }
     const atk = [...this.players.values()].filter((p) => p.team === r.atk);
-    r.bomb = { state: atk.length ? 'carried' : 'none', carrier: atk.length ? atk[(Math.random() * atk.length) | 0].id : 0, x: 0, z: 0, site: '', at: 0 };
-    let i = 0;
-    for (const p of this.players.values()) { clearTimeout(p.spawnTimer); const fresh = !p.alive || first || r.n === HALF + 1; p.hp = 100; p.alive = true; p.act = ''; this.send(p, { t: 'round', r: this.roundInfo(p), sp: i++ % SPAWNS, keep: !fresh }); }
+    const pool = atk.some((p) => !p.bot) ? atk.filter((p) => !p.bot) : atk;
+    r.bomb = { state: atk.length ? 'carried' : 'none', carrier: atk.length ? pool[(Math.random() * pool.length) | 0].id : 0, x: 0, z: 0, site: '', at: 0 };
+    let i = 0; const botSpawns = [];
+    for (const p of this.players.values()) {
+      clearTimeout(p.spawnTimer); const fresh = !p.alive || first || r.n === HALF + 1; p.hp = 100; p.alive = true; p.act = ''; const sp = i++ % SPAWNS;
+      if (p.bot) botSpawns.push({ t: 'spawn', id: p.id, sp, team: p.team, round: 1 }); else this.send(p, { t: 'round', r: this.roundInfo(p), sp, keep: !fresh });
+    }
+    botSpawns.forEach((m) => this.broadcast(m)); // after the round info, so the host already knows who attacks (side of the base)
     this.broadcast({ t: 'rlist', players: this.list() });
   }
   roundKill(victim, killer, head, w) {
@@ -271,7 +333,7 @@ export class Room {
     if (this.mode === 'bomb') this.r = { phase: 'warm', n: 0, endsAt: 0, atk: 'n', wins: { q: 0, n: 0 }, loss: { q: 0, n: 0 }, bomb: { state: 'none' }, planter: 0 };
     clearInterval(this.clock);
     this.clock = setInterval(() => {
-      if (!this.players.size) { clearInterval(this.clock); this.clock = null; return; }
+      if (!this.humans()) { clearInterval(this.clock); this.clock = null; return; }
       if (this.mode === 'bomb') { this.roundTick(Date.now()); return; }
       if (this.phase !== 'play' || Date.now() < this.endsAt) return;
       if (this.mode === 'ffa') { const top = [...this.players.values()].sort((a, b) => b.k - a.k || a.d - b.d); this.endMatch(!top.length || (top[1] && top[1].k === top[0].k) ? 'draw' : top[0].id); }
@@ -279,6 +341,7 @@ export class Room {
     }, this.mode === 'bomb' ? 250 : 1000);
     if (announce) {
       for (const p of this.players.values()) this.send(p, { t: 'start', score: this.score, endsAt: this.endsAt, now: Date.now(), sp: this.spawnIdx(), players: this.list(), round: this.roundInfo(p) });
+      for (const b of this.bots()) this.broadcast({ t: 'spawn', id: b.id, sp: this.spawnIdx(), team: b.team });
       if (this.mode === 'bomb') this.tryStartRounds();
     }
   }
@@ -289,6 +352,9 @@ export class Room {
     this.players.delete(p.id);
     this.broadcast({ t: 'leave', id: p.id });
     if (this.mode === 'bomb' && this.r) { const b = this.r.bomb; if (b.state === 'carried' && b.carrier === p.id) { b.state = 'dropped'; b.carrier = 0; b.x = p.v ? p.v[0] : 0; b.z = p.v ? p.v[1] : 0; this.broadcast({ t: 'bomb', b }); } this.checkRound(); }
-    if (!this.players.size) { clearInterval(this.clock); this.clock = null; }
+    if (p.bot) return;
+    if (!this.humans()) { for (const b of this.bots()) { clearTimeout(b.spawnTimer); this.players.delete(b.id); } this.host = 0; clearInterval(this.clock); this.clock = null; return; }
+    if (this.host === p.id) this.electHost();
+    this.syncBots(); // a freed slot goes back to a bot
   }
 }

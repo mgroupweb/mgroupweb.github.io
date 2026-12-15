@@ -1555,6 +1555,7 @@ addEventListener('mousemove', (e) => {
   const s = .0022 * save.sens * (P.zoom > .5 ? .3 : 1); P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s * (save.inv ? -1 : 1), -1.45, 1.45);
 });
 addEventListener('wheel', (e) => { if (state !== 'play' || BUY.open) return; let n = (P.w + (e.deltaY > 0 ? 1 : 2)) % 3; if (n === 0 && P.hasPrim === false) n = (n + (e.deltaY > 0 ? 1 : 2)) % 3; switchWeapon(n); }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (mpOn()) mpSend({ t: 'away', on: document.hidden }); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !AUTOTEST) pause(); });
 
 /* touch controls */
@@ -2740,10 +2741,10 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = Null Crew (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'QA', n: 'Null Crew' };
-const CLIENT_VER = '20261215f'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261215g'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
-const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
+const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
 const mpOn = () => !!(L && L.def.mode === 'mp');
 /* ---------- «Підрив»: rounds, money, buy menu, bomb (the room owns the rules, see worker/strike-worker.js) ---------- */
 const bombOn = () => mpOn() && N.mode === 'bomb' && !!N.round && N.round.phase !== 'warm';
@@ -2890,8 +2891,8 @@ function mpAdd(info) {
   if (info.id === N.id) { N.k = info.k; N.d = info.d; return null; }
   let rp = N.players.get(info.id);
   if (!rp) { rp = { id: info.id, buf: [], seenT: -99, firedT: -99, deadT: 0 }; N.players.set(info.id, rp); }
-  Object.assign(rp, { name: info.name, team: info.team, hp: info.hp, alive: info.alive, k: info.k, d: info.d, ver: info.ver || '' });
-  if (rp.ver !== CLIENT_VER && !N.verWarned) {
+  Object.assign(rp, { name: info.name, team: info.team, hp: info.hp, alive: info.alive, k: info.k, d: info.d, ver: info.ver || '', bot: !!info.bot });
+  if (!rp.bot && rp.ver !== CLIENT_VER && !N.verWarned) {
     N.verWarned = true; const older = !rp.ver || rp.ver < CLIENT_VER;
     const t = older ? `У гравця ${rp.name} стара версія гри, тому моделі й зброя в нього інші. Хай оновить сторінку (Ctrl+Shift+R)` : 'У тебе стара версія гри. Онови сторінку (Ctrl+Shift+R), щоб бачити те саме, що й інші';
     setTimeout(() => { feed(t); toast(t, 4.5); }, 1200);
@@ -2918,6 +2919,7 @@ function mpUpdate(dt) {
   N.sendT -= dt; N.pingT -= dt;
   if (N.sendT <= 0) mpSendState();
   if (N.pingT <= 0) { N.pingT = 4; mpSend({ t: 'ping', c: performance.now() }); }
+  if (NB.size && isHost()) nbUpdate(dt);
   const rt = performance.now() - 110; // render remote players 110 ms in the past for smooth interpolation
   N.losT -= dt; const doLos = N.losT <= 0; if (doLos) N.losT = .2;
   for (const rp of N.players.values()) {
@@ -2941,6 +2943,114 @@ function mpUpdate(dt) {
     rp.tag.position.set(x, rp.crouch ? 1.55 : 2.12, z);
     rp.tag.visible = !foe(rp) || !!rp.vis;
     syncGun(rp.unit);
+  }
+}
+/* ================= ONLINE BOTS (AI runs in the host's browser, the room counts their hits) ================= */
+const NB = new Map(), NB_ACC = .3, NB_REACT = .45, NB_SPEED = 4;
+const isHost = () => mpOn() && N.host === N.id;
+function mpSpawnPoint(team, sp) {
+  const side = mpFixed() && N.mode === 'bomb' && N.round ? (team === defTeam() ? 'q' : 'n') : team;
+  const list = (L.tsp && (isFfa() ? L.tsp.q.concat(L.tsp.n) : L.tsp[side])) || [{ x: 0, z: 0 }];
+  return list[((sp | 0) + (isFfa() ? (Math.random() * list.length) | 0 : 0)) % list.length];
+}
+function nbSpawn(id, sp, team) {
+  const rp = N.players.get(id); if (!rp || !L) return;
+  team = team || rp.team; const s = mpSpawnPoint(team, sp), b = NB.get(id) || { id, pos: new V3() }; NB.set(id, b);
+  Object.assign(b, { team, alive: true, path: null, pathI: 0, repathT: 0, tgt: null, seeT: -9, nextFire: 0, burst: 0, sendT: 0, speed: 0, act: '', actEnd: 0, scanT: 0, strafeT: 0, strafe: 1, pitch: 0, site: Math.random() < .5 ? 'A' : 'B' });
+  for (let k = 0; k < 8; k++) { b.pos.set(s.x + rnd(-.7, .7), 0, s.z + rnd(-.7, .7)); if (nbFree(b.pos.x, b.pos.z)) break; b.pos.set(s.x, 0, s.z); }
+  b.yaw = Math.atan2(b.pos.x, b.pos.z); nbSend(b);
+}
+function nbAdoptAll() { // this browser just became the host: carry on with the bots where they stand
+  for (const rp of N.players.values()) {
+    if (!rp.bot) continue; const last = rp.buf.length ? rp.buf[rp.buf.length - 1].v : null;
+    if (!last) { if (rp.alive) nbSpawn(rp.id, (Math.random() * 4) | 0, rp.team); continue; }
+    nbSpawn(rp.id, 0, rp.team); const b = NB.get(rp.id); b.pos.set(last[0], 0, last[1]); b.yaw = last[2]; b.alive = rp.alive;
+  }
+}
+function nbFree(x, z) { return walkAt(x + .28, z + .28) && walkAt(x - .28, z + .28) && walkAt(x + .28, z - .28) && walkAt(x - .28, z - .28); }
+function nbStep(b, dx, dz, d) { const l = Math.hypot(dx, dz) || 1, nx = b.pos.x + dx / l * d, nz = b.pos.z + dz / l * d; if (nbFree(nx, b.pos.z)) b.pos.x = nx; if (nbFree(b.pos.x, nz)) b.pos.z = nz; }
+function nbSend(b) { mpSend({ t: 's', bot: b.id, v: [+b.pos.x.toFixed(2), +b.pos.z.toFixed(2), +b.yaw.toFixed(3), +b.pitch.toFixed(2), 0, +b.speed.toFixed(2), 0, 0] }); }
+function nbTargets() {
+  const t = []; if (P.alive) t.push({ id: N.id, team: N.team, x: P.pos.x, y: P.pos.y, z: P.pos.z, crouch: P.crouch, moving: P.speed > 1 });
+  for (const rp of N.players.values()) {
+    if (!rp.alive || !rp.pos) continue; const nb = NB.get(rp.id);
+    if (nb) { if (nb.alive) t.push({ id: rp.id, team: rp.team, x: nb.pos.x, y: 0, z: nb.pos.z, crouch: false, moving: nb.speed > 1 }); }
+    else if (rp.unit && rp.unit.o.visible) t.push({ id: rp.id, team: rp.team, x: rp.pos.x, y: rp.pos.y, z: rp.pos.z, crouch: rp.crouch, moving: true });
+  }
+  return t;
+}
+function nbShoot(b) {
+  const t = b.tgt, d = Math.hypot(t.x - b.pos.x, t.z - b.pos.z);
+  b.burst++; b.nextFire = L.time + (b.burst >= 4 ? rnd(.35, .65) : .11); if (b.burst >= 4) b.burst = 0;
+  const pr = NB_ACC * clamp(1 - d / 45, .25, 1) * (t.moving ? .75 : 1) * (t.crouch ? .85 : 1), hit = Math.random() < pr, head = hit && Math.random() < .14;
+  const a = [b.pos.x - Math.sin(b.yaw) * .45, 1.35, b.pos.z - Math.cos(b.yaw) * .45];
+  const e = hit ? [t.x, t.y + (head ? 1.6 : 1.15), t.z] : [t.x + rnd(-.9, .9), t.y + rnd(.5, 2), t.z + rnd(-.9, .9)];
+  mpSend({ t: 'f', bot: b.id, a: a.map((v) => +v.toFixed(2)), b: e.map((v) => +v.toFixed(2)), w: 0 });
+  if (hit) mpSend({ t: 'h', bot: b.id, to: t.id, dmg: head ? 75 : 24, head, w: 0 });
+}
+function nbWalkTo(b, x, z, dt, near) { // follow an A* path; false once within `near`
+  if (Math.hypot(x - b.pos.x, z - b.pos.z) < (near || .8)) return false;
+  if (!b.path || b.pathI >= b.path.length || L.time > b.repathT || !b.goal || Math.hypot(b.goal.x - x, b.goal.z - z) > 1.5) { b.path = astar(b.pos.x, b.pos.z, x, z); b.pathI = 0; b.goal = { x, z }; b.repathT = L.time + 2.5 + Math.random(); }
+  if (!b.path || b.pathI >= b.path.length) return false;
+  const w = b.path[b.pathI], dx = w.x - b.pos.x, dz = w.z - b.pos.z, d = Math.hypot(dx, dz);
+  if (d < .3) { b.pathI++; return true; }
+  const st = Math.min(d, NB_SPEED * dt); nbStep(b, dx, dz, st); b.speed = NB_SPEED;
+  b.yaw += angDiff(b.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 7);
+  return true;
+}
+function nbObjective(b, dt) {
+  const r = N.round, bomb = N.bomb || { state: 'none' };
+  if (!bombOn() || !r || r.phase === 'warm') { // team / free for all / warm-up: hunt the nearest foe
+    let best = null, bd = 1e9; for (const t of nbTargets()) { if (t.id === b.id || (!isFfa() && t.team === b.team)) continue; const d = Math.hypot(t.x - b.pos.x, t.z - b.pos.z); if (d < bd) { bd = d; best = t; } }
+    if (best) nbWalkTo(b, best.x, best.z, dt, 2); return;
+  }
+  const atk = b.team === r.atk;
+  if (atk) {
+    if (bomb.state === 'dropped') { if (!nbWalkTo(b, bomb.x, bomb.z, dt, .9) && L.time > (b.pickT || 0)) { b.pickT = L.time + .4; nbSend(b); mpSend({ t: 'bpick', bot: b.id }); } return; }
+    if (bomb.state === 'carried' && bomb.carrier === b.id) {
+      const s = sitePos(b.site);
+      if (nbWalkTo(b, s.x, s.z, dt, SITE.r - .9)) return;
+      if (!b.act && L.time > (b.actRetry || 0)) { b.act = 'plant'; b.actOk = false; b.actT = L.time; b.actEnd = L.time + PLANT_S + .2; nbSend(b); mpSend({ t: 'act', bot: b.id, a: 'plant', site: b.site }); }
+      return;
+    }
+    if (bomb.state === 'planted') { nbWalkTo(b, bomb.x + Math.sin(b.id) * 3, bomb.z + Math.cos(b.id) * 3, dt, 1); return; }
+    const s = sitePos(b.site); nbWalkTo(b, s.x, s.z, dt, 3); return;
+  }
+  if (bomb.state === 'planted') {
+    if (nbWalkTo(b, bomb.x, bomb.z, dt, 1.4)) return;
+    if (!b.act && L.time > (b.actRetry || 0)) { b.act = 'defuse'; b.actOk = false; b.actT = L.time; b.actEnd = L.time + DEFUSE_S + .2; nbSend(b); mpSend({ t: 'act', bot: b.id, a: 'defuse' }); }
+    return;
+  }
+  const s = sitePos(b.site); if (!nbWalkTo(b, s.x + Math.sin(b.id * 2.3) * 2, s.z + Math.cos(b.id * 2.3) * 2, dt, 1)) { b.lookT = (b.lookT || 0) - dt; if (b.lookT <= 0) { b.lookT = rnd(1.2, 2.5); b.lookYaw = Math.atan2(b.pos.x, b.pos.z) + rnd(-1.2, 1.2); } b.yaw += angDiff(b.yaw, b.lookYaw) * Math.min(1, dt * 3); }
+}
+function nbUpdate(dt) {
+  const frozen = bombOn() && N.round && (N.round.phase === 'buy' || N.round.phase === 'over'), targets = nbTargets();
+  for (const b of NB.values()) {
+    if (!b.alive) continue;
+    const rp = N.players.get(b.id); if (!rp) { NB.delete(b.id); continue; }
+    b.team = rp.team; b.speed = 0; botEye.set(b.pos.x, 1.5, b.pos.z);
+    b.scanT -= dt;
+    if (b.scanT <= 0) { // nearest foe in sight, 5 times a second
+      b.scanT = .2; let best = null, bd = 42;
+      for (const t of targets) { if (t.id === b.id || (!isFfa() && t.team === b.team)) continue; const d = Math.hypot(t.x - b.pos.x, t.z - b.pos.z); if (d >= bd) continue; if (!hasLOS(botEye, tmpV.set(t.x, t.y + (t.crouch ? 1 : 1.45), t.z))) continue; best = t; bd = d; }
+      if (best && (!b.tgt || b.tgt.id !== best.id)) b.seeT = L.time;
+      b.tgt = best;
+    } else if (b.tgt) { const t = targets.find((o) => o.id === b.tgt.id); b.tgt = t || null; }
+    if (b.act && ((!b.actOk && L.time - b.actT > .8) || (b.tgt && L.time - b.seeT > NB_REACT))) { // refused by the room, or a foe showed up: stop and fight
+      if (b.actOk) mpSend({ t: 'act', bot: b.id, a: 'stop' }); b.act = ''; b.actRetry = L.time + 1;
+    }
+    if (b.act) { // planting or defusing: hold still, then tell the room
+      if (L.time >= b.actEnd) { nbSend(b); mpSend({ t: 'done', bot: b.id }); b.act = ''; }
+    } else if (b.tgt) {
+      const dx = b.tgt.x - b.pos.x, dz = b.tgt.z - b.pos.z, want = Math.atan2(-dx, -dz);
+      b.yaw += angDiff(b.yaw, want) * Math.min(1, dt * 9); b.pitch = clamp(Math.atan2(b.tgt.y + 1.2 - 1.5, Math.hypot(dx, dz)), -.6, .6);
+      if (!frozen) {
+        if (L.time - b.seeT > NB_REACT && L.time >= b.nextFire && Math.abs(angDiff(b.yaw, want)) < .2) nbShoot(b);
+        b.strafeT -= dt; if (b.strafeT <= 0) { b.strafeT = rnd(.5, 1.3); b.strafe = Math.random() < .5 ? -1 : 1; }
+        nbStep(b, Math.cos(b.yaw) * b.strafe, -Math.sin(b.yaw) * b.strafe, 1.8 * dt); b.speed = 1.8;
+      }
+    } else if (!frozen) nbObjective(b, dt);
+    b.sendT -= dt; if (b.sendT <= 0) { b.sendT = .1; nbSend(b); }
   }
 }
 function mpHurt(hp, by) {
@@ -2967,7 +3077,7 @@ function mpSpawnMe(sp, team, keep) {
   updateHpHud(); updateAmmoHud(); N.sendT = 0;
 }
 function mpEnter(sp) {
-  buildLevel(mpLevel(N.map)); N.players.clear(); N.siteG = null; N.siteAtk = ''; N.act = ''; BUY.open = false; buyRender();
+  buildLevel(mpLevel(N.map)); N.players.clear(); NB.clear(); N.siteG = null; N.siteAtk = ''; N.act = ''; BUY.open = false; buyRender();
   N.bombG = N.mode === 'bomb' ? bombMesh() : null; if (N.bombG) levelGroup.add(N.bombG);
   mpSpawnMe(sp, N.team);
   state = 'play'; hideOv(); requestLock(); audio(); last = performance.now();
@@ -2984,12 +3094,15 @@ function mpMsg(m) {
       N.id = m.id; N.team = m.team; N.mode = m.mode === 'ffa' ? 'ffa' : 'team'; N.verWarned = false; N.score = m.score; N.goal = m.goal; N.endsAt = m.endsAt; N.skew = m.now - Date.now(); N.phase = m.phase; N.k = 0; N.d = 0;
       try { history.replaceState(null, '', location.pathname + '?room=' + N.room); } catch (e) {}
       N.round = null; N.bomb = null; N.money = 0; N.armor = 0; N.helmet = false; N.kit = false; N.mode = m.mode === 'ffa' || m.mode === 'bomb' ? m.mode : 'team'; N.map = MP_MAPS[m.map] ? m.map : 'office';
-      mpEnter(m.sp); m.players.forEach(mpAdd);
+      N.host = m.host || 0; N.bots = m.bots || 0;
+      mpEnter(m.sp); m.players.forEach(mpAdd); if (isHost()) nbAdoptAll();
       if (m.round) { roundMsg({ r: m.round }); if (m.round.phase !== 'warm') { const me = m.players.find((p) => p.id === N.id); if (me && !me.alive) { P.alive = false; P.hp = 0; updateHpHud(); toast('Раунд уже триває: ти зайдеш у наступному', 3); } else siteMarks(); } else toast('Розминка: раунди почнуться, щойно в обох командах буде хоча б по гравцю', 3.2); }
       if (N.players.size === 0) setTimeout(() => { if (mpOn() && N.players.size === 0) toast('Поки ти сам. Надішли друзям посилання на цю кімнату', 3.5); }, 2500);
       break;
-    case 'join': mpAdd(m.p); feed(isFfa() ? `${m.p.name} увійшов у бій` : `${m.p.name} грає за ${TEAM_NAME[m.p.team]}`); break;
-    case 'leave': if (rp) feed(`${rp.name} вийшов`); mpRemove(m.id); break;
+    case 'join': mpAdd(m.p); if (m.p.bot && isHost() && m.p.alive) nbSpawn(m.p.id, (Math.random() * 4) | 0, m.p.team); feed(isFfa() ? `${m.p.name} увійшов у бій` : `${m.p.name} грає за ${TEAM_NAME[m.p.team]}`); break;
+    case 'leave': if (rp) feed(`${rp.name} вийшов`); mpRemove(m.id); NB.delete(m.id); break;
+    case 'host': N.host = m.id; if (isHost()) { nbAdoptAll(); toast('Тепер ботами керує твій браузер', 2.4); } else NB.clear(); break;
+    case 'bots': N.bots = m.n; break;
     case 's': if (rp) mpPush(rp, m.v); break;
     case 'f':
       if (rp && m.w >= 13) { detonate(NADE_ORDER[m.w - 13] || 'frag', new V3(m.b[0], m.b[1], m.b[2]), false); break; }
@@ -3009,15 +3122,16 @@ function mpMsg(m) {
       if (m.by === N.id) { N.k = m.k; L.kills++; if (m.head) L.heads++; SFX.kill(); }
       if (m.id === N.id) { N.d = m.d; P.alive = false; P.hp = 0; input.fire = false; N.armor = 0; N.helmet = false; N.kit = false; P.hasPrim = false; if (BUY.open) buyToggle(false); updateHpHud(); toast(bombOn() ? `${m.by === 0 ? 'Тебе накрило вибухом' : 'Тебе знешкодив ' + kn}. Чекай наступного раунду` : `Тебе знешкодив ${kn}. Відродження через 3 с`, 2.6); }
       else if (rp) { rp.alive = false; rp.d = m.d; rp.deadT = L.time; playAnim(rp.unit, 'Death', .1); }
+      { const nb = NB.get(m.id); if (nb) { nb.alive = false; nb.act = ''; } }
       break;
     }
     case 'spawn':
       if (m.id === N.id) mpSpawnMe(m.sp, m.team);
-      else if (rp) { rp.alive = true; rp.hp = 100; rp.team = m.team; mpSkin(rp); rp.buf.length = 0; rp.unit.o.visible = false; playAnim(rp.unit, 'Idle', 0); }
+      else if (rp) { rp.alive = true; rp.hp = 100; rp.team = m.team; mpSkin(rp); rp.buf.length = 0; rp.unit.o.visible = false; playAnim(rp.unit, 'Idle', 0); if (rp.bot && isHost()) nbSpawn(m.id, m.sp, m.team); }
       break;
     case 'team':
       if (m.id === N.id) { N.team = m.team; P.alive = false; toast(`Перехід у команду ${TEAM_NAME[m.team]}`, 2); }
-      else if (rp) { rp.team = m.team; rp.alive = false; mpSkin(rp); feed(`${rp.name} перейшов у ${TEAM_NAME[m.team]}`); }
+      else if (rp) { rp.team = m.team; rp.alive = false; mpSkin(rp); feed(`${rp.name} перейшов у ${TEAM_NAME[m.team]}`); const nb = NB.get(m.id); if (nb) { nb.alive = false; nb.team = m.team; } }
       break;
     case 'end': N.phase = 'end'; N.score = m.score; m.board.forEach((p) => { if (p.id === N.id) { N.k = p.k; N.d = p.d; } else { const r = N.players.get(p.id); if (r) { r.k = p.k; r.d = p.d; } } }); mpEndScreen(m.winner); break;
     case 'start':
@@ -3040,7 +3154,8 @@ function mpMsg(m) {
       else if (m.b.state === 'carried' && m.b.carrier === N.id) toast('Ти підібрав бомбу', 1.6);
       break;
     }
-    case 'act': if (rp && m.a !== 'stop') feed(`${rp.name} ${m.a === 'plant' ? 'закладає бомбу' : 'знешкоджує бомбу'}`); break;
+    case 'act': { const nb = NB.get(m.id); if (nb && m.a !== 'stop' && nb.act === m.a) nb.actOk = true; }
+      if (rp && m.a !== 'stop') feed(`${rp.name} ${m.a === 'plant' ? 'закладає бомбу' : 'знешкоджує бомбу'}`); break;
     case 'pong': N.ping = Math.round(performance.now() - m.c); break;
     case 'msg': toast(m.text, 2.4); break;
     case 'full': N.full = true; break;
@@ -3052,7 +3167,7 @@ function mpConnect(room, quick) {
   N.room = room; N.closing = false; N.full = false; N.quick = quick || 0; N.phase = 'play';
   const st = $('#mpStatus'); if (st) st.textContent = `Підключення до кімнати ${room}...`;
   let ws;
-  try { ws = new WebSocket(`${NET_URL}/room/${room}?name=${encodeURIComponent(N.name)}&team=${N.want}&mode=${N.wantMode}&map=${N.wantMap}&ver=${CLIENT_VER}`); }
+  try { ws = new WebSocket(`${NET_URL}/room/${room}?name=${encodeURIComponent(N.name)}&team=${N.want}&mode=${N.wantMode}&map=${N.wantMap}&bots=${N.wantBots}&ver=${CLIENT_VER}`); }
   catch (e) { if (st) st.textContent = 'Не вдалося підключитися до сервера'; return; }
   N.ws = ws;
   ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } mpMsg(m); };
@@ -3102,10 +3217,12 @@ function mpPause() {
   showOv(`<div class="eyebrow">Онлайн · бій триває</div><h2>Кімната ${esc(N.room)}</h2>
   <p>${isFfa() ? 'Режим: кожен сам за себе.' : `Ти в команді <b class="${N.team === 'q' ? 'tq' : 'tn'}">${TEAM_NAME[N.team]}</b>.`} Поки це меню відкрите, твій боєць стоїть на місці, тож краще повернутися швидко.</p>
   ${mpBoardHtml()}
+  ${isHost() ? `<label class="fld" style="margin-top:12px">Боти в кімнаті (керує твій браузер)<select id="pBots"><option value="0">Вимкнено</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}"${N.bots === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
   <label class="fld" style="margin-top:12px">Посилання для друзів<input id="mpLink" readonly value="${esc(link)}"></label>
   <div class="row"><button class="btn" id="bRes">Продовжити</button><button class="btn ghost" id="bCopy">Копіювати посилання</button>${isFfa() ? '' : `<button class="btn ghost" id="bTeam">Перейти в ${TEAM_NAME[other]}</button>`}<button class="btn ghost" id="bSettings">Налаштування</button>${N.mode === 'bomb' ? '<button class="btn ghost" id="bRules">Правила</button>' : ''}<button class="btn ghost" id="bLeave">Вийти з бою</button></div>`);
   if ($('#bRules')) $('#bRules').onclick = () => mpRules(() => mpPause());
   $('#bSettings').onclick = () => settingsScreen(() => mpPause());
+  if ($('#pBots')) $('#pBots').onchange = (e) => { const n = clamp(+e.target.value || 0, 0, 9); N.bots = n; save.bots = n; persist(); mpSend({ t: 'bots', n }); };
   $('#bRes').onclick = () => { state = 'play'; hideOv(); requestLock(); last = performance.now(); };
   $('#bCopy').onclick = () => { const i = $('#mpLink'); i.select(); try { navigator.clipboard.writeText(link); } catch (e) { document.execCommand('copy'); } $('#bCopy').textContent = 'Скопійовано'; };
   if ($('#bTeam')) $('#bTeam').onclick = () => { mpSend({ t: 'team', team: other }); state = 'play'; hideOv(); requestLock(); last = performance.now(); };
@@ -3156,6 +3273,7 @@ function mpScreen(room) {
   <div class="grid2">
     <label class="fld">Зброя на карті<select id="mpLoot"><option value="1">Так, 10 видів</option><option value="0">Ні</option></select></label>
     <label class="fld">Карта<select id="mpMap"><optgroup label="Онлайн-карти">${MP_MAP_IDS.filter((k) => !MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup><optgroup label="Карти кампанії">${MP_MAP_IDS.filter((k) => MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup></select></label>
+    <label class="fld">Боти<select id="mpBots"><option value="0">Вимкнено</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}">${n}</option>`).join('')}</select></label>
     <label class="fld">Режим<select id="mpMode"><option value="team">Командний бій</option><option value="ffa">Кожен сам за себе</option><option value="bomb">Підрив: раунди й закупівля</option></select></label>
     <label class="fld">Нікнейм<input id="mpName" maxlength="16" value="${esc(nm)}" autocomplete="nickname"></label>
     <label class="fld">Команда<select id="mpTeam"><option value="auto">Автоматично, за балансом</option><option value="q">QA</option><option value="n">Null Crew</option></select></label>
@@ -3163,10 +3281,10 @@ function mpScreen(room) {
   </div>
   <div class="row"><button class="btn" id="bQuick">${room ? 'Увійти в кімнату ' + esc(room) : 'Швидка гра'}</button><button class="btn ghost" id="bJoin">Увійти за кодом</button><button class="btn ghost" id="bNew">Нова кімната для друзів</button><button class="btn ghost" id="bRules">Правила «Підриву»</button><button class="btn ghost" id="bBack">Назад</button></div>
   <div class="status" id="mpStatus" role="status" aria-live="polite"></div>
-  <p class="small">Нова кімната дає посилання, яке можна надіслати друзям. Швидка гра з'єднує з відкритою кімнатою для всіх.</p>`);
-  $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpMap').value = MP_MAPS[save.map] ? save.map : 'office'; $('#mpLoot').value = save.loot === false ? '0' : '1';
+  <p class="small">Нова кімната дає посилання, яке можна надіслати друзям. Швидка гра з'єднує з відкритою кімнатою для всіх. Карту, режим і ботів задає той, хто відкриває кімнату; живий гравець, що заходить, займає місце бота.</p>`);
+  $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpMap').value = MP_MAPS[save.map] ? save.map : 'office'; $('#mpBots').value = String(save.bots || 0); $('#mpLoot').value = save.loot === false ? '0' : '1';
   const syncMode = () => { $('#mpTeam').disabled = $('#mpMode').value === 'ffa'; }; $('#mpMode').onchange = syncMode; syncMode();
-  const read = () => { N.name = ($('#mpName').value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || nm; N.want = $('#mpTeam').value; N.wantMode = ['ffa', 'bomb'].includes($('#mpMode').value) ? $('#mpMode').value : 'team'; N.wantMap = MP_MAPS[$('#mpMap').value] ? $('#mpMap').value : 'office'; save.map = N.wantMap; save.mode = N.wantMode; save.loot = $('#mpLoot').value === '1'; save.nick = N.name; save.team = N.want; persist(); audio(); };
+  const read = () => { N.name = ($('#mpName').value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || nm; N.want = $('#mpTeam').value; N.wantMode = ['ffa', 'bomb'].includes($('#mpMode').value) ? $('#mpMode').value : 'team'; N.wantMap = MP_MAPS[$('#mpMap').value] ? $('#mpMap').value : 'office'; save.map = N.wantMap; N.wantBots = clamp(+$('#mpBots').value || 0, 0, 9); save.bots = N.wantBots; save.mode = N.wantMode; save.loot = $('#mpLoot').value === '1'; save.nick = N.name; save.team = N.want; persist(); audio(); };
   const code = () => ($('#mpRoom').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   $('#bQuick').onclick = () => { read(); if (room) mpConnect(room); else mpConnect(quickRoom(1), 1); };
   $('#bJoin').onclick = () => { read(); const c = code(); if (c.length < 3) { $('#mpStatus').textContent = 'Введи код кімнати: від 3 до 8 латинських літер або цифр'; return; } mpConnect(c); };
@@ -3206,7 +3324,7 @@ window.__strike = {
   show(kind, anim, dist, yaw) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
     const u = makeUnit(kind), d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
     levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
-  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun
+  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, get NB() { return NB; }
 };
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),
