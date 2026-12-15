@@ -84,11 +84,12 @@ export class Room {
     let m; try { m = JSON.parse(data); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
 
-    if (m.t === 's') { // own state: x, z, yaw, pitch, crouch, speed, weapon
-      const v = m.v; if (!Array.isArray(v) || v.length !== 7) return;
+    if (m.t === 's') { // own state: x, z, yaw, pitch, crouch, speed, weapon, height (jumps, crates; optional)
+      const v = m.v; if (!Array.isArray(v) || (v.length !== 7 && v.length !== 8)) return;
       const x = num(v[0], -60, 60), z = num(v[1], -60, 60), yaw = num(v[2], -1e4, 1e4), pitch = num(v[3], -2, 2), spd = num(v[5], 0, 8);
       if (x === null || z === null || yaw === null || pitch === null || spd === null) return;
-      p.v = [r2(x), r2(z), r2(yaw % (Math.PI * 2)), r2(pitch), v[4] ? 1 : 0, r2(spd), v[6] ? 1 : 0];
+      const y = v.length === 8 ? (num(v[7], 0, 4) || 0) : 0;
+      p.v = [r2(x), r2(z), r2(yaw % (Math.PI * 2)), r2(pitch), v[4] ? 1 : 0, r2(spd), v[6] ? 1 : 0, r2(y)];
       if (p.alive) this.broadcast({ t: 's', id: p.id, v: p.v }, p);
     } else if (m.t === 'f') { // shot for tracer and sound
       if (!p.alive || !Array.isArray(m.a) || !Array.isArray(m.b) || m.a.length !== 3 || m.b.length !== 3) return;
