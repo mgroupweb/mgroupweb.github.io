@@ -121,7 +121,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 @media (orientation:portrait) and (pointer:coarse){#rotate.need{display:grid}}
 @media (max-width:760px){#pObj{max-width:calc(100% - 200px);top:10px}#radar{width:110px;height:110px}#pHp,#pAmmo{min-width:120px;padding:6px 10px}.val{font-size:19px}#pAmmo{bottom:auto;top:130px;right:16px}#pHp{bottom:auto;top:130px;left:16px}#feed{top:180px}}
 </style>
-<meta name="claude:search" content="Browser first person tactical shooter in Three.js. A hacker crew of armed mercenaries (Null Crew) took over the Mgroup office and hacked the helper robots. Five stages with different objectives: clear the open space, defuse a logic bomb in the server room, rescue a friendly bot from meeting rooms, hold the rooftop antenna point against waves, and a final data centre level with two bombs and a boss. Enemy mercenaries and bots patrol, take cover and shoot. Online team mode: QA vs Null Crew, up to 10 players per room, Cloudflare Durable Objects server. WASD and mouse with pointer lock, touch controls on phones. Uses CC0 models and textures from Quaternius and Poly Haven.">
+<meta name="claude:search" content="Browser first person tactical shooter in Three.js. A hacker crew of armed mercenaries (Null Crew) took over the Mgroup office and hacked the helper robots. Five stages with different objectives: clear the open space, defuse a logic bomb in the server room, rescue a friendly bot from meeting rooms, hold the rooftop antenna point against waves, and a final data centre level with two bombs and a boss. Enemy mercenaries and bots patrol, take cover and shoot. Online team mode: QA vs Null Crew, up to 10 players per room, Cloudflare Durable Objects server. WASD and mouse with pointer lock, touch controls on phones. Uses CC-BY 3.0 soldier and weapon models (KolosStudios, J-Toastie, AdamKokrito) and CC0 models and textures from Quaternius and Poly Haven.">
 </head>
 <body>
 <canvas id="c" aria-label="Ігрова сцена"></canvas>
@@ -137,7 +137,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
   <div id="prog"><div class="lab" id="progLab">Знешкодження</div><div class="bar"><i id="progBar"></i></div></div>
   <div id="toast"></div>
   <div class="pan" id="pHp"><div class="lab">Здоров'я</div><div class="val" id="hpVal">100</div><div id="hpBar"><i id="hpFill"></i></div></div>
-  <div class="pan" id="pAmmo"><div class="lab" id="wName">MR-7</div><div class="val" id="ammoVal">30 <small>/ 90</small></div></div>
+  <div class="pan" id="pAmmo"><div class="lab" id="wName">АКМ</div><div class="val" id="ammoVal">30 <small>/ 90</small></div></div>
   <div class="pan" id="board"></div>
   <div id="fps"></div>
   <div id="vig"></div>
@@ -592,39 +592,69 @@ function gunMesh() {
   const b = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .25), new THREE.MeshLambertMaterial({ color: 0x40d0ff, emissive: 0x0a3550 })); b.position.set(0, .07, .05); g.add(b);
   return g;
 }
-let SOLDIER_SCALE = 1, SWAT_SCALE = 1, AK_SRC = null;
-const HB_ROBOT = { R: .36, top: 1.22, hc: 1.52, hr: .34 }, HB_HUMAN = { R: .3, top: 1.42, hc: 1.62, hr: .17 };
+let FIGHTER_SCALE = 1;
+const HB_ROBOT = { R: .36, top: 1.22, hc: 1.52, hr: .34 }, HB_HUMAN = { R: .3, top: 1.42, hc: 1.64, hr: .17 };
 const ROBOT_AMAP = { Shoot: 'Idle', Hit: 'Idle' };
-const HUMAN_AMAP = {
-  soldier: { Idle: 'Idle', Walking: 'Run', Running: 'Run_Gun', Shoot: 'Idle_Shoot', Death: 'Death', Hit: 'HitReact' },
-  swat: { Idle: 'Idle_Gun', Walking: 'Walk', Running: 'Run', Shoot: 'Idle_Gun_Shoot', Death: 'Death', Hit: 'HitRecieve' }
-};
-const SOLDIER_EXTRA = ['Revolver', 'Sniper', 'Revolver_Small', 'Pistol', 'SMG', 'GrenadeLauncher', 'ShortCannon', 'Shotgun', 'Sniper_2', 'RocketLauncher', 'Shovel', 'Knife_2', 'Knife_1'];
+// team looks: Null Crew = desert tan + AK, QA = navy + M4 (same CC-BY soldier model, tinted in code)
+const FIGHTER_TINT = { n: { 'Material.003': 0x9c8a5c, 'Material.002': 0x5f5233 }, q: { 'Material.003': 0x3a4a78, 'Material.002': 0x222c4a } };
 const HUMAN_MATS = {};
-function humanMats(model) { // one tinted material set per model (Null Crew = charcoal + red, QA = navy + cyan)
-  if (HUMAN_MATS[model]) return HUMAN_MATS[model];
-  const map = {}, tint = model === 'soldier' ? { Character_Main: 0x5a2229, Grey: 0x3b3f4a, Pants: 0x2b2d35 } : { Swat: 0x34488c, Swat_Black: 0x1a1f33, Visor: 0x40d0ff };
-  MODELS[model].scene.traverse((o) => { if (o.isMesh) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { const key = m.name + (o.isSkinnedMesh ? '|s' : ''); if (!map[key]) { const c = m.clone(); c.skinning = !!o.isSkinnedMesh; if (tint[m.name] != null) c.color.setHex(tint[m.name]).convertSRGBToLinear(); if (m.name === 'Visor') { c.emissive = new THREE.Color(0x0a4a66); } map[key] = c; } }); } });
-  return (HUMAN_MATS[model] = map);
+function humanMats(team) {
+  if (HUMAN_MATS[team]) return HUMAN_MATS[team];
+  const map = {}, tint = FIGHTER_TINT[team];
+  MODELS.fighter.scene.traverse((o) => { if (o.isMesh) { const m = o.material; if (map[m.name]) return; const c = m.clone(); c.skinning = true; c.metalness = 0; c.roughness = .85;
+    if (tint[m.name] != null) c.color.setHex(tint[m.name]).convertSRGBToLinear();
+    if (m.name.includes('lambert')) { c.map = null; c.color.setHex(0x1c1d22).convertSRGBToLinear(); } // gloves
+    map[m.name] = c; } });
+  return (HUMAN_MATS[team] = map);
 }
-function makeHuman(model) {
-  const src = MODELS[model], o = THREE.SkeletonUtils.clone(src.scene), mats = humanMats(model);
-  o.scale.setScalar(model === 'soldier' ? SOLDIER_SCALE : SWAT_SCALE);
-  o.traverse((m) => { if (m.isMesh) { const sfx = m.isSkinnedMesh ? '|s' : ''; m.material = Array.isArray(m.material) ? m.material.map((x) => mats[x.name + sfx] || x) : (mats[m.material.name + sfx] || m.material); m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; } });
-  let gun = null, gunBone = null;
-  if (model === 'soldier') { SOLDIER_EXTRA.forEach((n) => { const x = o.getObjectByName(n); if (x) x.visible = false; }); gun = o.getObjectByName('AK'); }
-  else if (AK_SRC) { gun = AK_SRC.clone(); gun.rotation.set(-Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); gun.scale.setScalar(27); o.add(gun); gunBone = o.getObjectByName('WristR'); } // SWAT has no gun of its own: carry the CC0 rifle, barrel forward, grip following the right wrist
-  const mixer = new THREE.AnimationMixer(o), actions = {};
-  src.animations.forEach((clip) => { actions[clip.name.replace(/^.*\|/, '')] = mixer.clipAction(clip); });
-  ['Death', 'HitReact', 'HitRecieve'].forEach((n) => { if (actions[n]) { actions[n].setLoop(THREE.LoopOnce); actions[n].clampWhenFinished = true; } });
-  if (model === 'soldier' && actions.Run) actions.Run.timeScale = .62;
-  return { o, mixer, actions, cur: null, scale: 1, gun, gunBone, amap: HUMAN_AMAP[model], hb: HB_HUMAN, human: true };
+const PROC_BONES = ['spine', 'chest', 'neck', 'uplegL', 'uplegR', 'legL', 'legR', 'footL', 'footR'];
+const pQ = new THREE.Quaternion(), pE = new THREE.Euler(), pX = new THREE.Quaternion(), AX_X = new V3(1, 0, 0);
+function makeHuman(team) {
+  const src = MODELS.fighter, o = THREE.SkeletonUtils.clone(src.scene), mats = humanMats(team);
+  o.scale.setScalar(FIGHTER_SCALE);
+  o.traverse((m) => { if (m.isMesh) { m.material = mats[m.material.name] || m.material; m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; } });
+  // the file has one static clip ("Standing", rifle at low ready): apply it once and animate the rest procedurally
+  const mx = new THREE.AnimationMixer(o); mx.clipAction(src.animations[0]).play(); mx.update(.01); mx.stopAllAction();
+  const B = (n) => o.getObjectByName(n), bones = {}, base = {};
+  PROC_BONES.forEach((n) => { bones[n] = B(n); base[n] = bones[n].quaternion.clone(); });
+  const rn = B('RootNode'), hand = B('handR'), m4 = B('M4'), bi = m4.skeleton.boneInverses[m4.skeleton.bones.indexOf(hand)];
+  let gun = m4;
+  if (team === 'n') { // swap the model's own M4 for the AK47 (same grip, matched to the M4 mesh space)
+    m4.visible = false; B('M4_Amo').visible = false;
+    gun = new THREE.Group(); gun.matrixAutoUpdate = false; gun.matrix.copy(bi).multiply(AK_ALIGN); gun.add(MODELS.ak47.scene.clone()); hand.add(gun);
+  }
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, -.56, -.03).applyMatrix4(bi); hand.add(muzzle);
+  const r = { o, mixer: null, actions: {}, cur: 'Idle', scale: 1, gun, muzzle, hb: HB_HUMAN, human: true, proc: true, team, bones, base, rn, rn0: rn.quaternion.clone(), rny: rn.position.y, t: Math.random() * 9, animT: 0, run: 0, aim: 0, hitK: 0 };
+  r.mixer = { update: (dt) => humanTick(r, dt) };
+  humanTick(r, 0);
+  return r;
 }
-const gunV = new V3();
-function syncGun(r) { if (!r.gunBone || !r.o.visible) return; r.o.updateMatrixWorld(true); r.gunBone.getWorldPosition(gunV); r.o.worldToLocal(gunV); r.gun.position.copy(gunV); }
+function humanTick(r, dt) {
+  r.t += dt; r.animT += dt;
+  const a = r.cur, dead = a === 'Death', k = Math.min(1, dt * 9);
+  r.run += ((a === 'Running' ? 1 : a === 'Walking' ? .55 : 0) - r.run) * k;
+  r.aim += ((a === 'Shoot' ? 1 : 0) - r.aim) * k;
+  r.hitK = Math.max(0, r.hitK - dt * 4);
+  const w = dead ? 0 : r.run, ph = r.t * (a === 'Running' ? 10.5 : 7), sn = Math.sin(ph), cs = Math.cos(ph), am = r.aim, kick = a === 'Shoot' ? Math.max(0, Math.sin(r.animT * 26)) * .05 : 0;
+  const set = (n, x, y, z) => { r.bones[n].quaternion.copy(r.base[n]).multiply(pQ.setFromEuler(pE.set(x, y, z))); };
+  set('uplegL', sn * .55 * w, 0, 0); set('uplegR', -sn * .55 * w, 0, 0);
+  set('legL', -(.08 + .75 * Math.max(0, cs)) * w, 0, 0); set('legR', -(.08 + .75 * Math.max(0, -cs)) * w, 0, 0);
+  set('footL', (.3 * Math.max(0, cs) - .1 * sn) * w, 0, 0); set('footR', (.3 * Math.max(0, -cs) + .1 * sn) * w, 0, 0);
+  const br = Math.sin(r.t * 1.9) * .015;
+  const low = dead ? 0 : 1 - am; // the clip pose already aims straight ahead: patrol = rifle lowered
+  set('spine', .1 * w + .08 * low + .12 * r.hitK, 0, 0);
+  set('chest', br + .22 * low - kick + .2 * r.hitK, .15 * r.hitK, 0);
+  set('neck', 0, 0, 0);
+  // whole body: bladed stance when aiming, step bob, fall backwards on death
+  let fall = 0; if (dead) { const p = Math.min(1, r.animT / .5); fall = p * p * 1.5; }
+  r.rn.quaternion.copy(r.rn0).premultiply(pX.setFromAxisAngle(AX_X, -fall));
+  r.rn.position.y = r.rny + (Math.abs(sn) * .035 * w + fall * .1) / FIGHTER_SCALE;
+}
+function syncGun() {}
+const AK_ALIGN = new THREE.Matrix4();
 function makeUnit(kind) {
-  if (kind === 'merc' || kind === 'mpn') return makeHuman('soldier');
-  if (kind === 'swat') return makeHuman('swat');
+  if (kind === 'merc' || kind === 'mpn') return makeHuman('n');
+  if (kind === 'swat') return makeHuman('q');
   return makeRobot(kind);
 }
 function makeRobot(kind) {
@@ -645,6 +675,7 @@ function makeRobot(kind) {
   return { o, mixer, actions, cur: null, scale: s, gun, amap: ROBOT_AMAP, hb: HB_ROBOT };
 }
 function playAnim(r, name, fade) {
+  if (r.proc) { if (name === 'Hit') { r.hitK = 1; return; } if (r.cur !== name) { r.cur = name; r.animT = 0; } return; }
   name = (r.amap && r.amap[name]) || name;
   if (r.cur === name || !r.actions[name]) return;
   const a = r.actions[name]; if (r.cur && r.actions[r.cur]) r.actions[r.cur].fadeOut(fade == null ? .2 : fade);
@@ -677,52 +708,40 @@ function updateFx(dt) {
 }
 
 /* ================= VIEW MODEL ================= */
-const vm = new THREE.Group(); vm.scale.setScalar(.6); vm.position.set(.06, -.05, -.14); camera.add(vm);
+const vm = new THREE.Group(); camera.add(vm);
 const gunLight = new THREE.PointLight(0xffc070, 0, 7, 2); camera.add(gunLight); gunLight.position.set(.2, -.1, -.9);
 const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASH_TEX, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true }));
 flash.visible = false; flash.renderOrder = 10;
-function vmMat(c, e) { return new THREE.MeshStandardMaterial({ color: c, roughness: .55, metalness: .4, emissive: e || 0x000000 }); }
-function buildRifle() {
-  const g = new THREE.Group(), dark = vmMat(0x23283a), navy = vmMat(0x1f2544), cy = vmMat(0x40d0ff, 0x1a6a88);
-  const add = (geo, m, x, y, z, rx) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); if (rx) k.rotation.x = rx; g.add(k); return k; };
-  add(new THREE.BoxGeometry(.07, .09, .5), navy, 0, 0, -.1);
-  add(new THREE.BoxGeometry(.05, .05, .32), dark, 0, .015, -.48);
-  add(new THREE.CylinderGeometry(.014, .014, .22, 8), dark, 0, .02, -.74, Math.PI / 2);
-  add(new THREE.BoxGeometry(.05, .14, .06), dark, 0, -.1, -.05, -.25);
-  add(new THREE.BoxGeometry(.045, .13, .05), dark, 0, -.1, .08, .2);
-  add(new THREE.BoxGeometry(.06, .08, .2), navy, 0, -.01, .22);
-  add(new THREE.BoxGeometry(.03, .035, .12), dark, 0, .07, -.1);
-  add(new THREE.BoxGeometry(.074, .012, .3), cy, 0, .046, -.15);
-  add(new THREE.BoxGeometry(.012, .03, .03), cy, 0, .1, -.06);
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .02, -.87); g.add(muzzle);
-  g.userData = { muzzle, base: new V3(.2, -.2, -.38) };
+const VM_K = .013; // rig units -> metres, scaled down towards the eye (same picture, no clipping into walls)
+// eye = where the camera sits in the rig's own space (rig looks along +X, +Z is to the right)
+function buildFpsVM(key, eye, tipWorld, tipBone, flashSize) {
+  const src = MODELS[key], o = src.scene, g = new THREE.Group(), h = new THREE.Group();
+  h.rotation.y = Math.PI / 2; h.scale.setScalar(VM_K); h.position.set(-eye[2] * VM_K, -eye[1] * VM_K, eye[0] * VM_K); h.add(o); g.add(h);
+  o.traverse((m) => { if (m.isMesh) { m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false; if (m.material.name === 'Shirt') { m.material = m.material.clone(); m.material.color.setHex(0x2a3352).convertSRGBToLinear(); } } });
+  const mixer = new THREE.AnimationMixer(o), actions = {};
+  src.animations.forEach((c) => { actions[c.name.replace(/^.*\|/, '')] = mixer.clipAction(c); });
+  ['Shoot', 'Reload'].forEach((n) => { actions[n].setLoop(THREE.LoopOnce); actions[n].clampWhenFinished = true; });
+  actions.Idle.play(); mixer.update(.1); o.updateMatrixWorld(true);
+  const bone = o.getObjectByName(tipBone), muzzle = new THREE.Object3D(); muzzle.position.copy(bone.worldToLocal(new V3().fromArray(tipWorld))); bone.add(muzzle);
+  g.userData = { muzzle, base: new V3(0, 0, 0), mixer, actions, flash: flashSize };
   return g;
 }
-function buildPistol() {
-  const g = new THREE.Group(), dark = vmMat(0x23283a), navy = vmMat(0x1f2544), cy = vmMat(0x40d0ff, 0x1a6a88);
-  const add = (geo, m, x, y, z, rx) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); if (rx) k.rotation.x = rx; g.add(k); return k; };
-  add(new THREE.BoxGeometry(.05, .06, .22), navy, 0, 0, -.1);
-  add(new THREE.BoxGeometry(.045, .12, .055), dark, 0, -.08, -.02, .2);
-  add(new THREE.BoxGeometry(.052, .01, .2), cy, 0, .032, -.1);
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .01, -.23); g.add(muzzle);
-  g.userData = { muzzle, base: new V3(.16, -.17, -.32) };
-  return g;
+function vmPlay(g, name, dur) {
+  const u = g.userData, a = u.actions[name]; if (!a) return;
+  if (dur) a.timeScale = a.getClip().duration / dur;
+  u.actions.Idle.stop(); a.reset().play(); u.cur = a;
 }
-// simple hands (navy gloves)
-function addHands(g, pistol) {
-  const glove = new THREE.MeshStandardMaterial({ color: 0x2b3048, roughness: .9 });
-  const sleeve = new THREE.MeshStandardMaterial({ color: 0x1f2544, roughness: .85 });
-  const h1 = new THREE.Mesh(new THREE.BoxGeometry(.07, .08, .1), glove); h1.position.set(0, -.08, pistol ? -.02 : -.02); g.add(h1);
-  const a1 = new THREE.Mesh(new THREE.BoxGeometry(.08, .08, .3), sleeve); a1.position.set(.02, -.12, .16); a1.rotation.x = .3; g.add(a1);
-  if (!pistol) { const h2 = new THREE.Mesh(new THREE.BoxGeometry(.07, .07, .1), glove); h2.position.set(-.01, -.05, -.36); g.add(h2); const a2 = new THREE.Mesh(new THREE.BoxGeometry(.08, .08, .4), sleeve); a2.position.set(-.12, -.1, -.18); a2.rotation.set(.2, -.5, 0); g.add(a2); }
+let RIFLE_VM = null, PISTOL_VM = null;
+function buildViewModels() {
+  RIFLE_VM = buildFpsVM('fps_akm', [-11, 5.4, -2.9], [12.4, 1.41, 1.72], 'Root', .11);
+  PISTOL_VM = buildFpsVM('fps_glock', [-9.5, 3.9, .6], [5.52, 1.75, 3.66], 'Root', .08);
+  [RIFLE_VM, PISTOL_VM].forEach((g) => { vm.add(g); g.visible = false; });
+  WEAPONS[0].vm = RIFLE_VM; WEAPONS[1].vm = PISTOL_VM;
 }
-const RIFLE_VM = buildRifle(); addHands(RIFLE_VM, false);
-const PISTOL_VM = buildPistol(); addHands(PISTOL_VM, true);
-[RIFLE_VM, PISTOL_VM].forEach((g) => { g.traverse((m) => { if (m.isMesh) { m.renderOrder = 5; } }); vm.add(g); g.visible = false; });
 
 const WEAPONS = [
-  { id: 'rifle', name: 'MR-7 штурмова', vm: RIFLE_VM, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 28, head: 3, auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
-  { id: 'pistol', name: 'P-12 пістолет', vm: PISTOL_VM, mag: 12, reserveStart: Infinity, reserveMax: Infinity, rate: .17, dmg: 36, head: 2.6, auto: false, spread: .004, moveSpread: .02, bloom: .01, recoil: .02, reload: 1.3, sfx: 'pistol' }
+  { id: 'rifle', name: 'АКМ', vm: null, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 28, head: 3, auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
+  { id: 'pistol', name: 'Glock 19', vm: null, mag: 12, reserveStart: Infinity, reserveMax: Infinity, rate: .17, dmg: 36, head: 2.6, auto: false, spread: .004, moveSpread: .02, bloom: .01, recoil: .02, reload: 1.3, sfx: 'pistol' }
 ];
 
 /* ================= PLAYER & INPUT ================= */
@@ -968,13 +987,14 @@ function spawnBot(x, z, boss) {
 /* ================= WEAPONS ================= */
 function setWeapon(i, instant) {
   P.w = i; WEAPONS.forEach((w, k) => { w.vm.visible = k === i; });
+  const u = WEAPONS[i].vm.userData; Object.values(u.actions).forEach((a) => a.stop()); u.actions.Idle.play();
   const muzzle = WEAPONS[i].vm.userData.muzzle; muzzle.add(flash);
   P.switching = instant ? 0 : .35; P.reloading = 0; updateAmmoHud();
 }
 function switchWeapon(i) { if (i === P.w || !P.alive) return; setWeapon(i); }
 function startReload() {
   const w = WEAPONS[P.w]; if (P.reloading > 0 || P.switching > 0 || P.ammo[P.w] >= w.mag || P.reserve[P.w] <= 0) return;
-  P.reloading = w.reload; SFX.reload();
+  P.reloading = w.reload; SFX.reload(); vmPlay(w.vm, 'Reload', w.reload);
 }
 function finishReload() {
   const w = WEAPONS[P.w], need = w.mag - P.ammo[P.w], take = Math.min(need, P.reserve[P.w]);
@@ -1017,7 +1037,7 @@ function fireWeapon() {
   if (mpOn()) mpSend({ t: 'f', a: [P.pos.x, P.eye - .25, P.pos.z], b: [hitP.x, hitP.y, hitP.z], w: P.w });
   // recoil
   P.pitch = clamp(P.pitch + w.recoil * (P.crouch ? .6 : 1), -1.45, 1.45); P.yaw += rnd(-.4, .4) * w.recoil; P.kick = 1;
-  flash.visible = true; flash.scale.setScalar(P.w === 0 ? .32 : .22); flash.material.rotation = Math.random() * 6; flashT = .045; gunLight.intensity = 2.2;
+  vmPlay(w.vm, 'Shoot'); flash.visible = true; flash.scale.setScalar(w.vm.userData.flash); flash.material.rotation = Math.random() * 6; flashT = .045; gunLight.intensity = 2.2;
   const mz = w.vm.userData.muzzle.getWorldPosition(tmpV); tracer(mz, hitP);
   // alert bots by sound
   for (const b of L.bots) if (!b.dead && b.pos.distanceTo(P.pos) < 17) { if (b.state === 'patrol') { b.state = 'hunt'; b.react = L.def.diff.react; } b.lastSeen.copy(P.pos); b.lastSeenT = L.time; }
@@ -1036,7 +1056,7 @@ function fireWeapon() {
 }
 let flashT = 0;
 function damageBot(b, dmg, head) {
-  b.hp -= dmg; if (b.human && b.hp > 0 && Math.random() < .35) { b.hitT = .35; playAnim(b.r, 'Hit', .05); } hitMarker(head); head ? SFX.head() : SFX.hit();
+  b.hp -= dmg; if (b.human && b.hp > 0) { b.hitT = Math.random() < .3 ? .2 : 0; playAnim(b.r, 'Hit', .05); } hitMarker(head); head ? SFX.head() : SFX.hit();
   if (b.state === 'patrol' || b.state === 'hunt') { b.state = 'engage'; b.react = L.def.diff.react * .6; }
   b.lastSeen.copy(P.pos); b.lastSeenT = L.time;
   if (b.hp <= 0) killBot(b, head);
@@ -1044,7 +1064,7 @@ function damageBot(b, dmg, head) {
 }
 function killBot(b, head) {
   b.dead = true; b.deadT = 0; b.state = 'dead'; L.kills++; if (head) L.heads++;
-  playAnim(b.r, 'Death', .1); if (b.r.gun) b.r.gun.visible = false; SFX.kill();
+  playAnim(b.r, 'Death', .1); if (b.r.gun && !b.r.human) b.r.gun.visible = false; SFX.kill();
   feed(b.boss ? 'Kernel Panic вимкнено!' : b.human ? `Найманця Null Crew #${b.id} знешкоджено${head ? ' (у голову)' : ''}` : `Bug-бот #${b.id} вимкнено${head ? ' (у голову)' : ''}`);
   if (b.boss) toast('Kernel Panic вимкнено', 1.8);
 }
@@ -1078,7 +1098,7 @@ function moveBot(b, dt, speed) {
 }
 function botShoot(b, dist) {
   const d = L.def.diff, dmg = b.boss ? 14 : d.dmg;
-  const muz = tmpV.set(0, 0, 0); if (b.r.gun) b.r.gun.getWorldPosition(muz); else muz.copy(b.pos).setY(1.2);
+  const muz = tmpV.set(0, 0, 0); if (b.r.muzzle || b.r.gun) (b.r.muzzle || b.r.gun).getWorldPosition(muz); else muz.copy(b.pos).setY(1.2);
   const moving = P.speed > 1 ? .72 : 1, crouch = P.crouch ? .8 : 1;
   const p = (b.boss ? .5 : d.acc) * clamp(1 - dist / 55, .2, 1) * moving * crouch;
   const hit = Math.random() < p;
@@ -1290,9 +1310,10 @@ function updatePlayer(dt) {
   // view model
   const w = WEAPONS[P.w], g = w.vm, base = g.userData.base;
   P.kick = Math.max(0, P.kick - dt * 12);
-  const rl = P.reloading > 0 ? Math.sin(clamp(1 - P.reloading / w.reload, 0, 1) * Math.PI) : 0, swd = P.switching / .35, df = L.defusing ? 1 : 0;
-  g.position.set(base.x + Math.sin(P.bob) * .012, base.y + Math.abs(Math.cos(P.bob)) * .01 - rl * .12 - swd * .3 - df * .25, base.z + P.kick * .05);
-  g.rotation.set(P.kick * .08 - rl * .6 - swd * .8, 0, rl * .4);
+  const swd = P.switching / .35, df = L.defusing ? 1 : 0, u = g.userData;
+  u.mixer.update(dt); if (u.cur && !u.cur.isRunning() && (u.cur.time >= u.cur.getClip().duration - .001 || P.reloading <= 0 && u.cur.getClip().name.includes('Reload'))) { u.cur.stop(); u.cur = null; u.actions.Idle.reset().play(); }
+  g.position.set(base.x + Math.sin(P.bob) * .004, base.y + Math.abs(Math.cos(P.bob)) * .003 - swd * .1 - df * .08, base.z + P.kick * .012);
+  g.rotation.set(P.kick * .03 - swd * .8, 0, 0);
   g.visible = P.alive;
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) { flash.visible = false; gunLight.intensity = 0; } }
 }
@@ -1376,7 +1397,7 @@ function menu() {
     : `<div class="keys"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>R</kbd> перезарядка</div><div><kbd>E</kbd> дія (утримуй)</div><div><kbd>C</kbd> присід, <kbd>Shift</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>Q</kbd> зміна зброї</div><div><kbd>Esc</kbd> пауза</div></div>`}
   <div class="row"><button class="btn" id="bPlay">${save.unlocked > 1 ? 'Продовжити: етап ' + save.unlocked : 'Почати гру'}</button><button class="btn ghost" id="bOnline">Командний бій онлайн</button>
   <label class="sens">Чутливість <input type="range" id="sens" min="0.3" max="2.5" step="0.05" value="${save.sens}"></label></div>
-  <p class="small" style="margin-top:14px">Моделі та текстури: Quaternius і Poly Haven (CC0), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
+  <p class="small" style="margin-top:14px">Моделі: KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius і Poly Haven (CC0), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
   $('#bPlay').onclick = () => briefing(Math.min(save.unlocked, LEVELS.length) - 1);
   $('#bOnline').onclick = () => mpScreen('');
   ovBox.querySelectorAll('.lv').forEach((b) => { b.onclick = () => briefing(+b.dataset.lv); });
@@ -1753,24 +1774,27 @@ window.__strike = {
   get state() { return state; }, get level() { return L && L.idx + 1; },
   info() { return L && { state, level: L.idx + 1, hp: P.hp, time: +L.time.toFixed(1), timer: +L.timer.toFixed(1), alive: L.bots.filter((b) => !b.dead).length, bots: L.bots.length, kills: L.kills, hold: +L.holdT.toFixed(1), bombs: L.bombs.map((b) => b.done), hostage: L.hostage && { f: L.hostage.following, r: L.hostage.rescued }, fps: +fpsAvg.toFixed(0), pos: [+P.pos.x.toFixed(1), +P.pos.z.toFixed(1)] }; },
   go(i) { briefing(i); start(); }, log: window.__strikeLog, get N() { return N; },
-  show(kind, anim, dist) { // QA helper: put a figure in front of the camera, frozen in a pose
-    const u = makeUnit(kind), d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw;
-    levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
-  }, get P() { return P; }, get L() { return L; }
+  show(kind, anim, dist, yaw) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
+    const u = makeUnit(kind), d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
+    levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
+  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }
 };
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),
   loadModel('robot', 'assets/models/robot.glb'),
-  loadModel('soldier', 'assets/models/soldier.glb'),
-  loadModel('swat', 'assets/models/swat.glb'),
+  loadModel('fighter', 'assets/models/fighter.glb'),
+  loadModel('ak47', 'assets/models/ak47.glb'),
+  loadModel('fps_akm', 'assets/models/fps_akm.glb'),
+  loadModel('fps_glock', 'assets/models/fps_glock.glb'),
   loadModel('crate', 'assets/models/wooden_crate_01/wooden_crate_01.gltf'),
   loadModel('barrel', 'assets/models/barrel_03/barrel_03.gltf'),
   loadModel('desk', 'assets/models/metal_office_desk/metal_office_desk.gltf')
 ]).then(() => {
   const bb = new THREE.Box3().setFromObject(MODELS.robot.scene); ROBOT_H = bb.max.y - bb.min.y; ROBOT_SCALE = 1.8 / ROBOT_H;
-  const headY = (k) => { const sc = MODELS[k].scene; sc.updateMatrixWorld(true); const v = new V3(); sc.getObjectByName('Head').getWorldPosition(v); return v.y; };
-  SOLDIER_SCALE = 1.36 / headY('soldier'); SWAT_SCALE = 1.5 / headY('swat'); // head bone (neck base) height -> about 1.8 m tall figures
-  AK_SRC = MODELS.soldier.scene.getObjectByName('AK');
+  { const sc = MODELS.fighter.scene, v = new V3(); sc.updateMatrixWorld(true); sc.getObjectByName('head_end').getWorldPosition(v); FIGHTER_SCALE = 1.8 / v.y; } // top of the helmet -> 1.8 m
+  { const ak = MODELS.ak47.scene, c = new THREE.Box3().setFromObject(ak).getCenter(new V3()); // AK47 local (X barrel, Y up) -> the soldier's M4 mesh space (-Y barrel, Z up)
+    AK_ALIGN.makeTranslation(.0005, .0045, -.034).multiply(new THREE.Matrix4().makeBasis(new V3(0, 1, 0), new V3(0, 0, 1), new V3(1, 0, 0))).multiply(new THREE.Matrix4().makeScale(.106, .106, .106)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)); }
+  buildViewModels();
   $('#loading').remove();
   requestAnimationFrame(frame);
   if (AUTOTEST) { const lv = Math.max(1, Math.min(5, +params.get('autotest') || 1)); briefing(lv - 1); setTimeout(start, 300); }
