@@ -1,6 +1,6 @@
 // Mgroup Strike: team multiplayer server (Cloudflare Worker + one Durable Object per room).
 // Clients are authoritative for their own movement; the room owns HP, kills, score, respawns and the match clock.
-// Endpoint: wss://mgroup-strike.<sub>.workers.dev/room/<CODE>?name=<nick>&team=q|n|auto&mode=team|ffa|bomb&ver=<client build>
+// Endpoint: wss://mgroup-strike.<sub>.workers.dev/room/<CODE>?name=<nick>&team=q|n|auto&mode=team|ffa|bomb&map=office|warehouse|parking&ver=<client build>
 // mode is fixed by whoever opens an empty room: team = QA vs Null Crew, ffa = every player for themself,
 // bomb = rounds with a buy phase and money: attackers plant a bomb on site A or B in the defenders' half, defenders stop or defuse it.
 // Separate from every other Mgroup worker on purpose (own script, own Durable Object class).
@@ -19,7 +19,9 @@ const ROUNDS_TO_WIN = 8, HALF = 7;
 const BUY_LATE_MS = 15000; // buying still works this long after the round goes live
 const BUY_MS = 12000, ROUND_MS = 115000, BOMB_MS = 40000, OVER_MS = 6000, PLANT_MS = 3000, DEFUSE_MS = 6000, KIT_MS = 3500;
 const MONEY0 = 800, MONEY_MAX = 16000, WIN_CASH = 3250, LOSS_CASH = 1400, LOSS_STEP = 500, LOSS_MAX = 3400, PLANT_CASH = 300, PLANT_TEAM = 800, DEFUSE_CASH = 300;
-const SITE_R = 2.6, SITE_X = 5.5, SITES = { A: -7, B: 6 }; // z of each site; x is -5.5 in the QA half, +5.5 in the Null Crew half (defenders' half)
+const SITE_R = 2.6;
+// bomb sites per map (keep in sync with MP_MAPS in strike/index.html): x is negative in the QA half, positive in the Null Crew half
+const SITE_DEF = { office: { x: 5.5, A: -7, B: 6 }, warehouse: { x: 3.5, A: -6, B: 6 }, parking: { x: 4.5, A: -5, B: 5 } };
 const PRICE = { revolver: 600, smg2: 1050, smg: 1250, mp5: 1500, sawedoff: 1100, double: 1050, shotgun: 1200, pump590: 1300, autoshot: 2000, ak: 2700, sniper: 4750, armor: 650, helmet: 1000, frag: 300, flash: 200, smoke: 300, kit: 400 };
 const KILL_CASH = (w) => w === 2 ? 1500 : w >= 3 && w <= 7 ? 900 : w === 8 ? 100 : w >= 9 && w <= 11 ? 600 : 300; // codes = client GUN_CODES: 2 knife, 3-7 shotguns, 8 sniper, 9-11 SMGs, 13+ grenades
 
@@ -53,6 +55,7 @@ export class Room {
     this.nextId = 1;
     this.score = { q: 0, n: 0 };
     this.mode = 'team';
+    this.map = 'office';
     this.phase = 'play';
     this.r = null; // bomb mode round state
     this.endsAt = 0;
@@ -68,7 +71,7 @@ export class Room {
       ws.send(json({ t: 'full' })); ws.close(1000, 'full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    if (!this.players.size) { const md = url.searchParams.get('mode'); this.mode = md === 'ffa' || md === 'bomb' ? md : 'team'; this.resetMatch(false); }
+    if (!this.players.size) { const md = url.searchParams.get('mode'), mp = url.searchParams.get('map'); this.mode = md === 'ffa' || md === 'bomb' ? md : 'team'; this.map = SITE_DEF[mp] ? mp : 'office'; this.resetMatch(false); }
     const counts = this.counts();
     let team = url.searchParams.get('team');
     if (!TEAMS.includes(team) || counts[team] - counts[team === 'q' ? 'n' : 'q'] >= 2) team = counts.q <= counts.n ? 'q' : 'n';
@@ -76,7 +79,7 @@ export class Room {
       money: MONEY0, armor: 0, helmet: false, kit: false, actT: 0, act: '' };
     if (this.mode === 'bomb' && this.r && this.r.phase !== 'warm' && this.r.phase !== 'buy') { p.alive = false; p.hp = 0; } // joins a live round: waits for the next one
     this.players.set(p.id, p);
-    ws.send(json({ t: 'hello', id: p.id, team, sp: this.spawnIdx(), players: this.list(), score: this.score, phase: this.phase, endsAt: this.endsAt, now: Date.now(), goal: this.goal(), mode: this.mode, max: MAX_PLAYERS, round: this.roundInfo(p) }));
+    ws.send(json({ t: 'hello', id: p.id, team, sp: this.spawnIdx(), players: this.list(), score: this.score, phase: this.phase, endsAt: this.endsAt, now: Date.now(), goal: this.goal(), mode: this.mode, map: this.map, max: MAX_PLAYERS, round: this.roundInfo(p) }));
     this.broadcast({ t: 'join', p: this.pub(p) }, p);
     if (this.mode === 'bomb' && this.r && this.r.phase === 'warm') this.tryStartRounds();
     ws.addEventListener('message', (e) => this.onMessage(p, e.data));
@@ -150,7 +153,7 @@ export class Room {
   }
 
   /* ================= bomb mode ================= */
-  site(name) { const def = this.r.atk === 'n' ? 'q' : 'n'; return { x: def === 'q' ? -SITE_X : SITE_X, z: SITES[name] }; }
+  site(name) { const def = this.r.atk === 'n' ? 'q' : 'n', st = SITE_DEF[this.map] || SITE_DEF.office; return { x: def === 'q' ? -st.x : st.x, z: st[name] }; }
   near(p, pos, r) { return p.v && Math.hypot(p.v[0] - pos.x, p.v[1] - pos.z) <= r; }
   alive(team) { let n = 0; for (const p of this.players.values()) if (p.team === team && p.alive) n++; return n; }
   roundInfo(p) {

@@ -21,7 +21,7 @@ html,body{margin:0;height:100%;background:var(--deep);color:var(--ink);font:16px
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
 #hud.on{display:block}
 .xh{position:absolute;left:50%;top:50%;width:0;height:0}
-.xh i{position:absolute;background:#e9fbff;box-shadow:0 0 2px #000}
+.xh i{position:absolute;background:var(--xh,#e9fbff);box-shadow:0 0 2px #000}
 .xh .t,.xh .b{width:2px;height:8px;left:-1px}
 .xh .l,.xh .r{height:2px;width:8px;top:-1px}
 .xh .dot{width:2px;height:2px;left:-1px;top:-1px}
@@ -114,6 +114,12 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 .rules ul{margin:0;padding-left:18px}.rules li{margin:2px 0}.rules b:not(.tq):not(.tn){color:#e9fbff}
 .sens{display:flex;gap:10px;align-items:center;font-size:14px;color:#c9d2ec}
 .sens input{width:160px;accent-color:var(--cyan)}
+.setg{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px 22px;margin:12px 0 6px;text-align:left}
+.setg label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#c9d2ec}
+.setg label.chk{flex-direction:row;align-items:center;gap:10px}
+.setg input[type=range]{width:100%;accent-color:var(--cyan)}.setg output{color:#e9fbff;font-weight:700}
+.setg select{font:inherit;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.06);color:inherit;border:1px solid var(--line)}
+.xhsw{display:flex;gap:8px}.xhsw button{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer}.xhsw button.on{outline:2px solid #fff;outline-offset:2px}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--deep);z-index:9;font-weight:700;color:var(--cyan)}
 #touch{position:fixed;inset:0;z-index:3;display:none;pointer-events:none}
 #touch.on{display:block}
@@ -210,6 +216,14 @@ const IS_TOUCH = matchMedia('(pointer:coarse)').matches;
 const SAVE_KEY = 'mgroup-strike-v1';
 const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; } })();
 save.unlocked = save.unlocked || 1; save.stars = save.stars || {}; save.sens = save.sens || 1;
+const SET_DEF = { sens: 1, vol: 100, fov: 74, inv: false, xh: '#e9fbff', fps: false };
+for (const k in SET_DEF) if (save[k] === undefined) save[k] = SET_DEF[k];
+const XH_COLORS = ['#e9fbff', '#40d0ff', '#3dff8f', '#ffe14b', '#ff4d5e', '#ff6bd6'];
+function applySettings() {
+  document.documentElement.style.setProperty('--xh', save.xh);
+  if (master) master.gain.value = .55 * save.vol / 100;
+  const f = document.getElementById('fps'); if (f && !save.fps && !params.has('fps')) f.style.display = 'none';
+}
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
 
 /* ================= LEVELS =================
@@ -488,7 +502,59 @@ const MP_HALF = [
 '#..............ll.',
 '#.......#.........',
 '##################'];
-const MP_LEVEL = { name: 'Офіс: два крила', theme: 'office', mode: 'mp', map: MP_HALF.map((r) => r + r.split('').reverse().join('').replace(/T/g, 'U')) };
+const MP_HALF_WH = [
+'##################',
+'#.......#.........',
+'#.T..T..#..ssssss.',
+'#.......#.........',
+'#............c....',
+'#.....C...........',
+'###..####..ssssss.',
+'#.................',
+'#..cc.............',
+'#.........ss......',
+'#..a......ss...b..',
+'#.........ss......',
+'#..cc.............',
+'#.................',
+'###..####..ssssss.',
+'#.....C...........',
+'#............c....',
+'#.......#.........',
+'#.T..T..#..ssssss.',
+'#.......#.........',
+'##################'];
+const MP_HALF_PK = [
+'##################',
+'#.......#..qq.qq..',
+'#.T..T..#..qq.qq..',
+'#.......#..qq.qq..',
+'#..........qq.qq..',
+'#.....o...........',
+'###..####.........',
+'#.........o....o..',
+'#..qq.............',
+'#..qq.............',
+'#..qq......b...a..',
+'#..qq.............',
+'#.........o....o..',
+'#.................',
+'###..####.........',
+'#.....o...........',
+'#..........qq.qq..',
+'#.......#..qq.qq..',
+'#.T..T..#..qq.qq..',
+'#.......#..qq.qq..',
+'##################'];
+// online maps: one half is drawn, the other half is its mirror (T = QA spawn, U = Null Crew spawn).
+// site: bomb sites A/B of the defending half, x is mirrored for the other team (keep in sync with SITE_DEF in worker/strike-worker.js)
+const MP_MAPS = {
+  office: { name: 'Офіс: два крила', theme: 'office', half: MP_HALF, site: { x: 5.5, A: -7, B: 6 } },
+  warehouse: { name: 'Склад: стелажі', theme: 'warehouse', half: MP_HALF_WH, site: { x: 3.5, A: -6, B: 6 } },
+  parking: { name: 'Паркінг: колони', theme: 'parking', half: MP_HALF_PK, site: { x: 4.5, A: -5, B: 5 } }
+};
+const MP_MAP_IDS = Object.keys(MP_MAPS);
+function mpLevel(id) { const m = MP_MAPS[id] || MP_MAPS.office; return { name: m.name, theme: m.theme, mode: 'mp', map: m.half.map((r) => r + r.split('').reverse().join('').replace(/T/g, 'U')) }; }
 
 const SOLID = { '#': 1, g: 1, r: 1, v: 1, l: 1, c: 1, C: 1, d: 1, b: 1, s: 1, o: 1, q: 1 }; // s pallet racking, o concrete pillar, q parked car (5 cells long = van)
 const THEMES = {
@@ -628,11 +694,12 @@ const AMMO_TEX = canvasTex(64, 64, (g) => { g.fillStyle = '#2c3b2a'; g.fillRect(
 
 /* ================= AUDIO (synthesized, original) ================= */
 let AC = null, noiseBuf = null, master = null;
+applySettings(); // after master exists (crosshair colour, fps counter)
 function audio() {
   if (!AC) {
     try {
       AC = new (window.AudioContext || window.webkitAudioContext)();
-      master = AC.createGain(); master.gain.value = .55; master.connect(AC.destination);
+      master = AC.createGain(); master.gain.value = .55 * save.vol / 100; master.connect(AC.destination);
       noiseBuf = AC.createBuffer(1, AC.sampleRate * .5, AC.sampleRate);
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { AC = null; }
@@ -1278,7 +1345,7 @@ addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; if 
 addEventListener('mousemove', (e) => {
   if (state !== 'play' || IS_TOUCH) return;
   if (!locked && !(e.buttons & 1)) return;
-  const s = .0022 * save.sens * (P.zoom > .5 ? .3 : 1); P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s, -1.45, 1.45);
+  const s = .0022 * save.sens * (P.zoom > .5 ? .3 : 1); P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s * (save.inv ? -1 : 1), -1.45, 1.45);
 });
 addEventListener('wheel', (e) => { if (state !== 'play' || BUY.open) return; let n = (P.w + (e.deltaY > 0 ? 1 : 2)) % 3; if (n === 0 && P.hasPrim === false) n = (n + (e.deltaY > 0 ? 1 : 2)) % 3; switchWeapon(n); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !AUTOTEST) pause(); });
@@ -1302,7 +1369,7 @@ if (IS_TOUCH) {
   addEventListener('touchmove', (e) => {
     for (const t of e.changedTouches) {
       if (t.identifier === joyId) { let dx = t.clientX - jcx, dy = t.clientY - jcy; const d = Math.hypot(dx, dy), m = 50; if (d > m) { dx *= m / d; dy *= m / d; } input.jx = dx / m; input.jy = dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; }
-      if (t.identifier === lookId) { const s = .005 * save.sens; P.yaw -= (t.clientX - lx) * s; P.pitch = clamp(P.pitch - (t.clientY - ly) * s, -1.45, 1.45); lx = t.clientX; ly = t.clientY; }
+      if (t.identifier === lookId) { const s = .005 * save.sens; P.yaw -= (t.clientX - lx) * s; P.pitch = clamp(P.pitch - (t.clientY - ly) * s * (save.inv ? -1 : 1), -1.45, 1.45); lx = t.clientX; ly = t.clientY; }
     }
   }, { passive: false });
   const end = (e) => { for (const t of e.changedTouches) { if (t.identifier === joyId) { joyId = null; input.jx = input.jy = 0; knob.style.transform = ''; } if (t.identifier === lookId) lookId = null; } };
@@ -2133,7 +2200,7 @@ function updateObjective(dt) {
 function updateZoom(dt) {
   const want = state === 'play' && P.alive && WEAPONS[P.w] && WEAPONS[P.w].zoom && (input.zoom || input.tzoom) && P.reloading <= 0 && P.switching <= 0 ? 1 : 0;
   P.zoom = (P.zoom || 0) + (want - (P.zoom || 0)) * Math.min(1, dt * 14);
-  const fov = 74 + ((WEAPONS[P.w] && WEAPONS[P.w].zoom || 20) - 74) * P.zoom;
+  const base = save.fov || 74, fov = base + ((WEAPONS[P.w] && WEAPONS[P.w].zoom || 20) - base) * P.zoom;
   if (Math.abs(camera.fov - fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
   vm.visible = P.zoom < .6; $('#scope').classList.toggle('on', P.zoom > .6);
 }
@@ -2263,7 +2330,7 @@ function updateHud(dt) {
   else if (L.def.timer) { tm.textContent = fmt(L.timer); tm.classList.toggle('urgent', L.timer < 20); } else tm.textContent = fmt(L.time);
   $('#wName').textContent = w.name + (P.reloading > 0 ? ' · перезарядка' : '');
   drawRadar();
-  if (params.has('fps')) { const f = $('#fps'); f.style.display = 'block'; f.textContent = fpsAvg.toFixed(0) + ' fps'; }
+  if (params.has('fps') || save.fps) { const f = $('#fps'); f.style.display = 'block'; f.textContent = fpsAvg.toFixed(0) + ' fps'; }
 }
 function drawRadar() {
   const s = radar.width, c = s / 2, k = s / 150 * 3.6; rctx.clearRect(0, 0, s, s);
@@ -2302,6 +2369,34 @@ const ov = $('#ov'), ovBox = $('#ovBox');
 function showOv(html) { ovBox.innerHTML = html; ov.hidden = false; $('#hud').classList.remove('on'); touchUI.classList.remove('on'); const b = ovBox.querySelector('.btn'); if (b && !IS_TOUCH) b.focus({ preventScroll: true }); }
 function hideOv() { ov.hidden = true; $('#hud').classList.add('on'); touchUI.classList.toggle('on', IS_TOUCH); }
 function starsHtml(n) { return '★'.repeat(n) + '<s>' + '★'.repeat(3 - n) + '</s>'; }
+function settingsScreen(back) {
+  const xs = XH_COLORS.map((c) => `<button data-c="${c}" style="background:${c}" class="${save.xh === c ? 'on' : ''}" aria-label="Колір прицілу ${c}"></button>`).join('');
+  showOv(`<div class="eyebrow">Mgroup Strike</div><h2>Налаштування</h2>
+  <div class="setg">
+    <label>Чутливість миші <output id="oSens">${(+save.sens).toFixed(2)}</output><input type="range" id="sSens" min="0.3" max="2.5" step="0.05" value="${save.sens}"></label>
+    <label>Гучність <output id="oVol">${save.vol}%</output><input type="range" id="sVol" min="0" max="100" step="5" value="${save.vol}"></label>
+    <label>Поле зору <output id="oFov">${save.fov}°</output><input type="range" id="sFov" min="60" max="100" step="1" value="${save.fov}"></label>
+    <label>Графіка <select id="sGfx"><option value="high"${GFX.mode === 'high' ? ' selected' : ''}>Висока</option><option value="normal"${GFX.mode === 'normal' ? ' selected' : ''}>Звичайна</option></select></label>
+    <label>Колір прицілу <span class="xhsw">${xs}</span></label>
+    <label class="chk"><input type="checkbox" id="sInv"${save.inv ? ' checked' : ''}> Інвертувати мишу по вертикалі</label>
+    <label class="chk"><input type="checkbox" id="sLoot"${save.loot !== false ? ' checked' : ''}> Зброя на карті (10 видів)</label>
+    <label class="chk"><input type="checkbox" id="sFps"${save.fps ? ' checked' : ''}> Показувати FPS</label>
+  </div>
+  <p class="small">Зміни зберігаються одразу в цьому браузері.</p>
+  <div class="row"><button class="btn" id="bSetBack">Назад</button><button class="btn ghost" id="bSetReset">Скинути</button></div>`);
+  const save1 = () => { persist(); applySettings(); };
+  $('#sSens').oninput = (e) => { save.sens = +e.target.value; $('#oSens').textContent = save.sens.toFixed(2); save1(); };
+  $('#sVol').oninput = (e) => { save.vol = +e.target.value; $('#oVol').textContent = save.vol + '%'; save1(); };
+  $('#sVol').onchange = () => { audio(); SFX.pick(); };
+  $('#sFov').oninput = (e) => { save.fov = +e.target.value; $('#oFov').textContent = save.fov + '°'; save1(); if (L && !(P.zoom > .05)) { camera.fov = save.fov; camera.updateProjectionMatrix(); renderOnce(); } };
+  $('#sGfx').onchange = (e) => { setGfx(e.target.value); save.gfx = GFX.mode; save1(); };
+  $('#sInv').onchange = (e) => { save.inv = !!e.target.checked; save1(); };
+  $('#sLoot').onchange = (e) => { save.loot = !!e.target.checked; save1(); };
+  $('#sFps').onchange = (e) => { save.fps = !!e.target.checked; save1(); };
+  ovBox.querySelectorAll('.xhsw button').forEach((b) => { b.onclick = () => { save.xh = b.dataset.c; ovBox.querySelectorAll('.xhsw button').forEach((x) => x.classList.toggle('on', x === b)); save1(); }; });
+  $('#bSetReset').onclick = () => { Object.assign(save, SET_DEF); save.loot = true; setGfx(IS_TOUCH ? 'normal' : 'high'); save.gfx = GFX.mode; save1(); if (L) { camera.fov = save.fov; camera.updateProjectionMatrix(); } settingsScreen(back); };
+  $('#bSetBack').onclick = back;
+}
 function menu() {
   mpClose();
   state = 'menu'; if (document.pointerLockElement) document.exitPointerLock();
@@ -2313,16 +2408,12 @@ function menu() {
   ${IS_TOUCH ? `<p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p>`
     : `<div class="keys"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>R</kbd> перезарядка</div><div><kbd>E</kbd> дія (утримуй)</div><div><kbd>C</kbd> присід, <kbd>Shift</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>Q</kbd> зброя, ніж</div><div><kbd>G</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип</div><div><kbd>ПКМ</kbd> приціл снайперки</div><div><kbd>Esc</kbd> пауза</div></div>`}
   <div class="row"><button class="btn" id="bPlay">${save.unlocked > 1 ? 'Продовжити: етап ' + save.unlocked : 'Почати гру'}</button><button class="btn ghost" id="bOnline">Бій онлайн</button>
-  <label class="sens">Чутливість <input type="range" id="sens" min="0.3" max="2.5" step="0.05" value="${save.sens}"></label>
-  <label class="sens"><input type="checkbox" id="loot" ${save.loot !== false ? 'checked' : ''}> Зброя на карті (10 видів)</label>
-  <label class="sens">Графіка <select id="gfx"><option value="high"${GFX.mode === 'high' ? ' selected' : ''}>Висока</option><option value="normal"${GFX.mode === 'normal' ? ' selected' : ''}>Звичайна</option></select></label></div>
+<button class="btn ghost" id="bSettings">Налаштування</button></div>
   <p class="small" style="margin-top:14px">Моделі: KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
   $('#bPlay').onclick = () => briefing(Math.min(save.unlocked, LEVELS.length) - 1);
   $('#bOnline').onclick = () => mpScreen('');
   ovBox.querySelectorAll('.lv').forEach((b) => { b.onclick = () => briefing(+b.dataset.lv); });
-  $('#sens').oninput = (e) => { save.sens = +e.target.value; persist(); };
-  $('#loot').onchange = (e) => { save.loot = !!e.target.checked; persist(); };
-  $('#gfx').onchange = (e) => { setGfx(e.target.value); save.gfx = GFX.mode; persist(); };
+  $('#bSettings').onclick = () => settingsScreen(() => menu());
 }
 function briefing(i) {
   audio(); state = 'brief'; const l = LEVELS[i];
@@ -2345,7 +2436,8 @@ function pause() {
   if (mpOn()) return mpPause();
   state = 'pause'; input.fire = false;
   showOv(`<div class="eyebrow">Пауза</div><h2>${L.def.name}</h2><p>${objectiveText()}</p>
-  <div class="row"><button class="btn" id="bRes">Продовжити</button><button class="btn ghost" id="bRe">Почати етап заново</button><button class="btn ghost" id="bMenu">Меню</button></div>`);
+  <div class="row"><button class="btn" id="bRes">Продовжити</button><button class="btn ghost" id="bRe">Почати етап заново</button><button class="btn ghost" id="bSettings">Налаштування</button><button class="btn ghost" id="bMenu">Меню</button></div>`);
+  $('#bSettings').onclick = () => settingsScreen(() => { state = 'play'; pause(); });
   $('#bRes').onclick = () => { state = 'play'; hideOv(); requestLock(); last = performance.now(); };
   $('#bRe').onclick = () => briefing(L.idx);
   $('#bMenu').onclick = () => menu();
@@ -2439,14 +2531,14 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = Null Crew (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'QA', n: 'Null Crew' };
-const CLIENT_VER = '20261215d'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261215e'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
-const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
+const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
 const mpOn = () => !!(L && L.def.mode === 'mp');
 /* ---------- «Підрив»: rounds, money, buy menu, bomb (the room owns the rules, see worker/strike-worker.js) ---------- */
 const bombOn = () => mpOn() && N.mode === 'bomb' && !!N.round && N.round.phase !== 'warm';
-const SITE = { x: 5.5, z: { A: -7, B: 6 }, r: 2.6 }, PLANT_S = 3, DEFUSE_S = 6, KIT_S = 3.5;
+const SITE = { r: 2.6 }, PLANT_S = 3, DEFUSE_S = 6, KIT_S = 3.5;
 const BUY_LIST = [
   ['Пістолети', ['revolver']], ['Пістолети-кулемети', ['smg2', 'smg', 'mp5']], ['Дробовики', ['sawedoff', 'double', 'shotgun', 'pump590', 'autoshot']],
   ['Гвинтівки', ['ak', 'sniper']], ['Спорядження', ['armor', 'helmet', 'kit', 'frag', 'flash', 'smoke']]];
@@ -2455,7 +2547,7 @@ const GEAR = { armor: 'Бронежилет', helmet: 'Бронежилет і �
 const NADE_MAX = { frag: 1, flash: 2, smoke: 1 };
 const BUY = { open: false };
 const defTeam = () => (N.round && N.round.atk === 'n' ? 'q' : 'n');
-function sitePos(name) { return { x: defTeam() === 'q' ? -SITE.x : SITE.x, z: SITE.z[name] }; }
+function sitePos(name) { const st = (MP_MAPS[N.map] || MP_MAPS.office).site; return { x: defTeam() === 'q' ? -st.x : st.x, z: st[name] }; }
 function canBuyNow() { const r = N.round; return !!r && P.alive && (r.phase === 'buy' || (r.phase === 'live' && serverNow() < (r.buyUntil || 0))); }
 function buyCost(k) { return k === 'helmet' && N.armor >= 100 ? 350 : PRICE[k]; }
 function buyOwned(k) { if (k === 'armor') return N.armor >= 100; if (k === 'helmet') return N.armor >= 100 && N.helmet; if (k === 'kit') return N.kit || N.team !== defTeam(); if (NADE_MAX[k]) return (P.gren[k] || 0) >= NADE_MAX[k]; return GUNS[k] && WEAPONS[GUNS[k].cls === 's' ? 1 : 0].id === k && (GUNS[k].cls === 's' || P.hasPrim !== false); }
@@ -2665,11 +2757,11 @@ function mpSpawnMe(sp, team, keep) {
   updateHpHud(); updateAmmoHud(); N.sendT = 0;
 }
 function mpEnter(sp) {
-  buildLevel(MP_LEVEL); N.players.clear(); N.siteG = null; N.siteAtk = ''; N.act = ''; BUY.open = false; buyRender();
+  buildLevel(mpLevel(N.map)); N.players.clear(); N.siteG = null; N.siteAtk = ''; N.act = ''; BUY.open = false; buyRender();
   N.bombG = N.mode === 'bomb' ? bombMesh() : null; if (N.bombG) levelGroup.add(N.bombG);
   mpSpawnMe(sp, N.team);
   state = 'play'; hideOv(); requestLock(); audio(); last = performance.now();
-  $('#objTitle').textContent = `${isFfa() ? 'Кожен сам за себе' : N.mode === 'bomb' ? 'Підрив' : 'Командний бій'} · кімната ${N.room}`;
+  $('#objTitle').textContent = `${isFfa() ? 'Кожен сам за себе' : N.mode === 'bomb' ? 'Підрив' : 'Командний бій'} · ${(MP_MAPS[N.map] || MP_MAPS.office).name} · кімната ${N.room}`;
   updateHpHud(); updateAmmoHud();
   if (N.mode === 'bomb') { feed('Підрив: раунди до 8 перемог. B: закупівля, E: закласти або знешкодити бомбу'); return; }
   toast(isFfa() ? `Кожен сам за себе: перемагає той, хто першим набере ${N.goal}` : `Ти в команді ${TEAM_NAME[N.team]}`, 2.6);
@@ -2681,7 +2773,7 @@ function mpMsg(m) {
     case 'hello':
       N.id = m.id; N.team = m.team; N.mode = m.mode === 'ffa' ? 'ffa' : 'team'; N.verWarned = false; N.score = m.score; N.goal = m.goal; N.endsAt = m.endsAt; N.skew = m.now - Date.now(); N.phase = m.phase; N.k = 0; N.d = 0;
       try { history.replaceState(null, '', location.pathname + '?room=' + N.room); } catch (e) {}
-      N.round = null; N.bomb = null; N.money = 0; N.armor = 0; N.helmet = false; N.kit = false; N.mode = m.mode === 'ffa' || m.mode === 'bomb' ? m.mode : 'team';
+      N.round = null; N.bomb = null; N.money = 0; N.armor = 0; N.helmet = false; N.kit = false; N.mode = m.mode === 'ffa' || m.mode === 'bomb' ? m.mode : 'team'; N.map = MP_MAPS[m.map] ? m.map : 'office';
       mpEnter(m.sp); m.players.forEach(mpAdd);
       if (m.round) { roundMsg({ r: m.round }); if (m.round.phase !== 'warm') { const me = m.players.find((p) => p.id === N.id); if (me && !me.alive) { P.alive = false; P.hp = 0; updateHpHud(); toast('Раунд уже триває: ти зайдеш у наступному', 3); } else siteMarks(); } else toast('Розминка: раунди почнуться, щойно в обох командах буде хоча б по гравцю', 3.2); }
       if (N.players.size === 0) setTimeout(() => { if (mpOn() && N.players.size === 0) toast('Поки ти сам. Надішли друзям посилання на цю кімнату', 3.5); }, 2500);
@@ -2744,18 +2836,19 @@ function mpMsg(m) {
     case 'full': N.full = true; break;
   }
 }
+function quickRoom(n) { return (N.wantMode === 'ffa' ? 'FFA' : N.wantMode === 'bomb' ? 'BOMB' : 'OPEN') + (N.wantMap === 'office' ? '' : N.wantMap[0].toUpperCase()) + n; }
 function mpConnect(room, quick) {
   mpClose();
   N.room = room; N.closing = false; N.full = false; N.quick = quick || 0; N.phase = 'play';
   const st = $('#mpStatus'); if (st) st.textContent = `Підключення до кімнати ${room}...`;
   let ws;
-  try { ws = new WebSocket(`${NET_URL}/room/${room}?name=${encodeURIComponent(N.name)}&team=${N.want}&mode=${N.wantMode}&ver=${CLIENT_VER}`); }
+  try { ws = new WebSocket(`${NET_URL}/room/${room}?name=${encodeURIComponent(N.name)}&team=${N.want}&mode=${N.wantMode}&map=${N.wantMap}&ver=${CLIENT_VER}`); }
   catch (e) { if (st) st.textContent = 'Не вдалося підключитися до сервера'; return; }
   N.ws = ws;
   ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } mpMsg(m); };
   ws.onclose = () => {
     if (N.ws !== ws) return; N.ws = null;
-    if (N.full) { if (N.quick && N.quick < 6) return mpConnect((N.wantMode === 'ffa' ? 'FFA' : N.wantMode === 'bomb' ? 'BOMB' : 'OPEN') + (N.quick + 1), N.quick + 1); const s2 = $('#mpStatus'); if (s2) s2.textContent = `Кімната ${room} заповнена (10 гравців). Спробуй іншу.`; return; }
+    if (N.full) { if (N.quick && N.quick < 6) return mpConnect(quickRoom(N.quick + 1), N.quick + 1); const s2 = $('#mpStatus'); if (s2) s2.textContent = `Кімната ${room} заповнена (10 гравців). Спробуй іншу.`; return; }
     if (!N.closing) mpLost();
   };
   ws.onerror = () => { const s2 = $('#mpStatus'); if (s2 && state === 'mpmenu') s2.textContent = 'Сервер не відповідає. Перевір інтернет і спробуй ще раз.'; };
@@ -2800,8 +2893,9 @@ function mpPause() {
   <p>${isFfa() ? 'Режим: кожен сам за себе.' : `Ти в команді <b class="${N.team === 'q' ? 'tq' : 'tn'}">${TEAM_NAME[N.team]}</b>.`} Поки це меню відкрите, твій боєць стоїть на місці, тож краще повернутися швидко.</p>
   ${mpBoardHtml()}
   <label class="fld" style="margin-top:12px">Посилання для друзів<input id="mpLink" readonly value="${esc(link)}"></label>
-  <div class="row"><button class="btn" id="bRes">Продовжити</button><button class="btn ghost" id="bCopy">Копіювати посилання</button>${isFfa() ? '' : `<button class="btn ghost" id="bTeam">Перейти в ${TEAM_NAME[other]}</button>`}${N.mode === 'bomb' ? '<button class="btn ghost" id="bRules">Правила</button>' : ''}<button class="btn ghost" id="bLeave">Вийти з бою</button></div>`);
+  <div class="row"><button class="btn" id="bRes">Продовжити</button><button class="btn ghost" id="bCopy">Копіювати посилання</button>${isFfa() ? '' : `<button class="btn ghost" id="bTeam">Перейти в ${TEAM_NAME[other]}</button>`}<button class="btn ghost" id="bSettings">Налаштування</button>${N.mode === 'bomb' ? '<button class="btn ghost" id="bRules">Правила</button>' : ''}<button class="btn ghost" id="bLeave">Вийти з бою</button></div>`);
   if ($('#bRules')) $('#bRules').onclick = () => mpRules(() => mpPause());
+  $('#bSettings').onclick = () => settingsScreen(() => mpPause());
   $('#bRes').onclick = () => { state = 'play'; hideOv(); requestLock(); last = performance.now(); };
   $('#bCopy').onclick = () => { const i = $('#mpLink'); i.select(); try { navigator.clipboard.writeText(link); } catch (e) { document.execCommand('copy'); } $('#bCopy').textContent = 'Скопійовано'; };
   if ($('#bTeam')) $('#bTeam').onclick = () => { mpSend({ t: 'team', team: other }); state = 'play'; hideOv(); requestLock(); last = performance.now(); };
@@ -2851,6 +2945,7 @@ function mpScreen(room) {
   <p><b>Командний бій</b>: <b class="tq">QA</b> проти <b class="tn">Null Crew</b>, перемагає команда, яка першою набере 30 знешкоджень. <b>Кожен сам за себе</b>: усі проти всіх, перемагає той, хто першим набере 20. Бій триває до 8 хвилин, відродження через 3 секунди. <b>Підрив</b>: раунди без відродження, <b class="tn">Null Crew</b> закладають бомбу на точці A або B, <b class="tq">QA</b> захищають; за перемоги й знешкодження нараховуються гроші на закупівлю (клавіша B), після 7 раундів команди міняються сторонами, перемагає та, що першою виграє 8. Режим кімнати обирає той, хто її відкрив.</p>
   <div class="grid2">
     <label class="fld">Зброя на карті<select id="mpLoot"><option value="1">Так, 10 видів</option><option value="0">Ні</option></select></label>
+    <label class="fld">Карта<select id="mpMap">${MP_MAP_IDS.map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</select></label>
     <label class="fld">Режим<select id="mpMode"><option value="team">Командний бій</option><option value="ffa">Кожен сам за себе</option><option value="bomb">Підрив: раунди й закупівля</option></select></label>
     <label class="fld">Нікнейм<input id="mpName" maxlength="16" value="${esc(nm)}" autocomplete="nickname"></label>
     <label class="fld">Команда<select id="mpTeam"><option value="auto">Автоматично, за балансом</option><option value="q">QA</option><option value="n">Null Crew</option></select></label>
@@ -2859,11 +2954,11 @@ function mpScreen(room) {
   <div class="row"><button class="btn" id="bQuick">${room ? 'Увійти в кімнату ' + esc(room) : 'Швидка гра'}</button><button class="btn ghost" id="bJoin">Увійти за кодом</button><button class="btn ghost" id="bNew">Нова кімната для друзів</button><button class="btn ghost" id="bRules">Правила «Підриву»</button><button class="btn ghost" id="bBack">Назад</button></div>
   <div class="status" id="mpStatus" role="status" aria-live="polite"></div>
   <p class="small">Нова кімната дає посилання, яке можна надіслати друзям. Швидка гра з'єднує з відкритою кімнатою для всіх.</p>`);
-  $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpLoot').value = save.loot === false ? '0' : '1';
+  $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpMap').value = MP_MAPS[save.map] ? save.map : 'office'; $('#mpLoot').value = save.loot === false ? '0' : '1';
   const syncMode = () => { $('#mpTeam').disabled = $('#mpMode').value === 'ffa'; }; $('#mpMode').onchange = syncMode; syncMode();
-  const read = () => { N.name = ($('#mpName').value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || nm; N.want = $('#mpTeam').value; N.wantMode = ['ffa', 'bomb'].includes($('#mpMode').value) ? $('#mpMode').value : 'team'; save.mode = N.wantMode; save.loot = $('#mpLoot').value === '1'; save.nick = N.name; save.team = N.want; persist(); audio(); };
+  const read = () => { N.name = ($('#mpName').value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || nm; N.want = $('#mpTeam').value; N.wantMode = ['ffa', 'bomb'].includes($('#mpMode').value) ? $('#mpMode').value : 'team'; N.wantMap = MP_MAPS[$('#mpMap').value] ? $('#mpMap').value : 'office'; save.map = N.wantMap; save.mode = N.wantMode; save.loot = $('#mpLoot').value === '1'; save.nick = N.name; save.team = N.want; persist(); audio(); };
   const code = () => ($('#mpRoom').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  $('#bQuick').onclick = () => { read(); if (room) mpConnect(room); else mpConnect(N.wantMode === 'ffa' ? 'FFA1' : N.wantMode === 'bomb' ? 'BOMB1' : 'OPEN1', 1); };
+  $('#bQuick').onclick = () => { read(); if (room) mpConnect(room); else mpConnect(quickRoom(1), 1); };
   $('#bJoin').onclick = () => { read(); const c = code(); if (c.length < 3) { $('#mpStatus').textContent = 'Введи код кімнати: від 3 до 8 латинських літер або цифр'; return; } mpConnect(c); };
   $('#bNew').onclick = () => { read(); const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[Math.random() * A.length | 0]; mpConnect(c); };
   $('#bRules').onclick = () => { read(); mpRules(() => mpScreen(room)); };
