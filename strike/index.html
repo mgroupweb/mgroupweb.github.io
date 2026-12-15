@@ -1067,6 +1067,26 @@ function rayBox(o, d, b, maxT) {
   if (Math.abs(d.z) < 1e-9) { if (o.z < b.minz || o.z > b.maxz) return -1; } else { t1 = (b.minz - o.z) / d.z; t2 = (b.maxz - o.z) / d.z; if (t1 > t2) { tt = t1; t1 = t2; t2 = tt; } if (t1 > tmin) tmin = t1; if (t2 < tmax) tmax = t2; if (tmin > tmax) return -1; }
   return tmin;
 }
+// bullets go through soft or thin things (and the very corner of a wall), losing damage on the way
+const PEN = { fabric: [2.6, .08, .15], plant: [1.6, .05, .1], wood: [1.3, .2, .35], thin: [.7, .35, .6], car: [2.4, .3, .25], rack: [1.6, .3, .3], wall: [.4, .35, .8] };
+const ptO = new V3();
+function rayExit(o, d, b) { // where a ray that is inside (or entering) a box leaves it
+  let t = 1e9; const ax = (oo, dd, mn, mx) => { if (Math.abs(dd) < 1e-9) return; t = Math.min(t, Math.max((mn - oo) / dd, (mx - oo) / dd)); };
+  ax(o.x, d.x, b.minx, b.maxx); ax(o.y, d.y, 0, b.h); ax(o.z, d.z, b.minz, b.maxz); return t;
+}
+function shotTrace(o, d, maxT) { // {wr: where the bullet stops, pens: [{t, mult, pin, pout}]}
+  const pens = []; let mult = 1, start = 0, wr = null; ptO.copy(o);
+  for (let k = 0; k < 4; k++) {
+    const r = rayWorld(ptO, d, maxT - start), hit = r.hit, pe = hit && typeof hit === 'object' && PEN[hit.mat];
+    wr = { t: r.t + start, hit }; if (!pe) break;
+    const tin = wr.t, tex = start + rayExit(ptO, d, hit), thick = tex - tin; if (thick > pe[0]) break;
+    const m2 = mult * (1 - pe[1] - pe[2] * thick); if (m2 < .15) break; mult = m2;
+    pens.push({ t: tin, mult, pin: o.clone().addScaledVector(d, tin), pout: o.clone().addScaledVector(d, tex) });
+    start = tex + .02; ptO.copy(o).addScaledVector(d, start);
+  }
+  return { wr, pens };
+}
+const penMul = (tr, x) => { let m = 1; for (const q of tr.pens) if (q.t < x) m = q.mult; return m; };
 // returns {t, box|null, normal-ish}
 function rayWorld(o, d, maxT, glass) {
   let best = maxT, hit = null;
@@ -1728,7 +1748,7 @@ function placeLogos(map, W, H, wx, wz, wallH) {
   const signs = [], sofas = [], cabs = [], bigPlants = [], pend = [];
   const sd = dimsBy('sofa', 'x', 2.0), cd = dimsBy('cabinet', 'y', 1.05), bd = dimsBy('plant_big', 'y', 1.45), ld = dimsBy('lamp_pend', 'x', .5);
   const block = (sp, cx, cz, along, depth, h) => {
-    const ax = sp.nx !== 0; solids.push({ minx: cx - (ax ? depth : along) / 2, maxx: cx + (ax ? depth : along) / 2, minz: cz - (ax ? along : depth) / 2, maxz: cz + (ax ? along : depth) / 2, h });
+    const ax = sp.nx !== 0, bx = { minx: cx - (ax ? depth : along) / 2, maxx: cx + (ax ? depth : along) / 2, minz: cz - (ax ? along : depth) / 2, maxz: cz + (ax ? along : depth) / 2, h }; solids.push(bx); return bx;
   };
   spots.forEach((sp, i) => {
     const kind = i % 3, rot = Math.atan2(sp.nx, sp.nz);
@@ -1736,13 +1756,13 @@ function placeLogos(map, W, H, wx, wz, wallH) {
     sp.cells.forEach(([r, c]) => { L.walk[r * W + c] = 0; });
     if (kind === 1) {
       const cx = sp.x + sp.nx * (sd.d / 2 + .04), cz = sp.z + sp.nz * (sd.d / 2 + .04);
-      sofas.push({ x: cx, z: cz, w: sd.w, h: sd.h, d: sd.d, rot }); block(sp, cx, cz, sd.w, sd.d, .5);
+      sofas.push({ x: cx, z: cz, w: sd.w, h: sd.h, d: sd.d, rot }); block(sp, cx, cz, sd.w, sd.d, .5).mat = 'fabric';
       pend.push({ x: sp.x + sp.nx * 1.6, z: sp.z + sp.nz * 1.6, y: wallH - ld.h - .5, w: ld.w, h: ld.h, d: ld.d, rot: 0 });
     } else {
       const fx = sp.a[0] + sp.nx * .5, fz = sp.a[1] + sp.nz * .5, gx = sp.b[0] + sp.nx * .5, gz = sp.b[1] + sp.nz * .5;
       const cx = fx + sp.nx * (cd.d / 2 + .03), cz = fz + sp.nz * (cd.d / 2 + .03);
-      cabs.push({ x: cx, z: cz, w: cd.w, h: cd.h, d: cd.d, rot }); block(sp, cx, cz, cd.w, cd.d, cd.h);
-      const px = gx + sp.nx * .4, pz = gz + sp.nz * .4; bigPlants.push({ x: px, z: pz, w: bd.w, h: bd.h, d: bd.d, rot: i }); block(sp, px, pz, .5, .5, 1.1);
+      cabs.push({ x: cx, z: cz, w: cd.w, h: cd.h, d: cd.d, rot }); block(sp, cx, cz, cd.w, cd.d, cd.h).mat = 'wood';
+      const px = gx + sp.nx * .4, pz = gz + sp.nz * .4; bigPlants.push({ x: px, z: pz, w: bd.w, h: bd.h, d: bd.d, rot: i }); block(sp, px, pz, .5, .5, 1.1).mat = 'plant';
     }
   });
   instances('sofa', sofas); instances('cabinet', cabs); instances('plant_big', bigPlants); instances('lamp_pend', pend);
@@ -1809,7 +1829,7 @@ function industrialProps(map, addSolid, th) {
   const R = seededRnd(map.length * 131 + map[0].length);
   // pallet racking: blue uprights, orange beams on three levels, pallets with boxes
   rects(map, 's').forEach((q) => {
-    const b = addSolid(q.c, q.r, q.w, q.h, 4.6, .06), w = b.maxx - b.minx, d = b.maxz - b.minz, cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2, alongX = w >= d, len = Math.max(w, d), dep = Math.min(w, d);
+    const b = addSolid(q.c, q.r, q.w, q.h, 4.6, .06); b.mat = 'rack'; const w = b.maxx - b.minx, d = b.maxz - b.minz, cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2, alongX = w >= d, len = Math.max(w, d), dep = Math.min(w, d);
     const P2 = (a, o) => alongX ? [cx + a, cz + o] : [cx + o, cz + a];
     const bays = Math.max(1, Math.round(len / 2.6)), bl = len / bays;
     for (let i = 0; i <= bays; i++) for (const o of [-dep / 2 + .05, dep / 2 - .05]) { const [x, z] = P2(-len / 2 + i * bl, o); box('up', .09, 4.6, .09, x, 0, z); }
@@ -1831,7 +1851,7 @@ function industrialProps(map, addSolid, th) {
   const paints = ['carA', 'carB', 'carC', 'carD'];
   const cars = [], COVERS = [0xffffff, 0xdfe6f5, 0xf2e4c8, 0xd2e2cf, 0xbccbec, 0x8a8f99, 0xeed3c6]; // multiplied up: the scanned cover itself is dark grey
   rects(map, 'q').forEach((q, i) => {
-    const van = Math.max(q.w, q.h) >= 5, b = addSolid(q.c, q.r, q.w, q.h, van ? 2.2 : 1.5, .12), w = b.maxx - b.minx, d = b.maxz - b.minz, cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2, alongX = w >= d, len = Math.max(w, d), wid = Math.min(w, d);
+    const van = Math.max(q.w, q.h) >= 5, b = addSolid(q.c, q.r, q.w, q.h, van ? 2.2 : 1.5, .12); b.mat = 'car'; const w = b.maxx - b.minx, d = b.maxz - b.minz, cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2, alongX = w >= d, len = Math.max(w, d), wid = Math.min(w, d);
     const P2 = (a, o) => alongX ? [cx + a, cz + o] : [cx + o, cz + a], B = (key, l, h, ww, a, y, o) => { const [x, z] = P2(a, o); box(key, alongX ? l : ww, h, alongX ? ww : l, x, y, z); };
     const paint = van ? 'carW' : paints[(i * 7 + q.c) % paints.length];
     if (!van && MODELS.ccar) { // real car under a dust cover, tinted per bay
@@ -1949,7 +1969,7 @@ function buildLevel(idx) {
     if (!list.length) return; const geos = list.map((b) => { const g = boxGeo(b.maxx - b.minx, b.h, b.maxz - b.minz, scale); g.translate((b.minx + b.maxx) / 2, b.h / 2, (b.minz + b.maxz) / 2); return g; });
     const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), mat); m.castShadow = true; m.receiveShadow = true; m.userData.ownGeo = true; levelGroup.add(m); geos.forEach((g) => g.dispose());
   };
-  mergeBoxes(rects(map, '#').map((q) => addSolid(q.c, q.r, q.w, q.h, th.wallH, 0)), surfMat(th.wall, th.wallTint, null, { metalness: th.wall === 'corrugated_iron' ? .35 : 0 }), 2.5);
+  mergeBoxes(rects(map, '#').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, th.wallH, 0); b.mat = 'wall'; return b; }), surfMat(th.wall, th.wallTint, null, { metalness: th.wall === 'corrugated_iron' ? .35 : 0 }), 2.5);
   { const rf = new THREE.MeshStandardMaterial({ map: RACK_TEX, emissiveMap: RACK_EMI, emissive: 0xffffff, emissiveIntensity: 1.4, roughness: .55, metalness: .45 }), rs = new THREE.MeshStandardMaterial({ map: TEX.metal_plate, color: 0x2a2f3a, roughness: .5, metalness: .6 });
     const list = rects(map, 'r').map((q) => addSolid(q.c, q.r, q.w, q.h, 2.2, .06));
     mergeBoxes(list, rs, 1);
@@ -1966,17 +1986,17 @@ function buildLevel(idx) {
       const geos = fr.map((b) => { const g = new THREE.BoxGeometry(b.maxx - b.minx, b.h, b.maxz - b.minz); g.translate((b.minx + b.maxx) / 2, b.y + b.h / 2, (b.minz + b.maxz) / 2); return g; });
       const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: .35, metalness: .8 })); m.userData.ownGeo = true; levelGroup.add(m); geos.forEach((g) => g.dispose()); } }
   if (th.ceil) decorInterior(map, W, H, wx, wz, th, def);
-  mergeBoxes(rects(map, 'l').map((q) => addSolid(q.c, q.r, q.w, q.h, 1.1, .1)), new THREE.MeshStandardMaterial({ map: metalT, color: 0x9aa6c0, roughness: .6, metalness: .5 }), 1.5);
+  mergeBoxes(rects(map, 'l').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, 1.1, .1); b.mat = 'thin'; return b; }), new THREE.MeshStandardMaterial({ map: metalT, color: 0x9aa6c0, roughness: .6, metalness: .5 }), 1.5);
   mergeBoxes(rects(map, 'v').map((q) => addSolid(q.c, q.r, q.w, q.h, 1.6, .05)), new THREE.MeshStandardMaterial({ map: metalT, color: 0xc0c6d4, roughness: .5, metalness: .6 }), 1);
   industrialProps(map, addSolid, th);
   // models
   const crates = [], barrels = [], desks = [];
-  rects(map, 'd').forEach((q) => { const b = addSolid(q.c, q.r, q.w, q.h, .78, .05); const rot = q.h > q.w ? Math.PI / 2 : 0; const lw = Math.max(q.w, q.h), ld = Math.min(q.w, q.h); const n = Math.max(1, Math.round(lw / 1.6)); for (let k = 0; k < n; k++) { const t = (k + .5) / n - .5; desks.push({ x: (b.minx + b.maxx) / 2 + (rot ? 0 : t * lw), z: (b.minz + b.maxz) / 2 + (rot ? t * lw : 0), w: lw / n - .08, h: .78, d: ld - .1, rot }); } });
+  rects(map, 'd').forEach((q) => { const b = addSolid(q.c, q.r, q.w, q.h, .78, .05); b.mat = 'wood'; const rot = q.h > q.w ? Math.PI / 2 : 0; const lw = Math.max(q.w, q.h), ld = Math.min(q.w, q.h); const n = Math.max(1, Math.round(lw / 1.6)); for (let k = 0; k < n; k++) { const t = (k + .5) / n - .5; desks.push({ x: (b.minx + b.maxx) / 2 + (rot ? 0 : t * lw), z: (b.minz + b.maxz) / 2 + (rot ? t * lw : 0), w: lw / n - .08, h: .78, d: ld - .1, rot }); } });
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const ch = map[r][c], x = wx(c), z = wz(r);
     if (ch === 'c') { addSolid(c, r, 1, 1, 1, .02).mat = 'wood'; crates.push({ x, z, w: .96, h: 1, d: .96, rot: (r * 7 + c) % 4 * Math.PI / 2 }); }
     else if (ch === 'C') { addSolid(c, r, 1, 1, 2, .02).mat = 'wood'; crates.push({ x, z, w: .96, h: 1, d: .96, rot: 0 }, { x, z, w: .9, h: .95, d: .9, rot: Math.PI / 2, y: 1 }); }
-    else if (ch === 'b') { addSolid(c, r, 1, 1, 1.05, .15); barrels.push({ x, z, w: .7, h: 1.05, d: .7, rot: c }); }
+    else if (ch === 'b') { addSolid(c, r, 1, 1, 1.05, .15).mat = 'thin'; barrels.push({ x, z, w: .7, h: 1.05, d: .7, rot: c }); }
     else if (ch === 'P') { P.pos.set(x, 0, z); }
     else if (ch === 'T' || ch === 'U') { L.tsp = L.tsp || { q: [], n: [] }; L.tsp[ch === 'T' ? 'q' : 'n'].push({ x, z }); }
     else if (ch === 'e' || ch === 'k') { L.botSpawns = L.botSpawns || []; L.botSpawns.push({ x, z, boss: ch === 'k' }); }
@@ -2125,11 +2145,12 @@ function fireWeapon() {
   for (let pi = 0; pi < nP; pi++) {
     const spd = (w.zoom && P.zoom > .8) ? sp * .15 : sp, ang = Math.random() * Math.PI * 2, rad = nP > 1 ? Math.sqrt(Math.random()) * spd : Math.random() * spd;
     shotD.copy(aimD).addScaledVector(right, Math.cos(ang) * rad).addScaledVector(up, Math.sin(ang) * rad).normalize();
-    const wr = rayWorld(shotO, shotD, 120); let best = wr.t, hitBot = null, head = false, hitRp = null;
+    const tr = shotTrace(shotO, shotD, 120), wr = tr.wr; let best = wr.t, hitBot = null, head = false, hitRp = null;
     for (const b of L.bots) { if (b.dead) continue; const h = rayBot(shotO, shotD, b, best); if (h) { best = h.t; hitBot = b; head = h.head; } }
     if (mpOn()) for (const rp of N.players.values()) { if (!rp.alive || !foe(rp) || !rp.unit || !rp.unit.o.visible) continue; const h = rayBot(shotO, shotD, rp, best); if (h) { best = h.t; hitRp = rp; hitBot = null; head = h.head; } }
     hitP.copy(shotO).addScaledVector(shotD, best); if (!firstHit) firstHit = hitP.clone();
-    const fall = w.range ? clamp(1.3 - best / w.range, .12, 1) : 1, dmg = w.dmg * (head ? w.head : 1) * fall;
+    const fall = w.range ? clamp(1.3 - best / w.range, .12, 1) : 1, dmg = w.dmg * (head ? w.head : 1) * fall * penMul(tr, best);
+    if (pi < 4) for (const q of tr.pens) if (q.t < best) { spark(q.pin, .12, 0xd8c8a8); spark(q.pout, .1, 0xd8c8a8); } // splinters / fluff where it went through
     if (!mzP) mzP = w.vm.userData.muzzle.getWorldPosition(new V3());
     if (pi < 4 || hitBot || hitRp) tracer(mzP, hitP);
     if (hitBot) { const e = hitsB.get(hitBot) || { d: 0, head: false }; e.d += dmg; e.head = e.head || head; hitsB.set(hitBot, e); spark(hitP, .25, head ? 0xff6070 : 0x9fe8ff); }
@@ -2856,7 +2877,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = Null Crew (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'QA', n: 'Null Crew' };
-const CLIENT_VER = '20261215k'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261215l'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -3565,7 +3586,7 @@ window.__strike = {
   show(kind, anim, dist, yaw) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
     const u = makeUnit(kind), d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
     levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
-  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, get NB() { return NB; }
+  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, get NB() { return NB; }
 };
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),
