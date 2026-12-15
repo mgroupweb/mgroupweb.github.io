@@ -18,6 +18,16 @@ CC-BY files are credited below and in the game menu. Textures were downscaled to
 | `models/ak47.glb` | "Ak47", Poly Pizza: https://poly.pizza/m/5HaOYIsAtE | AdamKokrito | CC-BY 3.0 |
 | `models/fps_akm.glb` | "Fps Rig AKM", Poly Pizza: https://poly.pizza/m/U6l6wjxFhC | J-Toastie | CC-BY 3.0 |
 | `models/fps_glock.glb` | "Fps Rig" (Glock 19), Poly Pizza: https://poly.pizza/m/uxko5LkGia | J-Toastie | CC-BY 3.0 |
+| `models/w_shotgun.glb` | "Shotgun", Poly Pizza: https://poly.pizza/m/TyWl27dUz6 | Quaternius | CC0 1.0 |
+| `models/w_sawedoff.glb` | "Shotgun Sawed Off", Poly Pizza: https://poly.pizza/m/29FXKu7G91 | Quaternius | CC0 1.0 |
+| `models/w_shortstock.glb` | "Shotgun Short Stock", Poly Pizza: https://poly.pizza/m/MHv3uOV6ja | Quaternius | CC0 1.0 |
+| `models/w_double.glb` | "Shotgun Double Barrel", Poly Pizza: https://poly.pizza/m/k0fA37Awl8 | CreativeTrio | CC0 1.0 |
+| `models/w_pump590.glb` | "Mossberg 590A1", Poly Pizza: https://poly.pizza/m/eAh1oHY32T | J-Toastie | CC-BY 3.0 |
+| `models/w_sniper.glb` | "Sniper Rifle", Poly Pizza: https://poly.pizza/m/i65hEldsw6 | Quaternius | CC0 1.0 |
+| `models/w_smg.glb` | "Smg", Poly Pizza: https://poly.pizza/m/HIlxGx1pPH | Quaternius | CC0 1.0 |
+| `models/w_smg2.glb` | "Submachine Gun", Poly Pizza: https://poly.pizza/m/nsP3JukU73 | Quaternius | CC0 1.0 |
+| `models/w_mp5.glb` | "Mp5", Poly Pizza: https://poly.pizza/m/q73J0Y8eko | AdamKokrito | CC-BY 3.0 |
+| `models/w_revolver.glb` | "Revolver", Poly Pizza: https://poly.pizza/m/XrnLUz6kQj | Quaternius | CC0 1.0 |
 | `models/wooden_crate_01/*` | https://polyhaven.com/a/wooden_crate_01 | Poly Haven | CC0 1.0 |
 | `models/barrel_03/*` | https://polyhaven.com/a/barrel_03 | Poly Haven | CC0 1.0 |
 | `models/metal_office_desk/*` | https://polyhaven.com/a/metal_office_desk | Poly Haven | CC0 1.0 |
