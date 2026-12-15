@@ -120,7 +120,11 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 .setg input[type=range]{width:100%;accent-color:var(--cyan)}.setg output{color:#e9fbff;font-weight:700}
 .setg select{font:inherit;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.06);color:inherit;border:1px solid var(--line)}
 .xhsw{display:flex;gap:8px}.xhsw button{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer}.xhsw button.on{outline:2px solid #fff;outline-offset:2px}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--deep);z-index:9;font-weight:700;color:var(--cyan)}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#16204a,var(--deep) 70%);z-index:9;color:#e9fbff}
+.ldbox{width:min(440px,86vw)}.ldlogo{font-weight:800;letter-spacing:.18em;font-size:22px;color:var(--cyan);margin-bottom:18px}
+.ldbar{height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}.ldbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6f6cf0,var(--cyan));transition:width .2s}
+.ldrow{display:flex;justify-content:space-between;gap:12px;margin:10px 0 16px;font-size:13px;opacity:.85}.ldrow b{color:var(--cyan)}
+#ldGroups{list-style:none;margin:0;padding:0;font-size:13px;display:grid;gap:6px}#ldGroups li{display:flex;justify-content:space-between;opacity:.55}#ldGroups li.on{opacity:1}#ldGroups li.ok{opacity:.8;color:#8ff0c0}
 #touch{position:fixed;inset:0;z-index:3;display:none;pointer-events:none}
 #touch.on{display:block}
 #joy{position:absolute;left:22px;bottom:22px;width:130px;height:130px;border-radius:50%;border:2px solid var(--line);background:rgba(13,17,36,.35);pointer-events:auto}
@@ -191,7 +195,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 
 <div class="ov" id="ov" hidden><div class="box" id="ovBox"></div></div>
 <div id="rotate">Поверни телефон горизонтально, щоб грати</div>
-<div id="loading">Завантаження Mgroup Strike...</div>
+<div id="loading"><div class="ldbox"><div class="ldlogo">MGROUP STRIKE</div><div class="ldbar"><i id="ldFill"></i></div><div class="ldrow"><span id="ldNow">Підготовка...</span><b id="ldPct">0%</b></div><ul id="ldGroups"></ul></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -216,7 +220,7 @@ const IS_TOUCH = matchMedia('(pointer:coarse)').matches;
 const SAVE_KEY = 'mgroup-strike-v1';
 const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; } })();
 save.unlocked = save.unlocked || 1; save.stars = save.stars || {}; save.sens = save.sens || 1;
-const SET_DEF = { sens: 1, vol: 100, fov: 74, inv: false, xh: '#e9fbff', fps: false };
+const SET_DEF = { sens: 1, vol: 100, fov: 74, inv: false, xh: '#e9fbff', fps: false, voice: true };
 for (const k in SET_DEF) if (save[k] === undefined) save[k] = SET_DEF[k];
 const XH_COLORS = ['#e9fbff', '#40d0ff', '#3dff8f', '#ffe14b', '#ff4d5e', '#ff6bd6'];
 function applySettings() {
@@ -842,16 +846,38 @@ function loadTex(name) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.encoding = THREE.sRGBEncoding;
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); into[name] = t; res();
   }, undefined, () => { console.warn('texture missing', file); res(); }));
-  return Promise.all([one(name, true, TEX), one(name + '_nor', false, TEXN), one(name + '_rough', false, TEXR)]);
+  return ldTask('tex', LD_NAME[name] || name, () => Promise.all([one(name, true, TEX), one(name + '_nor', false, TEXN), one(name + '_rough', false, TEXR)]));
 }
 function surfMat(name, color, rep, extra) { // PBR surface: colour, normal and roughness maps share one repeat
   const cl = (t) => { if (!t) return null; const c = t.clone(); c.needsUpdate = true; if (rep) c.repeat.set(rep[0], rep[1]); return c; };
   return new THREE.MeshStandardMaterial(Object.assign({ map: cl(TEX[name]), normalMap: cl(TEXN[name]), roughnessMap: cl(TEXR[name]), color, roughness: 1, metalness: 0, envMapIntensity: .35, normalScale: new THREE.Vector2(.9, .9) }, extra || {}));
 }
+const LD = { tasks: [], groups: {}, order: ['tex', 'ppl', 'gun', 'prop', 'snd'] }, LD_G = { tex: 'Текстури поверхонь', ppl: 'Бійці та персонажі', gun: 'Зброя', prop: 'Меблі та предмети', snd: 'Звуки та озвучка' };
+const LD_NAME = { smooth_concrete_floor: 'бетонна підлога', interior_tiles: 'плитка', plastered_wall: 'штукатурка', metal_plate: 'металеві плити', corrugated_iron: 'профнастил', asphalt_02: 'асфальт', dirty_carpet: 'ковролін',
+  rb_mil01: 'боєць Null Crew', rb_mil04: 'Kernel Panic', rb_pol01: 'боєць QA', rb_biz01: 'оператор Null Crew', rb_bizf01: 'Мія', suit: 'оператор у костюмі', woman: 'Мія (запасна модель)', fighter: 'боєць (запасна модель)',
+  glock: 'пістолет', ak47: 'автомат', fps_akm: 'руки з автоматом', fps_glock: 'руки з пістолетом', lamp_fluo: 'лампи', lamp_pend: 'світильники', plant_big: 'велика рослина', plant_small: 'мала рослина', sofa: 'диван', cabinet: 'шафа', crate: 'ящики', barrel: 'бочки', ccar: 'машини на паркінгу', desk: 'столи', logo: 'логотипи на стінах' };
+function ldGroup(key) { return /^(rb_|suit|woman|fighter)/.test(key) ? 'ppl' : /^(glock|ak47|fps_|w_)/.test(key) ? 'gun' : 'prop'; }
+function ldTask(group, label, start) { // start(t) -> promise; t.f = 0..1 for byte progress
+  const t = { group, label, f: 0 }; LD.tasks.push(t); const g = LD.groups[group] || (LD.groups[group] = { n: 0, d: 0 }); g.n++;
+  const fin = (v) => { t.f = 1; t.done = true; g.d++; ldRender(); return v; };
+  return start(t).then(fin, (e) => { fin(); throw e; });
+}
+let ldRaf = 0;
+function ldRender() {
+  if (ldRaf) return; ldRaf = requestAnimationFrame(() => {
+    ldRaf = 0; const el = document.getElementById('ldFill'); if (!el) return;
+    const n = LD.tasks.length || 1, sum = LD.tasks.reduce((a, t) => a + t.f, 0), pct = Math.min(100, Math.round(sum / n * 100));
+    el.style.width = pct + '%'; document.getElementById('ldPct').textContent = pct + '%';
+    const cur = LD.tasks.find((t) => !t.done && t.f > 0) || LD.tasks.find((t) => !t.done);
+    document.getElementById('ldNow').textContent = cur ? `${LD_G[cur.group]}: ${cur.label}` : 'Будуємо рівень...';
+    document.getElementById('ldGroups').innerHTML = LD.order.filter((k) => LD.groups[k]).map((k) => { const g = LD.groups[k], ok = g.d >= g.n;
+      return `<li class="${ok ? 'ok' : cur && cur.group === k ? 'on' : ''}"><span>${ok ? '✓ ' : ''}${LD_G[k]}</span><span>${g.d}/${g.n}</span></li>`; }).join('');
+  });
+}
 const gltfLoader = new THREE.GLTFLoader();
 const MODELS = {};
-function loadModel(key, url) {
-  return new Promise((res, rej) => gltfLoader.load(url, (g) => { MODELS[key] = g; res(); }, undefined, rej));
+function loadModel(key, url, label) {
+  return ldTask(ldGroup(key), label || LD_NAME[key] || key, (t) => new Promise((res, rej) => gltfLoader.load(url, (g) => { MODELS[key] = g; res(); }, (e) => { if (e && e.total) { t.f = Math.min(.99, e.loaded / e.total); ldRender(); } }, rej)));
 }
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
@@ -910,6 +936,7 @@ function audio() {
       noiseBuf = AC.createBuffer(1, AC.sampleRate * .5, AC.sampleRate);
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { AC = null; }
+    loadSounds();
   }
   if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
   return AC;
@@ -957,9 +984,30 @@ function sfxTone(freq, dur, vol, type, slide) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .02);
 }
+// recorded sounds (CC0, see assets/CREDITS.md): gun shots + announcer lines; the synth below stays as the fallback
+const SND = {}, SNDRAW = {}, SND_KEYS = ['rifle', 'pistol', 'smg', 'shotgun', 'sniper', 'revolver',
+  'v_round_1', 'v_round_2', 'v_round_3', 'v_round_4', 'v_round_5', 'v_final_round', 'v_fight', 'v_you_win', 'v_you_lose', 'v_tie', 'v_multi_kill', 'v_game_over', 'v_winner', 'v_prepare'];
+function loadSounds() {
+  if (!AC || AUTOTEST) return;
+  for (const k of SND_KEYS) if (SND[k] === undefined) {
+    SND[k] = 0; (SNDRAW[k] ? Promise.resolve(SNDRAW[k]) : fetch('assets/sfx/' + k + '.m4a').then((r) => r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then((buf) => { SND[k] = buf; }).catch(() => { SND[k] = null; });
+  }
+}
+function sfxPlay(k, vol, pan, rate, lp) {
+  const b = SND[k]; if (!AC || AUTOTEST || !b || !b.duration) return false;
+  const src = AC.createBufferSource(); src.buffer = b; src.playbackRate.value = rate || .95 + Math.random() * .1;
+  let node = src; if (lp && lp < 20000) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; node.connect(f); node = f; }
+  if (pan && AC.createStereoPanner) { const pn = AC.createStereoPanner(); pn.pan.value = clamp(pan, -1, 1); node.connect(pn); node = pn; }
+  const g = AC.createGain(); g.gain.value = vol; node.connect(g); g.connect(master); src.start(); return true;
+}
+let voiceT = 0;
+function voice(k) { // announcer: one line at a time, can be switched off in the settings
+  if (save.voice === false || performance.now() < voiceT) return; if (sfxPlay('v_' + k, 1, 0, 1)) voiceT = performance.now() + SND['v_' + k].duration * 1000 + 150;
+}
+const GUN_SFX = (code) => { const g = GUNS[GUN_CODES[code]]; return g && g.sfx && g.sfx !== 'knife' ? g.sfx : 'rifle'; };
 const SFX = {
-  rifle() { sfxNoise(.5, 2600, .16); sfxTone(140, .09, .35, 'sine', 45); },
-  pistol() { sfxNoise(.45, 3200, .12); sfxTone(220, .07, .25, 'sine', 70); },
+  rifle() { if (sfxPlay('rifle', .75)) return; sfxNoise(.5, 2600, .16); sfxTone(140, .09, .35, 'sine', 45); },
+  pistol() { if (sfxPlay('pistol', .7)) return; sfxNoise(.45, 3200, .12); sfxTone(220, .07, .25, 'sine', 70); },
   knife() { sfxNoise(.22, 5200, .08); sfxTone(900, .05, .07, 'triangle', 380); },
   stab() { sfxNoise(.3, 900, .1); sfxTone(160, .06, .2, 'sine', 80); },
   toss() { sfxNoise(.14, 1400, .12); },
@@ -968,11 +1016,13 @@ const SFX = {
   bang(d) { const v = clamp(1 - d / 50, .15, 1); sfxNoise(.85 * v, 3200, .3); },
   ring(k) { sfxTone(3300, 1.2 + k, .05 + k * .03, 'sine', 3150); },
   smoke() { sfxNoise(.22, 4200, 1.4); },
-  shotgun() { sfxNoise(.75, 1500, .32); sfxTone(85, .16, .5, 'sine', 35); setTimeout(() => sfxNoise(.12, 2200, .06), 380); },
-  sniper() { sfxNoise(.8, 2000, .45); sfxTone(70, .22, .55, 'sine', 30); },
-  smg() { sfxNoise(.38, 3400, .09); sfxTone(180, .05, .22, 'sine', 70); },
-  revolver() { sfxNoise(.6, 2400, .22); sfxTone(120, .1, .4, 'sine', 40); },
-  bot(dist, pan) { const v = Math.max(.04, .32 - dist / 120); sfxNoise(v, 1500, .14, pan); sfxTone(520, .05, v * .4, 'square', 260); },
+  shotgun() { if (sfxPlay('shotgun', .85)) { setTimeout(() => sfxNoise(.12, 2200, .06), 380); return; } sfxNoise(.75, 1500, .32); sfxTone(85, .16, .5, 'sine', 35); setTimeout(() => sfxNoise(.12, 2200, .06), 380); },
+  sniper() { if (sfxPlay('sniper', .9)) return; sfxNoise(.8, 2000, .45); sfxTone(70, .22, .55, 'sine', 30); },
+  smg() { if (sfxPlay('smg', .6)) return; sfxNoise(.38, 3400, .09); sfxTone(180, .05, .22, 'sine', 70); },
+  revolver() { if (sfxPlay('revolver', .8)) return; sfxNoise(.6, 2400, .22); sfxTone(120, .1, .4, 'sine', 40); },
+  bot(dist, pan, code) { // someone else's shot: quieter and duller with distance
+    if (sfxPlay(GUN_SFX(code | 0), clamp(.62 - dist / 70, .05, .62), pan, 0, clamp(16000 - dist * 420, 1400, 16000))) return;
+    const v = Math.max(.04, .32 - dist / 120); sfxNoise(v, 1500, .14, pan); sfxTone(520, .05, v * .4, 'square', 260); },
   empty() { sfxTone(1800, .03, .15, 'square'); },
   jump() { sfxNoise(.12, 900, .06); },
   land() { sfxNoise(.22, 500, .09); sfxTone(90, .06, .18, 'sine', 50); },
@@ -1155,7 +1205,7 @@ function humanTick(r, dt) {
   r.hitK = Math.max(0, r.hitK - dt * 4);
   const w = dead ? 0 : r.run, ph = r.t * (a === 'Running' ? 10.5 : 7), sn = Math.sin(ph), cs = Math.cos(ph), am = r.aim, kick = a === 'Shoot' ? Math.max(0, Math.sin(r.animT * 26)) * .05 : 0;
   const set = (n, x, y, z) => { r.bones[n].quaternion.copy(r.base[n]).multiply(pQ.setFromEuler(pE.set(x, y, z))); };
-  r.crouchK += ((r.crouchOn && !dead ? 1 : 0) - r.crouchK) * Math.min(1, dt * 7); const ck = r.crouchK;
+  r.crouchK += ((r.crouchOn || dead ? 1 : 0) - r.crouchK) * Math.min(1, dt * (dead ? 12 : 7)); const ck = r.crouchK;
   set('uplegL', sn * .55 * w + 1.05 * ck, 0, 0); set('uplegR', -sn * .55 * w + .55 * ck, 0, 0);
   set('legL', -(.08 + .75 * Math.max(0, cs)) * w - 1.9 * ck, 0, 0); set('legR', -(.08 + .75 * Math.max(0, -cs)) * w - 1.55 * ck, 0, 0);
   set('footL', (.3 * Math.max(0, cs) - .1 * sn) * w, 0, 0); set('footR', (.3 * Math.max(0, -cs) + .1 * sn) * w, 0, 0);
@@ -1165,10 +1215,31 @@ function humanTick(r, dt) {
   set('chest', br + .22 * low - kick + .2 * r.hitK, .15 * r.hitK, 0);
   set('neck', 0, 0, 0);
   // whole body: bladed stance when aiming, step bob, fall backwards on death
-  let fall = 0; if (dead) { const p = Math.min(1, r.animT / .5); fall = p * p * 1.5; }
-  r.rn.quaternion.copy(r.rn0).premultiply(pX.setFromAxisAngle(AX_X, -fall));
-  r.rn.position.y = r.rny + (Math.abs(sn) * .035 * w + fall * .1 - ck * .52) / FIGHTER_SCALE;
+  if (dead) deathPose(r); else deathReset(r);
+  r.rn.quaternion.copy(r.rn0);
+  r.rn.position.y = r.rny + (Math.abs(sn) * .035 * w - ck * (dead ? .3 : .52)) / FIGHTER_SCALE;
 }
+const DQ = new THREE.Quaternion(), DQ2 = new THREE.Quaternion(), DQ3 = new THREE.Quaternion(), DAX = new V3(), DAX2 = new V3(), AX_Y = new V3(0, 1, 0);
+function deathFrom(r, x, z) { // fall away from the shooter (a bit to a side), never into a wall
+  const o = r.o, px = o.position.x, pz = o.position.z;
+  let a = x == null ? Math.random() * Math.PI * 2 : Math.atan2(px - x, pz - z) + rnd(-.45, .45);
+  for (const da of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, Math.PI]) {
+    const b = a + da; let ok = true;
+    for (const d of [.5, 1, 1.6]) if (!walkAt(px + Math.sin(b) * d, pz + Math.cos(b) * d)) { ok = false; break; }
+    if (ok) { a = b; break; }
+  }
+  r.die = { a, yaw: o.rotation.y, roll: rnd(-.4, .4), twist: rnd(-.5, .5) };
+}
+function deathPose(r) {
+  const t = r.animT, d = r.die || (r.die = { a: r.o.rotation.y + Math.PI, yaw: r.o.rotation.y, roll: 0, twist: 0 });
+  const p = clamp((t - .14) / .5, 0, 1); let th = p * p * 1.5; // gravity: slow start, fast end
+  if (t > .64) { const s2 = t - .64; th -= .16 * Math.sin(s2 * 15) * Math.exp(-s2 * 7); } // impact bounce
+  DAX.set(Math.cos(d.a), 0, -Math.sin(d.a)); DQ.setFromAxisAngle(DAX, th);
+  DAX2.set(Math.sin(d.a), 0, Math.cos(d.a)); DQ3.setFromAxisAngle(DAX2, d.roll * p);
+  DQ2.setFromAxisAngle(AX_Y, d.yaw + d.twist * p);
+  r.o.quaternion.copy(DQ).multiply(DQ3).multiply(DQ2);
+}
+function deathReset(r) { if (r.die) { r.die = null; r.o.rotation.set(0, r.o.rotation.y, 0); } }
 function syncGun() {}
 const AK_ALIGN = new THREE.Matrix4();
 let rbN = 0;
@@ -1239,7 +1310,7 @@ function makeRB(key, team) {
   const gun = null, muzzle = null, gR = null, gL = null;
   const r = { o, mx: mixer, mixer: null, actions, cur: null, scale: 1, gun, muzzle, weps, wi: -1, armed, aimPitch: 0, hb: HB_HUMAN, human: true, rb: true, proc: true, team: team === 'q' ? 'q' : 'n', bones, gR, gL, t: Math.random() * 9, animT: 0, aim: 0, run: 0, hitK: 0, crouchK: 0, crouchOn: false, clip: null };
   const play = (n) => { if (r.clip === n || !actions[n]) return; const a = actions[n]; if (r.clip && actions[r.clip]) actions[r.clip].fadeOut(.2); a.reset().fadeIn(.2).play(); r.clip = n; };
-  r.mixer = { update: (dt) => rbTick(r, dt, play) };
+  r.mixer = { update: (dt) => rbTick(r, dt, play, actions) };
   if (armed) setUnitWeapon(r, 0);
   play('Idle'); mixer.update(0);
   if (src.userData.rbOff === undefined) { o.updateMatrixWorld(true); const f = new V3(); B('Bip01_R_Foot').getWorldPosition(f); src.userData.rbOff = -f.y + .09; }
@@ -1266,15 +1337,13 @@ function setUnitWeapon(r, code) {
   r.wi = code; r.gun = e.g; r.gR = e.gR; r.gL = e.gL; r.muzzle = e.muzzle; r.wcls = e.cls;
 }
 const rbPole = new V3(), rbT = new V3();
-function rbTick(r, dt, play) {
+function rbTick(r, dt, play, actions) {
   r.t += dt; r.animT += dt; const a = r.cur, dead = a === 'Death', k = Math.min(1, dt * 8);
   r.aim += ((a === 'Shoot' || a === 'Walking' || a === 'Idle' ? 1 : 0) - r.aim) * k; r.run += ((a === 'Running' ? 1 : 0) - r.run) * k; // armed people keep the weapon up; only running lowers it r.hitK = Math.max(0, r.hitK - dt * 4);
   r.crouchK += ((r.crouchOn && !dead ? 1 : 0) - r.crouchK) * Math.min(1, dt * 7);
-  play(dead ? (r.clip || 'Idle') : r.crouchK > .5 ? 'Crouch' : a === 'Running' ? 'Run' : a === 'Walking' ? 'Walk' : a === 'Wave' ? 'Cheer' : 'Idle');
-  r.mx.update(dead ? 0 : dt);
-  // death: fall backwards around the feet
-  let fall = 0; if (dead) { const p = Math.min(1, r.animT / .55); fall = p * p * 1.45; }
-  r.o.rotation.x = -fall;
+  play(dead ? (actions.Crouch ? 'Crouch' : r.clip || 'Idle') : r.crouchK > .5 ? 'Crouch' : a === 'Running' ? 'Run' : a === 'Walking' ? 'Walk' : a === 'Wave' ? 'Cheer' : 'Idle');
+  r.mx.update(dead && r.animT > .45 ? 0 : dt * (dead ? 1.6 : 1));
+  if (dead) deathPose(r); else deathReset(r);
   if (!r.gun) return;
   r.o.updateMatrixWorld(true);
   // weapon: up and following the look pitch, low ready only while running; follows the chest
@@ -2193,7 +2262,8 @@ function damageBot(b, dmg, head) {
 }
 function killBot(b, head) {
   b.dead = true; b.deadT = 0; b.state = 'dead'; L.kills++; if (head) L.heads++;
-  playAnim(b.r, 'Death', .1); if (b.r.gun && !b.r.human) b.r.gun.visible = false; SFX.kill();
+  playAnim(b.r, 'Death', .1); deathFrom(b.r, P.pos.x, P.pos.z); if (b.r.gun && !b.r.human) b.r.gun.visible = false; SFX.kill();
+  L.streak = L.time - (L.lastKillT || -9) < 4 ? (L.streak || 1) + 1 : 1; L.lastKillT = L.time; if (L.streak === 2) voice('multi_kill');
   feed(b.boss ? 'Kernel Panic знешкоджено!' : `${b.r.quat ? 'Оперативника' : 'Найманця'} Null Crew #${b.id} знешкоджено${head ? ' (у голову)' : ''}`);
   if (b.boss) toast('Kernel Panic знешкоджено', 1.8);
 }
@@ -2590,6 +2660,7 @@ function settingsScreen(back) {
     <label>Колір прицілу <span class="xhsw">${xs}</span></label>
     <label class="chk"><input type="checkbox" id="sInv"${save.inv ? ' checked' : ''}> Інвертувати мишу по вертикалі</label>
     <label class="chk"><input type="checkbox" id="sLoot"${save.loot !== false ? ' checked' : ''}> Зброя на карті (10 видів)</label>
+    <label class="chk"><input type="checkbox" id="sVoice"${save.voice !== false ? ' checked' : ''}> Голосові оголошення (англ.)</label>
     <label class="chk"><input type="checkbox" id="sFps"${save.fps ? ' checked' : ''}> Показувати FPS</label>
   </div>
   <p class="small">Зміни зберігаються одразу в цьому браузері.</p>
@@ -2603,6 +2674,7 @@ function settingsScreen(back) {
   $('#sInv').onchange = (e) => { save.inv = !!e.target.checked; save1(); };
   $('#sLoot').onchange = (e) => { save.loot = !!e.target.checked; save1(); };
   $('#sFps').onchange = (e) => { save.fps = !!e.target.checked; save1(); };
+  $('#sVoice').onchange = (e) => { save.voice = !!e.target.checked; save1(); if (save.voice) { audio(); voice('fight'); } };
   ovBox.querySelectorAll('.xhsw button').forEach((b) => { b.onclick = () => { save.xh = b.dataset.c; ovBox.querySelectorAll('.xhsw button').forEach((x) => x.classList.toggle('on', x === b)); save1(); }; });
   $('#bSetReset').onclick = () => { Object.assign(save, SET_DEF); save.loot = true; setGfx(IS_TOUCH ? 'normal' : 'high'); save.gfx = GFX.mode; save1(); if (L) { camera.fov = save.fov; camera.updateProjectionMatrix(); } settingsScreen(back); };
   $('#bSetBack').onclick = back;
@@ -2637,6 +2709,7 @@ function briefing(i) {
   renderOnce();
 }
 function start() {
+  setTimeout(() => voice('fight'), 600);
   state = 'play'; hideOv(); updateHpHud(); updateAmmoHud(); requestLock(); audio();
   $('#objTitle').textContent = `Етап ${L.idx + 1} · ${L.def.name}`;
   toast(L.def.goal, 2.2); last = performance.now();
@@ -2653,11 +2726,11 @@ function pause() {
   $('#bMenu').onclick = () => menu();
 }
 function win() {
-  if (L.done) return; L.done = true; SFX.win();
+  if (L.done) return; L.done = true; SFX.win(); voice('you_win');
   setTimeout(() => results(true), 1200); toast('Етап пройдено', 1.2);
 }
 function fail(title, text) {
-  if (L.done) return; L.done = true; L.failed = true;
+  if (L.done) return; L.done = true; L.failed = true; voice('game_over');
   setTimeout(() => {
     state = 'result'; if (document.pointerLockElement) document.exitPointerLock();
     showOv(`<div class="eyebrow" style="color:var(--red)">Етап ${L.idx + 1} не пройдено</div><h2>${title}</h2><p>${text}</p>
@@ -2741,7 +2814,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = Null Crew (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'QA', n: 'Null Crew' };
-const CLIENT_VER = '20261215g'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261215j'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -2853,7 +2926,8 @@ function roundMsg(m) {
     BUY.open = false; buyRender();
     mpSpawnMe(m.sp, N.team, m.keep);
     if (!m.keep) { P.hasPrim = false; P.gren = { frag: 0, smoke: 0, flash: 0 }; setWeapon(1, true); updateAmmoHud(); }
-    const atk = N.team === r.atk, half = r.n === 8;
+    const atk = N.team === r.atk, half = r.n === 8, last = r.wins && (r.wins.q === 7 || r.wins.n === 7 || r.n === 15);
+    voice(last ? 'final_round' : r.n <= 5 ? 'round_' + r.n : 'prepare');
     toast(`Раунд ${r.n}${half ? ' · зміна сторін' : ''}: ${atk ? 'атака, заклади бомбу на A або B' : 'захист точок A і B'}`, 3);
     feed(`Закупівля: клавіша B · $${N.money}`);
     if (r.bomb && r.bomb.carrier === N.id) setTimeout(() => toast('Бомба в тебе: неси її на точку A або B', 2.6), 3100);
@@ -2863,7 +2937,8 @@ function roundMsg(m) {
     toast(`${m.win === N.team ? 'Раунд виграно' : 'Раунд програно'}: ${TEAM_NAME[m.win]}, ${why}`, 3.2);
     feed(`QA ${r.wins.q} : ${r.wins.n} Null Crew`);
     if (m.win === N.team) SFX.kill();
-  } else if (r.phase === 'live' && prev && prev.phase === 'buy') { toast('Вперед!', 1.2); if (BUY.open) buyRender(); }
+    voice(m.win === N.team ? 'winner' : 'you_lose');
+  } else if (r.phase === 'live' && prev && prev.phase === 'buy') { toast('Вперед!', 1.2); voice('fight'); if (BUY.open) buyRender(); }
   else if (r.phase === 'planted') { toast(`Бомбу закладено на точці ${r.bomb.site}`, 2.4); feed(`Бомба на ${r.bomb.site}: ${Math.round((r.endsAt - serverNow()) / 1000)} с до вибуху`); }
   else if (r.phase === 'warm') toast('Чекаємо гравців в обох командах', 2.4);
 }
@@ -2948,17 +3023,37 @@ function mpUpdate(dt) {
 /* ================= ONLINE BOTS (AI runs in the host's browser, the room counts their hits) ================= */
 const NB = new Map(), NB_ACC = .3, NB_REACT = .45, NB_SPEED = 4;
 const isHost = () => mpOn() && N.host === N.id;
-function mpSpawnPoint(team, sp) {
+function mpLiving() { // everyone alive we know a position for: me, the other players, this host's bots
+  const out = []; if (P.alive && N.id) out.push({ id: N.id, team: N.team, x: P.pos.x, z: P.pos.z });
+  for (const rp of N.players.values()) { if (!rp.alive) continue; const nb = NB.get(rp.id); const p = nb && nb.alive ? nb.pos : rp.pos; if (p) out.push({ id: rp.id, team: rp.team, x: p.x, z: p.z }); }
+  return out;
+}
+function mpSpawnPoint(team, sp, id) {
   const side = mpFixed() && N.mode === 'bomb' && N.round ? (team === defTeam() ? 'q' : 'n') : team;
-  const list = (L.tsp && (isFfa() ? L.tsp.q.concat(L.tsp.n) : L.tsp[side])) || [{ x: 0, z: 0 }];
-  return list[((sp | 0) + (isFfa() ? (Math.random() * list.length) | 0 : 0)) % list.length];
+  const list = (L.tsp && (isFfa() ? L.tsp.q.concat(L.tsp.n) : L.tsp[side])) || [{ x: 0, z: 0 }], live = mpLiving().filter((f) => f.id !== id);
+  let base = list[(sp | 0) % list.length];
+  if (N.mode !== 'bomb') { // respawn: the base point farthest from living enemies (a little random so it is not predictable)
+    const foes = live.filter((f) => isFfa() || f.team !== team); let best = -1;
+    const cand = list.slice();
+    if (isFfa() && L.walk) for (let k = 0; k < 80; k++) { // free for all: any open floor of the map counts, not only the base points
+      const c = (Math.random() * L.W) | 0, r = (Math.random() * L.H) | 0, x = c - L.W / 2 + .5, z = r - L.H / 2 + .5; if (nbFree(x, z) && nbFree(x + .6, z) && nbFree(x - .6, z)) cand.push({ x, z });
+    }
+    for (const s of cand) { let m = 60; for (const f of foes) m = Math.min(m, Math.hypot(f.x - s.x, f.z - s.z)); m += Math.random() * 2; if (m > best) { best = m; base = s; } }
+  }
+  // a free spot at that point: the centre or one around it, picked by id so two people spawning at once do not stack
+  const ring = [[0, 0]]; for (let k = 0; k < 8; k++) ring.push([Math.sin(k * Math.PI / 4) * 1.1, Math.cos(k * Math.PI / 4) * 1.1]);
+  const far = []; for (let k = 0; k < 10; k++) far.push([Math.sin(k * Math.PI / 5 + .3) * 2.1, Math.cos(k * Math.PI / 5 + .3) * 2.1]);
+  const sh = (id | 0) % ring.length, cand = ring.slice(sh).concat(ring.slice(0, sh), far);
+  for (const [dx, dz] of cand) { const x = base.x + dx, z = base.z + dz; if (!nbFree(x, z) || live.some((f) => Math.hypot(f.x - x, f.z - z) < 1)) continue; return { x, z, base }; }
+  return { x: base.x, z: base.z, base };
 }
 function nbSpawn(id, sp, team) {
   const rp = N.players.get(id); if (!rp || !L) return;
-  team = team || rp.team; const s = mpSpawnPoint(team, sp), b = NB.get(id) || { id, pos: new V3() }; NB.set(id, b);
-  Object.assign(b, { team, alive: true, path: null, pathI: 0, repathT: 0, tgt: null, seeT: -9, nextFire: 0, burst: 0, sendT: 0, speed: 0, act: '', actEnd: 0, scanT: 0, strafeT: 0, strafe: 1, pitch: 0, site: Math.random() < .5 ? 'A' : 'B' });
-  for (let k = 0; k < 8; k++) { b.pos.set(s.x + rnd(-.7, .7), 0, s.z + rnd(-.7, .7)); if (nbFree(b.pos.x, b.pos.z)) break; b.pos.set(s.x, 0, s.z); }
-  b.yaw = Math.atan2(b.pos.x, b.pos.z); nbSend(b);
+  team = team || rp.team; const b = NB.get(id) || { id, pos: new V3() }; NB.set(id, b); b.alive = false; const s = mpSpawnPoint(team, sp, id);
+  const roll = Math.random(), role = roll < .5 ? 'rifle' : roll < .75 ? 'sniper' : 'knife';
+  rp.hp = 100; b.lastHp = 100;
+  Object.assign(b, { role, wcode: role === 'knife' ? 2 : 0, hasSniper: false, perch: null, perchT: 0, hide: null, hideCd: 0, crouch: false, moveSpd: 0, team, alive: true, path: null, pathI: 0, repathT: 0, tgt: null, seeT: -9, nextFire: 0, burst: 0, sendT: 0, speed: 0, act: '', actEnd: 0, scanT: 0, strafeT: 0, strafe: 1, pitch: 0, site: Math.random() < .5 ? 'A' : 'B' });
+  b.pos.set(s.x, 0, s.z); b.yaw = mpFixed() ? Math.atan2(s.base.x, s.base.z) : s.base.z < 0 ? Math.PI : 0; nbSend(b);
 }
 function nbAdoptAll() { // this browser just became the host: carry on with the bots where they stand
   for (const rp of N.players.values()) {
@@ -2969,24 +3064,26 @@ function nbAdoptAll() { // this browser just became the host: carry on with the 
 }
 function nbFree(x, z) { return walkAt(x + .28, z + .28) && walkAt(x - .28, z + .28) && walkAt(x + .28, z - .28) && walkAt(x - .28, z - .28); }
 function nbStep(b, dx, dz, d) { const l = Math.hypot(dx, dz) || 1, nx = b.pos.x + dx / l * d, nz = b.pos.z + dz / l * d; if (nbFree(nx, b.pos.z)) b.pos.x = nx; if (nbFree(b.pos.x, nz)) b.pos.z = nz; }
-function nbSend(b) { mpSend({ t: 's', bot: b.id, v: [+b.pos.x.toFixed(2), +b.pos.z.toFixed(2), +b.yaw.toFixed(3), +b.pitch.toFixed(2), 0, +b.speed.toFixed(2), 0, 0] }); }
+function nbSend(b) { mpSend({ t: 's', bot: b.id, v: [+b.pos.x.toFixed(2), +b.pos.z.toFixed(2), +b.yaw.toFixed(3), +b.pitch.toFixed(2), b.crouch ? 1 : 0, +b.speed.toFixed(2), b.wcode || 0, 0] }); }
 function nbTargets() {
-  const t = []; if (P.alive) t.push({ id: N.id, team: N.team, x: P.pos.x, y: P.pos.y, z: P.pos.z, crouch: P.crouch, moving: P.speed > 1 });
+  const t = []; if (P.alive) t.push({ id: N.id, team: N.team, x: P.pos.x, y: P.pos.y, z: P.pos.z, crouch: P.crouch, moving: P.speed > 1, yaw: P.yaw });
   for (const rp of N.players.values()) {
     if (!rp.alive || !rp.pos) continue; const nb = NB.get(rp.id);
-    if (nb) { if (nb.alive) t.push({ id: rp.id, team: rp.team, x: nb.pos.x, y: 0, z: nb.pos.z, crouch: false, moving: nb.speed > 1 }); }
-    else if (rp.unit && rp.unit.o.visible) t.push({ id: rp.id, team: rp.team, x: rp.pos.x, y: rp.pos.y, z: rp.pos.z, crouch: rp.crouch, moving: true });
+    if (nb) { if (nb.alive) t.push({ id: rp.id, team: rp.team, x: nb.pos.x, y: 0, z: nb.pos.z, crouch: nb.crouch, moving: nb.speed > 1, yaw: nb.yaw }); }
+    else if (rp.unit && rp.unit.o.visible) t.push({ id: rp.id, team: rp.team, x: rp.pos.x, y: rp.pos.y, z: rp.pos.z, crouch: rp.crouch, moving: true, yaw: rp.unit.o.rotation.y - Math.PI });
   }
   return t;
 }
 function nbShoot(b) {
   const t = b.tgt, d = Math.hypot(t.x - b.pos.x, t.z - b.pos.z);
-  b.burst++; b.nextFire = L.time + (b.burst >= 4 ? rnd(.35, .65) : .11); if (b.burst >= 4) b.burst = 0;
-  const pr = NB_ACC * clamp(1 - d / 45, .25, 1) * (t.moving ? .75 : 1) * (t.crouch ? .85 : 1), hit = Math.random() < pr, head = hit && Math.random() < .14;
+  const sn = b.wcode === NB_SNIPER;
+  if (sn) b.nextFire = L.time + rnd(1.3, 1.9);
+  else { b.burst++; b.nextFire = L.time + (b.burst >= 4 ? rnd(.35, .65) : .11); if (b.burst >= 4) b.burst = 0; }
+  const pr = sn ? .62 * (t.moving ? .7 : 1) * (t.crouch ? .85 : 1) : NB_ACC * clamp(1 - d / 45, .25, 1) * (t.moving ? .75 : 1) * (t.crouch ? .85 : 1), hit = Math.random() < pr, head = hit && Math.random() < (sn ? .3 : .14);
   const a = [b.pos.x - Math.sin(b.yaw) * .45, 1.35, b.pos.z - Math.cos(b.yaw) * .45];
   const e = hit ? [t.x, t.y + (head ? 1.6 : 1.15), t.z] : [t.x + rnd(-.9, .9), t.y + rnd(.5, 2), t.z + rnd(-.9, .9)];
-  mpSend({ t: 'f', bot: b.id, a: a.map((v) => +v.toFixed(2)), b: e.map((v) => +v.toFixed(2)), w: 0 });
-  if (hit) mpSend({ t: 'h', bot: b.id, to: t.id, dmg: head ? 75 : 24, head, w: 0 });
+  mpSend({ t: 'f', bot: b.id, a: a.map((v) => +v.toFixed(2)), b: e.map((v) => +v.toFixed(2)), w: b.wcode || 0 });
+  if (hit) mpSend({ t: 'h', bot: b.id, to: t.id, dmg: sn ? (head ? 110 : 90) : head ? 75 : 24, head, w: b.wcode || 0 });
 }
 function nbWalkTo(b, x, z, dt, near) { // follow an A* path; false once within `near`
   if (Math.hypot(x - b.pos.x, z - b.pos.z) < (near || .8)) return false;
@@ -2994,7 +3091,7 @@ function nbWalkTo(b, x, z, dt, near) { // follow an A* path; false once within `
   if (!b.path || b.pathI >= b.path.length) return false;
   const w = b.path[b.pathI], dx = w.x - b.pos.x, dz = w.z - b.pos.z, d = Math.hypot(dx, dz);
   if (d < .3) { b.pathI++; return true; }
-  const st = Math.min(d, NB_SPEED * dt); nbStep(b, dx, dz, st); b.speed = NB_SPEED;
+  const sp = b.moveSpd || NB_SPEED, st = Math.min(d, sp * dt); nbStep(b, dx, dz, st); b.speed = sp;
   b.yaw += angDiff(b.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 7);
   return true;
 }
@@ -3002,7 +3099,9 @@ function nbObjective(b, dt) {
   const r = N.round, bomb = N.bomb || { state: 'none' };
   if (!bombOn() || !r || r.phase === 'warm') { // team / free for all / warm-up: hunt the nearest foe
     let best = null, bd = 1e9; for (const t of nbTargets()) { if (t.id === b.id || (!isFfa() && t.team === b.team)) continue; const d = Math.hypot(t.x - b.pos.x, t.z - b.pos.z); if (d < bd) { bd = d; best = t; } }
-    if (best) nbWalkTo(b, best.x, best.z, dt, 2); return;
+    if (b.role === 'sniper' && nbSniperIdle(b, dt)) return;
+    if (b.role === 'knife' && best && bd < 16) { b.crouch = true; b.moveSpd = 2.4; } // sneak: crouched steps make no sound
+    if (best) nbWalkTo(b, best.x, best.z, dt, b.role === 'knife' ? 1 : 2); return;
   }
   const atk = b.team === r.atk;
   if (atk) {
@@ -3023,12 +3122,52 @@ function nbObjective(b, dt) {
   }
   const s = sitePos(b.site); if (!nbWalkTo(b, s.x + Math.sin(b.id * 2.3) * 2, s.z + Math.cos(b.id * 2.3) * 2, dt, 1)) { b.lookT = (b.lookT || 0) - dt; if (b.lookT <= 0) { b.lookT = rnd(1.2, 2.5); b.lookYaw = Math.atan2(b.pos.x, b.pos.z) + rnd(-1.2, 1.2); } b.yaw += angDiff(b.yaw, b.lookYaw) * Math.min(1, dt * 3); }
 }
+const NB_SNIPER = GUN_CODES.indexOf('sniper'), nbA = new V3(), nbB = new V3();
+function nbSniperIdle(b, dt) { // take a sniper rifle lying on the map, then hold a long sightline with the back to a wall
+  if (!b.hasSniper) {
+    const pk = L.pickups.find((p) => p.type === 'gun' && p.gun === 'sniper' && !p.taken);
+    if (pk && nbWalkTo(b, pk.x, pk.z, dt, .7)) return true;
+    if (pk) { pk.taken = true; pk.back = L.time + 25; if (pk.mesh) pk.mesh.visible = false; }
+    b.hasSniper = true; b.wcode = NB_SNIPER; return true;
+  }
+  if (!b.perch || L.time > b.perchT) { const ps = nbPerches(); b.perch = ps.length ? ps[(Math.random() * ps.length) | 0] : null; b.perchT = L.time + rnd(18, 30); }
+  if (!b.perch) return false;
+  if (nbWalkTo(b, b.perch.x, b.perch.z, dt, .5)) return true;
+  b.crouch = true; b.lookT = (b.lookT || 0) - dt;
+  if (b.lookT <= 0) { b.lookT = rnd(1.5, 3); b.lookYaw = b.perch.yaw + rnd(-.7, .7); }
+  b.yaw += angDiff(b.yaw, b.lookYaw) * Math.min(1, dt * 2); return true;
+}
+function nbPerches() { // open cells with a wall close behind and long lines of sight in front
+  if (L.nbPerch) return L.nbPerch; const out = [];
+  for (let k = 0; k < 200; k++) {
+    const x = ((Math.random() * L.W) | 0) - L.W / 2 + .5, z = ((Math.random() * L.H) | 0) - L.H / 2 + .5; if (!nbFree(x, z)) continue;
+    let sc = 0, near = 0, far = 0, fy = 0;
+    for (let a = 0; a < 8; a++) { const sx = Math.sin(a * Math.PI / 4), sz = Math.cos(a * Math.PI / 4); let d = 0; while (d < 40 && walkAt(x + sx * (d + .5), z + sz * (d + .5))) d += .5; sc += Math.min(d, 30); if (d < 1.2) near++; if (d > far) { far = d; fy = Math.atan2(-sx, -sz); } }
+    if (near < 2 || far < 10) continue; out.push({ x, z, sc, yaw: fy });
+  }
+  out.sort((a, c) => c.sc - a.sc); return (L.nbPerch = out.slice(0, 6));
+}
+function nbCover(b, t) { // nearest open cell (within 6 m) that the foe cannot see at crouch height
+  let best = null, bs = 1e9; nbA.set(t.x, (t.y || 0) + 1.5, t.z);
+  const c0 = Math.floor(b.pos.x + L.W / 2), r0 = Math.floor(b.pos.z + L.H / 2);
+  for (let dr = -6; dr <= 6; dr++) for (let dc = -6; dc <= 6; dc++) {
+    const x = c0 + dc - L.W / 2 + .5, z = r0 + dr - L.H / 2 + .5, d = Math.hypot(x - b.pos.x, z - b.pos.z);
+    if (d > 6.5 || d >= bs || !nbFree(x, z) || Math.hypot(x - t.x, z - t.z) < 4) continue;
+    if (hasLOS(nbA, nbB.set(x, 1.05, z))) continue; best = { x, z }; bs = d;
+  }
+  return best;
+}
 function nbUpdate(dt) {
   const frozen = bombOn() && N.round && (N.round.phase === 'buy' || N.round.phase === 'over'), targets = nbTargets();
   for (const b of NB.values()) {
     if (!b.alive) continue;
     const rp = N.players.get(b.id); if (!rp) { NB.delete(b.id); continue; }
-    b.team = rp.team; b.speed = 0; botEye.set(b.pos.x, 1.5, b.pos.z);
+    b.team = rp.team; b.speed = 0; b.crouch = false; b.moveSpd = 0; botEye.set(b.pos.x, 1.5, b.pos.z);
+    const hp = rp.hp == null ? 100 : rp.hp;
+    if (hp < b.lastHp && b.role !== 'knife' && !b.hide && !b.act && L.time > b.hideCd && (hp < 50 || Math.random() < .5) && !frozen) { // hit: break line of sight, crouch, peek later
+      const t = b.tgt || targets.find((o) => o.id === rp.lastBy); const c = t && nbCover(b, t); if (c) { b.hide = { x: c.x, z: c.z, until: L.time + rnd(1.6, 3), give: L.time + 4 }; b.hideCd = L.time + 5; }
+    }
+    b.lastHp = hp;
     b.scanT -= dt;
     if (b.scanT <= 0) { // nearest foe in sight, 5 times a second
       b.scanT = .2; let best = null, bd = 42;
@@ -3041,13 +3180,29 @@ function nbUpdate(dt) {
     }
     if (b.act) { // planting or defusing: hold still, then tell the room
       if (L.time >= b.actEnd) { nbSend(b); mpSend({ t: 'done', bot: b.id }); b.act = ''; }
+    } else if (b.hide && !frozen) { // run to cover, crouch there, then peek again
+      b.moveSpd = 5;
+      if (!nbWalkTo(b, b.hide.x, b.hide.z, dt, .35)) { b.crouch = true; if (L.time > b.hide.until) b.hide = null; }
+      else if (L.time > b.hide.give) b.hide = null;
+    } else if (b.tgt && b.role === 'knife') { // knife: dash in, stab (from behind = one hit)
+      const t = b.tgt, dx = t.x - b.pos.x, dz = t.z - b.pos.z, dd = Math.hypot(dx, dz);
+      if (!frozen) {
+        if (dd > 1.3) { b.moveSpd = dd < 4 ? 6 : 4.6; nbWalkTo(b, t.x, t.z, dt, 1.1); }
+        b.yaw += angDiff(b.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 10);
+        if (dd < 1.7 && L.time >= b.nextFire) {
+          b.nextFire = L.time + .55; const fx = -Math.sin(t.yaw || 0), fz = -Math.cos(t.yaw || 0), back = (-dx * fx - dz * fz) / (dd || 1) < -.3;
+          mpSend({ t: 'h', bot: b.id, to: t.id, dmg: back ? 110 : 55, head: false, w: 2 });
+        }
+      }
     } else if (b.tgt) {
       const dx = b.tgt.x - b.pos.x, dz = b.tgt.z - b.pos.z, want = Math.atan2(-dx, -dz);
       b.yaw += angDiff(b.yaw, want) * Math.min(1, dt * 9); b.pitch = clamp(Math.atan2(b.tgt.y + 1.2 - 1.5, Math.hypot(dx, dz)), -.6, .6);
       if (!frozen) {
-        if (L.time - b.seeT > NB_REACT && L.time >= b.nextFire && Math.abs(angDiff(b.yaw, want)) < .2) nbShoot(b);
-        b.strafeT -= dt; if (b.strafeT <= 0) { b.strafeT = rnd(.5, 1.3); b.strafe = Math.random() < .5 ? -1 : 1; }
-        nbStep(b, Math.cos(b.yaw) * b.strafe, -Math.sin(b.yaw) * b.strafe, 1.8 * dt); b.speed = 1.8;
+        const sn = b.wcode === NB_SNIPER;
+        if (L.time - b.seeT > NB_REACT + (sn ? .35 : 0) && L.time >= b.nextFire && Math.abs(angDiff(b.yaw, want)) < (sn ? .08 : .2)) nbShoot(b);
+        if (sn) b.crouch = true; // a sniper keeps still
+        else { b.strafeT -= dt; if (b.strafeT <= 0) { b.strafeT = rnd(.5, 1.3); b.strafe = Math.random() < .5 ? -1 : 1; }
+          nbStep(b, Math.cos(b.yaw) * b.strafe, -Math.sin(b.yaw) * b.strafe, 1.8 * dt); b.speed = 1.8; }
       }
     } else if (!frozen) nbObjective(b, dt);
     b.sendT -= dt; if (b.sendT <= 0) { b.sendT = .1; nbSend(b); }
@@ -3068,9 +3223,9 @@ function mpHurt(hp, by) {
 }
 function mpSpawnMe(sp, team, keep) {
   N.team = team || N.team;
-  const side = mpFixed() && N.mode === 'bomb' && N.round ? (N.team === defTeam() ? 'q' : 'n') : N.team;
-  const list = (L.tsp && (isFfa() ? L.tsp.q.concat(L.tsp.n) : L.tsp[side])) || [{ x: 0, z: 0 }], s0 = list[(isFfa() ? (sp | 0) + ((Math.random() * list.length) | 0) : (sp | 0)) % list.length];
-  P.pos.set(s0.x, 0, s0.z); P.yaw = mpFixed() ? Math.atan2(s0.x, s0.z) : s0.z < 0 ? Math.PI : 0; P.pitch = 0; // look out of the base, toward the middle row
+  P.alive = false; const s = mpSpawnPoint(N.team, sp, N.id), s0 = s.base;
+  P.pos.set(s.x, 0, s.z); P.yaw = mpFixed() ? Math.atan2(s0.x, s0.z) : s0.z < 0 ? Math.PI : 0; P.pitch = 0; // look out of the base, toward the middle row
+  if (N.mode !== 'bomb') { toast('Захист після появи: 2,5 с (зникає, щойно стріляєш)', 1.6); }
   P.hp = 100; P.alive = true; P.crouch = false; P.reloading = 0; P.nextFire = 0; P.eye = 1.62; P.vy = 0; P.onGround = true;
   if (keep) { P.punchP = 0; P.punchY = 0; P.sprayN = 0; P.blind = 0; setWeapon(P.hasPrim === false ? 1 : 0, true); }
   else { resetLoadout(); setWeapon(0, true); }
@@ -3110,18 +3265,18 @@ function mpMsg(m) {
         rp.firedT = L.time; if (foe(rp)) rp.seenT = L.time;
         const a = new V3(m.a[0], m.a[1], m.a[2]), b = new V3(m.b[0], m.b[1], m.b[2]); tracer(a, b);
         const dx = a.x - P.pos.x, dz = a.z - P.pos.z, dist = Math.hypot(dx, dz), pan = Math.sin(angDiff(P.yaw, Math.atan2(-dx, -dz)) * -1);
-        SFX.bot(dist, pan);
+        SFX.bot(dist, pan, m.w);
       }
       break;
-    case 'hp': if (m.id === N.id) { if (m.ar !== undefined) N.armor = m.ar; mpHurt(m.hp, m.by); } else if (rp) rp.hp = m.hp; break;
+    case 'hp': if (m.id === N.id) { if (m.ar !== undefined) N.armor = m.ar; mpHurt(m.hp, m.by); } else if (rp) { rp.hp = m.hp; rp.lastBy = m.by; } break;
     case 'kill': {
       N.score = m.score;
       const kn = m.by === N.id ? 'Ти' : m.by === 0 ? 'Бомба' : (N.players.get(m.by) || {}).name || '?', vn = m.id === N.id ? 'тебе' : (rp || {}).name || '?';
       const killer = N.players.get(m.by); if (killer) killer.k = m.k;
       feed(`${kn} ▸ ${vn}${m.head ? ' (у голову)' : ''}`);
-      if (m.by === N.id) { N.k = m.k; L.kills++; if (m.head) L.heads++; SFX.kill(); }
+      if (m.by === N.id) { N.k = m.k; L.kills++; if (m.head) L.heads++; SFX.kill(); N.streak = L.time - (N.lastKillT || -9) < 4 ? (N.streak || 1) + 1 : 1; N.lastKillT = L.time; if (N.streak === 2) voice('multi_kill'); }
       if (m.id === N.id) { N.d = m.d; P.alive = false; P.hp = 0; input.fire = false; N.armor = 0; N.helmet = false; N.kit = false; P.hasPrim = false; if (BUY.open) buyToggle(false); updateHpHud(); toast(bombOn() ? `${m.by === 0 ? 'Тебе накрило вибухом' : 'Тебе знешкодив ' + kn}. Чекай наступного раунду` : `Тебе знешкодив ${kn}. Відродження через 3 с`, 2.6); }
-      else if (rp) { rp.alive = false; rp.d = m.d; rp.deadT = L.time; playAnim(rp.unit, 'Death', .1); }
+      else if (rp) { rp.alive = false; rp.d = m.d; rp.deadT = L.time; playAnim(rp.unit, 'Death', .1); const kp = m.by === N.id ? P.pos : killer && killer.pos; if (rp.unit.o) deathFrom(rp.unit, kp ? kp.x : null, kp ? kp.z : null); }
       { const nb = NB.get(m.id); if (nb) { nb.alive = false; nb.act = ''; } }
       break;
     }
@@ -3203,6 +3358,7 @@ function mpBoardHtml() {
   <tr><th class="tn" style="padding-top:12px">Null Crew</th><th class="n" style="padding-top:12px">Вбивства</th><th class="n" style="padding-top:12px">Смерті</th></tr>${tbl('n')}</table>`;
 }
 function mpEndScreen(winner) {
+  voice(winner === 'draw' ? 'tie' : (isFfa() ? winner === N.id : winner === N.team) ? 'you_win' : 'you_lose');
   state = 'mpend'; input.fire = false; if (document.pointerLockElement) document.exitPointerLock();
   const wn = isFfa() && winner !== 'draw' ? (winner === N.id ? null : (N.players.get(winner) || {}).name || 'Суперник') : '';
   const title = isFfa() ? (winner === 'draw' ? 'Нічия' : wn === null ? 'Перемога! Ти найкращий у цьому бою' : `${esc(wn)} виграв цей бій`) : winner === 'draw' ? 'Нічия' : winner === N.team ? `Перемога! ${TEAM_NAME[winner]} виграли бій` : `${TEAM_NAME[winner]} виграли цей бій`;
@@ -3324,7 +3480,7 @@ window.__strike = {
   show(kind, anim, dist, yaw) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
     const u = makeUnit(kind), d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
     levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
-  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, get NB() { return NB; }
+  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, get NB() { return NB; }
 };
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),
@@ -3338,10 +3494,11 @@ Promise.all([
   loadModel('plant_small', 'assets/models/potted_plant_04/potted_plant_04.gltf'),
   loadModel('sofa', 'assets/models/sofa_03/sofa_03.gltf'),
   loadModel('cabinet', 'assets/models/drawer_cabinet/drawer_cabinet.gltf'),
-  loadLogo(),
+  ldTask('prop', LD_NAME.logo, loadLogo),
   loadModel('fighter', 'assets/models/fighter.glb'),
   loadModel('ak47', 'assets/models/ak47.glb'),
-  ...LOOT.map((k) => loadModel(GUNS[k].model, `assets/models/${GUNS[k].model}.glb`)),
+  ...LOOT.map((k) => loadModel(GUNS[k].model, `assets/models/${GUNS[k].model}.glb`, GUNS[k].name.toLowerCase())),
+  ...(AUTOTEST ? [] : SND_KEYS.map((k) => ldTask('snd', k.startsWith('v_') ? 'голос: ' + k.slice(2).replace(/_/g, ' ') : 'постріл: ' + (GUNS[k] ? GUNS[k].name.toLowerCase() : k), () => fetch('assets/sfx/' + k + '.m4a').then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null).then((b) => { SNDRAW[k] = b; })))),
   loadModel('fps_akm', 'assets/models/fps_akm.glb'),
   loadModel('fps_glock', 'assets/models/fps_glock.glb'),
   loadModel('crate', 'assets/models/wooden_crate_01/wooden_crate_01.gltf'),

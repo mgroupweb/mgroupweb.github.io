@@ -12,7 +12,8 @@ const GOAL_FFA = 20;             // personal kills to win in free for all
 const MATCH_MS = 8 * 60 * 1000;  // time limit
 const RESPAWN_MS = 3000;
 const BREAK_MS = 10000;          // pause between matches
-const SPAWNS = 4;                // spawn points per team in the arena map
+const SPAWNS = 4;
+const SAFE_MS = 2500;             // spawn protection after a respawn (team / ffa), ends when the player fires                // spawn points per team in the arena map
 const TEAMS = ['q', 'n'];        // q = QA team, n = Null Crew
 // bots: the room creator picks how many (URL bots=0..9, later the host can change it with {t:'bots', n}).
 // The room host (the human with the lowest id) runs their AI in the browser and sends their packets with a bot id;
@@ -94,6 +95,7 @@ export class Room {
     const p = { id: this.nextId++, name: cleanName(url.searchParams.get('name')), ver: String(url.searchParams.get('ver') || '').replace(/[^0-9a-z.]/gi, '').slice(0, 12), team, hp: 100, alive: true, k: 0, d: 0, ws, v: null, win: Date.now(), msgs: 0, hitWin: Date.now(), hits: 0, spawnTimer: null,
       money: MONEY0, armor: 0, helmet: false, kit: false, actT: 0, act: '' };
     if (this.mode === 'bomb' && this.r && this.r.phase !== 'warm' && this.r.phase !== 'buy') { p.alive = false; p.hp = 0; } // joins a live round: waits for the next one
+    p.safeUntil = Date.now() + SAFE_MS;
     this.players.set(p.id, p);
     if (!this.host) this.host = p.id;
     ws.send(json({ t: 'hello', id: p.id, team, sp: this.spawnIdx(), players: this.list(), score: this.score, phase: this.phase, endsAt: this.endsAt, now: Date.now(), goal: this.goal(), mode: this.mode, map: this.map, max: MAX_PLAYERS, round: this.roundInfo(p), host: this.host, bots: this.botsWant }));
@@ -173,6 +175,7 @@ export class Room {
       if (!p.alive || !Array.isArray(m.a) || !Array.isArray(m.b) || m.a.length !== 3 || m.b.length !== 3) return;
       const a = m.a.map((n) => num(n, -200, 200)), b = m.b.map((n) => num(n, -200, 200));
       if (a.includes(null) || b.includes(null)) return;
+      p.safeUntil = 0; // shooting ends the spawn protection
       this.broadcast({ t: 'f', id: p.id, a: a.map(r2), b: b.map(r2), w: Math.round(num(m.w, 0, 15) || 0) }, p.bot ? null : p);
     } else if (m.t === 'h') { // shooter reports a hit
       if (this.phase !== 'play' || !p.alive) return;
@@ -181,6 +184,7 @@ export class Room {
       if (++p.hits > 12) return; // faster than any weapon fires
       const tgt = this.players.get(m.to); let dmg = num(m.dmg, 0, 110);
       if (!tgt || !tgt.alive || !this.foes(tgt, p) || !dmg) return;
+      if (tgt.safeUntil && now < tgt.safeUntil) return; // just spawned
       if (this.mode === 'bomb' && tgt.armor > 0 && (!m.head || tgt.helmet)) { const absorbed = dmg * (m.head ? .45 : .5); dmg -= absorbed; tgt.armor = Math.max(0, tgt.armor - absorbed * .9); }
       tgt.hp = Math.max(0, Math.round(tgt.hp - dmg));
       this.broadcast({ t: 'hp', id: tgt.id, hp: tgt.hp, by: p.id, ar: Math.round(tgt.armor) });
@@ -314,7 +318,7 @@ export class Room {
     p.spawnTimer = setTimeout(() => {
       if (!this.players.has(p.id) || this.phase !== 'play') return;
       if (this.mode === 'bomb' && this.r && this.r.phase !== 'warm') return; // rounds: wait for the next one
-      p.hp = 100; p.alive = true;
+      p.hp = 100; p.alive = true; p.safeUntil = Date.now() + SAFE_MS;
       this.broadcast({ t: 'spawn', id: p.id, sp: this.spawnIdx(), team: p.team });
     }, ms);
   }
@@ -329,7 +333,7 @@ export class Room {
 
   resetMatch(announce) {
     this.phase = 'play'; this.score = { q: 0, n: 0 }; this.endsAt = Date.now() + (this.mode === 'bomb' ? 60 * 60 * 1000 : MATCH_MS);
-    for (const p of this.players.values()) { p.k = 0; p.d = 0; p.hp = 100; p.alive = true; clearTimeout(p.spawnTimer); p.money = MONEY0; p.armor = 0; p.helmet = false; p.kit = false; }
+    for (const p of this.players.values()) { p.k = 0; p.d = 0; p.hp = 100; p.alive = true; p.safeUntil = Date.now() + SAFE_MS; clearTimeout(p.spawnTimer); p.money = MONEY0; p.armor = 0; p.helmet = false; p.kit = false; }
     if (this.mode === 'bomb') this.r = { phase: 'warm', n: 0, endsAt: 0, atk: 'n', wins: { q: 0, n: 0 }, loss: { q: 0, n: 0 }, bomb: { state: 'none' }, planter: 0 };
     clearInterval(this.clock);
     this.clock = setInterval(() => {
