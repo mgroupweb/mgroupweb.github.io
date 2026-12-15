@@ -36,6 +36,8 @@ CC-BY files are credited below and in the game menu. Textures were downscaled to
 | `models/potted_plant_02/*` | https://polyhaven.com/a/potted_plant_02 | Poly Haven | CC0 1.0 |
 | `models/potted_plant_04/*` | https://polyhaven.com/a/potted_plant_04 | Poly Haven | CC0 1.0 |
 | `models/sofa_03/*` | https://polyhaven.com/a/sofa_03 | Poly Haven | CC0 1.0 |
+| `models/covered_car/*` (parked cars on the parking stage, textures downscaled to 512 px) | https://polyhaven.com/a/covered_car | Poly Haven | CC0 1.0 |
+| `tex/*_nor.jpg`, `tex/*_rough.jpg` (normal and roughness maps of the 7 surface textures, downscaled to 512 px) | https://polyhaven.com/textures (same asset pages as the colour maps) | Poly Haven | CC0 1.0 |
 | `models/drawer_cabinet/*` | https://polyhaven.com/a/drawer_cabinet | Poly Haven | CC0 1.0 |
 | `tex/smooth_concrete_floor.jpg` | https://polyhaven.com/a/smooth_concrete_floor | Poly Haven | CC0 1.0 |
 | `tex/interior_tiles.jpg` | https://polyhaven.com/a/interior_tiles | Poly Haven | CC0 1.0 |

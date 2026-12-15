@@ -1,7 +1,8 @@
 // Mgroup Strike: team multiplayer server (Cloudflare Worker + one Durable Object per room).
 // Clients are authoritative for their own movement; the room owns HP, kills, score, respawns and the match clock.
-// Endpoint: wss://mgroup-strike.<sub>.workers.dev/room/<CODE>?name=<nick>&team=q|n|auto&mode=team|ffa&ver=<client build>
-// mode is fixed by whoever opens an empty room: team = QA vs Null Crew, ffa = every player for themself.
+// Endpoint: wss://mgroup-strike.<sub>.workers.dev/room/<CODE>?name=<nick>&team=q|n|auto&mode=team|ffa|bomb&ver=<client build>
+// mode is fixed by whoever opens an empty room: team = QA vs Null Crew, ffa = every player for themself,
+// bomb = rounds with a buy phase and money: attackers plant a bomb on site A or B in the defenders' half, defenders stop or defuse it.
 // Separate from every other Mgroup worker on purpose (own script, own Durable Object class).
 
 const ORIGINS = [/^https:\/\/mgroupweb\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -13,6 +14,14 @@ const RESPAWN_MS = 3000;
 const BREAK_MS = 10000;          // pause between matches
 const SPAWNS = 4;                // spawn points per team in the arena map
 const TEAMS = ['q', 'n'];        // q = QA team, n = Null Crew
+// bomb mode
+const ROUNDS_TO_WIN = 8, HALF = 7;
+const BUY_LATE_MS = 15000; // buying still works this long after the round goes live
+const BUY_MS = 12000, ROUND_MS = 115000, BOMB_MS = 40000, OVER_MS = 6000, PLANT_MS = 3000, DEFUSE_MS = 6000, KIT_MS = 3500;
+const MONEY0 = 800, MONEY_MAX = 16000, WIN_CASH = 3250, LOSS_CASH = 1400, LOSS_STEP = 500, LOSS_MAX = 3400, PLANT_CASH = 300, PLANT_TEAM = 800, DEFUSE_CASH = 300;
+const SITE_R = 2.6, SITE_X = 5.5, SITES = { A: -7, B: 6 }; // z of each site; x is -5.5 in the QA half, +5.5 in the Null Crew half (defenders' half)
+const PRICE = { revolver: 600, smg2: 1050, smg: 1250, mp5: 1500, sawedoff: 1100, double: 1050, shotgun: 1200, pump590: 1300, autoshot: 2000, ak: 2700, sniper: 4750, armor: 650, helmet: 1000, frag: 300, flash: 200, smoke: 300, kit: 400 };
+const KILL_CASH = (w) => w === 2 ? 1500 : w >= 3 && w <= 7 ? 900 : w === 8 ? 100 : w >= 9 && w <= 11 ? 600 : 300; // codes = client GUN_CODES: 2 knife, 3-7 shotguns, 8 sniper, 9-11 SMGs, 13+ grenades
 
 const json = (o) => JSON.stringify(o);
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null);
@@ -45,6 +54,7 @@ export class Room {
     this.score = { q: 0, n: 0 };
     this.mode = 'team';
     this.phase = 'play';
+    this.r = null; // bomb mode round state
     this.endsAt = 0;
     this.clock = null;
   }
@@ -58,14 +68,17 @@ export class Room {
       ws.send(json({ t: 'full' })); ws.close(1000, 'full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    if (!this.players.size) { this.mode = url.searchParams.get('mode') === 'ffa' ? 'ffa' : 'team'; this.resetMatch(false); }
+    if (!this.players.size) { const md = url.searchParams.get('mode'); this.mode = md === 'ffa' || md === 'bomb' ? md : 'team'; this.resetMatch(false); }
     const counts = this.counts();
     let team = url.searchParams.get('team');
     if (!TEAMS.includes(team) || counts[team] - counts[team === 'q' ? 'n' : 'q'] >= 2) team = counts.q <= counts.n ? 'q' : 'n';
-    const p = { id: this.nextId++, name: cleanName(url.searchParams.get('name')), ver: String(url.searchParams.get('ver') || '').replace(/[^0-9a-z.]/gi, '').slice(0, 12), team, hp: 100, alive: true, k: 0, d: 0, ws, v: null, win: Date.now(), msgs: 0, hitWin: Date.now(), hits: 0, spawnTimer: null };
+    const p = { id: this.nextId++, name: cleanName(url.searchParams.get('name')), ver: String(url.searchParams.get('ver') || '').replace(/[^0-9a-z.]/gi, '').slice(0, 12), team, hp: 100, alive: true, k: 0, d: 0, ws, v: null, win: Date.now(), msgs: 0, hitWin: Date.now(), hits: 0, spawnTimer: null,
+      money: MONEY0, armor: 0, helmet: false, kit: false, actT: 0, act: '' };
+    if (this.mode === 'bomb' && this.r && this.r.phase !== 'warm' && this.r.phase !== 'buy') { p.alive = false; p.hp = 0; } // joins a live round: waits for the next one
     this.players.set(p.id, p);
-    ws.send(json({ t: 'hello', id: p.id, team, sp: this.spawnIdx(), players: this.list(), score: this.score, phase: this.phase, endsAt: this.endsAt, now: Date.now(), goal: this.goal(), mode: this.mode, max: MAX_PLAYERS }));
+    ws.send(json({ t: 'hello', id: p.id, team, sp: this.spawnIdx(), players: this.list(), score: this.score, phase: this.phase, endsAt: this.endsAt, now: Date.now(), goal: this.goal(), mode: this.mode, max: MAX_PLAYERS, round: this.roundInfo(p) }));
     this.broadcast({ t: 'join', p: this.pub(p) }, p);
+    if (this.mode === 'bomb' && this.r && this.r.phase === 'warm') this.tryStartRounds();
     ws.addEventListener('message', (e) => this.onMessage(p, e.data));
     const bye = () => this.leave(p);
     ws.addEventListener('close', bye); ws.addEventListener('error', bye);
@@ -75,7 +88,7 @@ export class Room {
   counts() { const c = { q: 0, n: 0 }; for (const p of this.players.values()) c[p.team]++; return c; }
   goal() { return this.mode === 'ffa' ? GOAL_FFA : GOAL; }
   foes(a, b) { return a !== b && (this.mode === 'ffa' || a.team !== b.team); }
-  pub(p) { return { id: p.id, name: p.name, team: p.team, hp: p.hp, alive: p.alive, k: p.k, d: p.d, v: p.v, ver: p.ver }; }
+  pub(p) { return { id: p.id, name: p.name, team: p.team, hp: p.hp, alive: p.alive, k: p.k, d: p.d, v: p.v, ver: p.ver, money: this.mode === 'bomb' ? p.money : undefined }; }
   list() { return [...this.players.values()].map((p) => this.pub(p)); }
   spawnIdx() { return (Math.random() * SPAWNS) | 0; }
   send(p, o) { try { p.ws.send(typeof o === 'string' ? o : json(o)); } catch (e) { /* closed */ } }
@@ -104,35 +117,133 @@ export class Room {
       this.broadcast({ t: 'f', id: p.id, a: a.map(r2), b: b.map(r2), w: Math.round(num(m.w, 0, 15) || 0) }, p);
     } else if (m.t === 'h') { // shooter reports a hit
       if (this.phase !== 'play' || !p.alive) return;
+      if (this.mode === 'bomb' && this.r && (this.r.phase === 'buy' || this.r.phase === 'over')) return;
       if (now - p.hitWin > 1000) { p.hitWin = now; p.hits = 0; }
       if (++p.hits > 12) return; // faster than any weapon fires
-      const tgt = this.players.get(m.to), dmg = num(m.dmg, 0, 110);
+      const tgt = this.players.get(m.to); let dmg = num(m.dmg, 0, 110);
       if (!tgt || !tgt.alive || !this.foes(tgt, p) || !dmg) return;
-      tgt.hp = Math.max(0, tgt.hp - dmg);
-      this.broadcast({ t: 'hp', id: tgt.id, hp: tgt.hp, by: p.id });
-      if (tgt.hp <= 0) this.kill(tgt, p, !!m.head);
+      if (this.mode === 'bomb' && tgt.armor > 0 && (!m.head || tgt.helmet)) { const absorbed = dmg * (m.head ? .45 : .5); dmg -= absorbed; tgt.armor = Math.max(0, tgt.armor - absorbed * .9); }
+      tgt.hp = Math.max(0, Math.round(tgt.hp - dmg));
+      this.broadcast({ t: 'hp', id: tgt.id, hp: tgt.hp, by: p.id, ar: Math.round(tgt.armor) });
+      if (tgt.hp <= 0) this.kill(tgt, p, !!m.head, Math.round(num(m.w, 0, 15) || 0));
     } else if (m.t === 'team') {
       const want = m.team; if (this.mode === 'ffa' || !TEAMS.includes(want) || want === p.team) return;
       const c = this.counts(); if (c[want] - c[p.team] >= 1) return this.send(p, { t: 'msg', text: 'Команди вже нерівні, зміна недоступна' });
       p.team = want; p.alive = false; p.hp = 0;
       this.broadcast({ t: 'team', id: p.id, team: want });
+      if (this.mode === 'bomb' && this.r) { const b = this.r.bomb; if (b.state === 'carried' && b.carrier === p.id) { b.state = 'dropped'; b.carrier = 0; b.x = p.v ? p.v[0] : 0; b.z = p.v ? p.v[1] : 0; this.broadcast({ t: 'bomb', b }); } this.checkRound(); this.tryStartRounds(); }
       this.scheduleSpawn(p, 800);
-    } else if (m.t === 'ping') {
+    } else if (this.mode === 'bomb' && this.r) {
+      this.bombMsg(p, m, now);
+    }
+    if (m.t === 'ping') {
       this.send(p, { t: 'pong', c: m.c, now });
     }
   }
 
-  kill(victim, killer, head) {
+  kill(victim, killer, head, w) {
+    if (this.mode === 'bomb') return this.roundKill(victim, killer, head, w);
     victim.alive = false; victim.d++; killer.k++; this.score[killer.team]++;
     this.broadcast({ t: 'kill', id: victim.id, by: killer.id, head, score: this.score, k: killer.k, d: victim.d });
     if (this.mode === 'ffa' ? killer.k >= GOAL_FFA : this.score[killer.team] >= GOAL) this.endMatch(this.mode === 'ffa' ? killer.id : killer.team);
     else this.scheduleSpawn(victim, RESPAWN_MS);
   }
 
+  /* ================= bomb mode ================= */
+  site(name) { const def = this.r.atk === 'n' ? 'q' : 'n'; return { x: def === 'q' ? -SITE_X : SITE_X, z: SITES[name] }; }
+  near(p, pos, r) { return p.v && Math.hypot(p.v[0] - pos.x, p.v[1] - pos.z) <= r; }
+  alive(team) { let n = 0; for (const p of this.players.values()) if (p.team === team && p.alive) n++; return n; }
+  roundInfo(p) {
+    if (this.mode !== 'bomb' || !this.r) return null; const r = this.r;
+    return { phase: r.phase, n: r.n, endsAt: r.endsAt, buyUntil: r.buyUntil || 0, atk: r.atk, wins: r.wins, bomb: r.bomb, money: p ? p.money : 0, armor: p ? Math.round(p.armor) : 0, helmet: p ? p.helmet : false, kit: p ? p.kit : false, now: Date.now() };
+  }
+  sendRound(extra) { for (const p of this.players.values()) this.send(p, Object.assign({ t: 'round', r: this.roundInfo(p) }, extra || {})); }
+  pay(p, amount) { p.money = Math.max(0, Math.min(MONEY_MAX, p.money + amount)); }
+  tryStartRounds() { const c = this.counts(); if (this.r.phase === 'warm' && c.q > 0 && c.n > 0) { this.r.n = 0; this.newRound(true); } }
+  newRound(first) {
+    const r = this.r; r.n++; r.phase = 'buy'; r.endsAt = Date.now() + BUY_MS; r.buyUntil = r.endsAt; r.planter = 0;
+    if (first) { r.wins = { q: 0, n: 0 }; r.loss = { q: 0, n: 0 }; r.atk = 'n'; for (const p of this.players.values()) { p.money = MONEY0; p.armor = 0; p.helmet = false; p.kit = false; p.k = 0; p.d = 0; } }
+    if (r.n === HALF + 1) { r.atk = r.atk === 'n' ? 'q' : 'n'; r.loss = { q: 0, n: 0 }; for (const p of this.players.values()) { p.money = MONEY0; p.armor = 0; p.helmet = false; p.kit = false; } }
+    const atk = [...this.players.values()].filter((p) => p.team === r.atk);
+    r.bomb = { state: atk.length ? 'carried' : 'none', carrier: atk.length ? atk[(Math.random() * atk.length) | 0].id : 0, x: 0, z: 0, site: '', at: 0 };
+    let i = 0;
+    for (const p of this.players.values()) { clearTimeout(p.spawnTimer); const fresh = !p.alive || first || r.n === HALF + 1; p.hp = 100; p.alive = true; p.act = ''; this.send(p, { t: 'round', r: this.roundInfo(p), sp: i++ % SPAWNS, keep: !fresh }); }
+    this.broadcast({ t: 'rlist', players: this.list() });
+  }
+  roundKill(victim, killer, head, w) {
+    const r = this.r; victim.alive = false; victim.d++; victim.act = ''; victim.armor = 0; victim.helmet = false; victim.kit = false;
+    if (killer && killer !== victim) { killer.k++; if (r.phase !== 'warm') this.pay(killer, KILL_CASH(w)); this.send(killer, { t: 'money', money: killer.money }); }
+    this.broadcast({ t: 'kill', id: victim.id, by: killer ? killer.id : 0, head, score: r.wins, k: killer ? killer.k : 0, d: victim.d });
+    if (r.bomb.state === 'carried' && r.bomb.carrier === victim.id) { r.bomb.state = 'dropped'; r.bomb.carrier = 0; r.bomb.x = victim.v ? victim.v[0] : 0; r.bomb.z = victim.v ? victim.v[1] : 0; this.broadcast({ t: 'bomb', b: r.bomb }); }
+    if (r.phase === 'warm') { this.scheduleSpawn(victim, RESPAWN_MS); return; }
+    this.checkRound();
+  }
+  checkRound() {
+    const r = this.r; if (r.phase !== 'live' && r.phase !== 'planted') return;
+    const def = r.atk === 'n' ? 'q' : 'n';
+    if (!this.alive(def)) return this.endRound(r.atk, 'elim');
+    if (r.phase === 'live' && !this.alive(r.atk)) return this.endRound(def, 'elim');
+  }
+  endRound(win, why) {
+    const r = this.r; if (r.phase === 'over') return; r.phase = 'over'; r.endsAt = Date.now() + OVER_MS;
+    const lose = win === 'q' ? 'n' : 'q'; r.wins[win]++; r.loss[win] = 0; r.loss[lose] = Math.min(4, r.loss[lose] + 1);
+    for (const p of this.players.values()) {
+      if (p.team === win) this.pay(p, WIN_CASH);
+      else this.pay(p, Math.min(LOSS_MAX, LOSS_CASH + LOSS_STEP * (r.loss[lose] - 1)) + (p.team === r.atk && r.planter ? PLANT_TEAM : 0));
+    }
+    this.score = r.wins;
+    this.sendRound({ win, why });
+    if (r.wins[win] >= ROUNDS_TO_WIN) setTimeout(() => this.endMatch(win), 2500);
+    else if (r.n >= HALF * 2 + 1) setTimeout(() => this.endMatch(r.wins.q === r.wins.n ? 'draw' : r.wins.q > r.wins.n ? 'q' : 'n'), 2500);
+  }
+  roundTick(now) {
+    const r = this.r; if (!r || this.phase !== 'play') return;
+    if (r.phase === 'warm') return;
+    const c = this.counts(); if (!c.q || !c.n) { r.phase = 'warm'; r.bomb = { state: 'none' }; this.sendRound(); for (const p of this.players.values()) if (!p.alive) this.scheduleSpawn(p, 1000); return; }
+    if (now < r.endsAt) return;
+    if (r.phase === 'buy') { r.phase = 'live'; r.endsAt = now + ROUND_MS; r.buyUntil = now + BUY_LATE_MS; this.sendRound(); }
+    else if (r.phase === 'live') this.endRound(r.atk === 'n' ? 'q' : 'n', 'time');
+    else if (r.phase === 'planted') { // explosion: hurts everyone close, attackers win
+      const b = r.bomb; b.state = 'exploded';
+      for (const p of this.players.values()) { if (!p.alive || !p.v) continue; const d = Math.hypot(p.v[0] - b.x, p.v[1] - b.z); if (d < 14) { p.hp = Math.max(0, Math.round(p.hp - 130 * (1 - d / 14))); this.broadcast({ t: 'hp', id: p.id, hp: p.hp, by: 0 }); if (p.hp <= 0) { p.alive = false; p.d++; this.broadcast({ t: 'kill', id: p.id, by: 0, head: false, score: r.wins, k: 0, d: p.d }); } } }
+      this.broadcast({ t: 'bomb', b }); this.endRound(r.atk, 'boom');
+    } else if (r.phase === 'over') this.newRound(false);
+  }
+  bombMsg(p, m, now) {
+    const r = this.r, b = r.bomb, def = r.atk === 'n' ? 'q' : 'n';
+    if (m.t === 'buy') {
+      const item = String(m.item || ''), price = PRICE[item];
+      const canBuy = r.phase === 'warm' || r.phase === 'buy' || (r.phase === 'live' && now < r.buyUntil);
+      if (!price || !p.alive || !canBuy) return this.send(p, { t: 'buy', ok: false, item, money: p.money, why: canBuy ? '' : 'time' });
+      if (item === 'kit' && (p.team !== def || p.kit)) return this.send(p, { t: 'buy', ok: false, item, money: p.money });
+      if ((item === 'armor' && p.armor >= 100) || (item === 'helmet' && p.armor >= 100 && p.helmet)) return this.send(p, { t: 'buy', ok: false, item, money: p.money, why: 'have' });
+      const cost = item === 'helmet' && p.armor >= 100 ? 350 : price;
+      if (r.phase !== 'warm' && p.money < cost) return this.send(p, { t: 'buy', ok: false, item, money: p.money, why: 'money' });
+      if (r.phase !== 'warm') p.money -= cost;
+      if (item === 'armor') p.armor = 100; else if (item === 'helmet') { p.armor = 100; p.helmet = true; } else if (item === 'kit') p.kit = true;
+      return this.send(p, { t: 'buy', ok: true, item, money: p.money, armor: Math.round(p.armor), helmet: p.helmet, kit: p.kit });
+    }
+    if (!p.alive || (r.phase !== 'live' && r.phase !== 'planted')) return;
+    if (m.t === 'bpick' && b.state === 'dropped' && p.team === r.atk && this.near(p, b, 1.8)) { b.state = 'carried'; b.carrier = p.id; this.broadcast({ t: 'bomb', b }); }
+    else if (m.t === 'act') { // start planting / defusing (the room times it)
+      if (m.a === 'plant' && r.phase === 'live' && b.state === 'carried' && b.carrier === p.id && ['A', 'B'].includes(m.site) && this.near(p, this.site(m.site), SITE_R + .6)) { p.act = 'plant'; p.actT = now; p.actSite = m.site; this.broadcast({ t: 'act', id: p.id, a: 'plant' }, p); }
+      else if (m.a === 'defuse' && r.phase === 'planted' && p.team === def && this.near(p, b, 2.2)) { p.act = 'defuse'; p.actT = now; this.broadcast({ t: 'act', id: p.id, a: 'defuse' }, p); }
+      else if (m.a === 'stop') { p.act = ''; this.broadcast({ t: 'act', id: p.id, a: 'stop' }, p); }
+    } else if (m.t === 'done') {
+      if (p.act === 'plant' && now - p.actT >= PLANT_MS - 350 && r.phase === 'live' && b.carrier === p.id && this.near(p, this.site(p.actSite), SITE_R + .9)) {
+        p.act = ''; r.phase = 'planted'; r.endsAt = now + BOMB_MS; r.planter = p.id; Object.assign(b, { state: 'planted', carrier: 0, x: p.v[0], z: p.v[1], site: p.actSite, at: now + BOMB_MS });
+        this.pay(p, PLANT_CASH); this.send(p, { t: 'money', money: p.money }); this.sendRound();
+      } else if (p.act === 'defuse' && now - p.actT >= (p.kit ? KIT_MS : DEFUSE_MS) - 350 && r.phase === 'planted' && this.near(p, b, 2.4)) {
+        p.act = ''; b.state = 'defused'; this.pay(p, DEFUSE_CASH); this.send(p, { t: 'money', money: p.money }); this.broadcast({ t: 'bomb', b, by: p.id }); this.endRound(def, 'defuse');
+      }
+    }
+  }
+
   scheduleSpawn(p, ms) {
     clearTimeout(p.spawnTimer);
     p.spawnTimer = setTimeout(() => {
       if (!this.players.has(p.id) || this.phase !== 'play') return;
+      if (this.mode === 'bomb' && this.r && this.r.phase !== 'warm') return; // rounds: wait for the next one
       p.hp = 100; p.alive = true;
       this.broadcast({ t: 'spawn', id: p.id, sp: this.spawnIdx(), team: p.team });
     }, ms);
@@ -147,17 +258,20 @@ export class Room {
   }
 
   resetMatch(announce) {
-    this.phase = 'play'; this.score = { q: 0, n: 0 }; this.endsAt = Date.now() + MATCH_MS;
-    for (const p of this.players.values()) { p.k = 0; p.d = 0; p.hp = 100; p.alive = true; clearTimeout(p.spawnTimer); }
+    this.phase = 'play'; this.score = { q: 0, n: 0 }; this.endsAt = Date.now() + (this.mode === 'bomb' ? 60 * 60 * 1000 : MATCH_MS);
+    for (const p of this.players.values()) { p.k = 0; p.d = 0; p.hp = 100; p.alive = true; clearTimeout(p.spawnTimer); p.money = MONEY0; p.armor = 0; p.helmet = false; p.kit = false; }
+    if (this.mode === 'bomb') this.r = { phase: 'warm', n: 0, endsAt: 0, atk: 'n', wins: { q: 0, n: 0 }, loss: { q: 0, n: 0 }, bomb: { state: 'none' }, planter: 0 };
     clearInterval(this.clock);
     this.clock = setInterval(() => {
       if (!this.players.size) { clearInterval(this.clock); this.clock = null; return; }
+      if (this.mode === 'bomb') { this.roundTick(Date.now()); return; }
       if (this.phase !== 'play' || Date.now() < this.endsAt) return;
       if (this.mode === 'ffa') { const top = [...this.players.values()].sort((a, b) => b.k - a.k || a.d - b.d); this.endMatch(!top.length || (top[1] && top[1].k === top[0].k) ? 'draw' : top[0].id); }
       else this.endMatch(this.score.q === this.score.n ? 'draw' : this.score.q > this.score.n ? 'q' : 'n');
-    }, 1000);
+    }, this.mode === 'bomb' ? 250 : 1000);
     if (announce) {
-      for (const p of this.players.values()) this.send(p, { t: 'start', score: this.score, endsAt: this.endsAt, now: Date.now(), sp: this.spawnIdx(), players: this.list() });
+      for (const p of this.players.values()) this.send(p, { t: 'start', score: this.score, endsAt: this.endsAt, now: Date.now(), sp: this.spawnIdx(), players: this.list(), round: this.roundInfo(p) });
+      if (this.mode === 'bomb') this.tryStartRounds();
     }
   }
 
@@ -166,6 +280,7 @@ export class Room {
     clearTimeout(p.spawnTimer);
     this.players.delete(p.id);
     this.broadcast({ t: 'leave', id: p.id });
+    if (this.mode === 'bomb' && this.r) { const b = this.r.bomb; if (b.state === 'carried' && b.carrier === p.id) { b.state = 'dropped'; b.carrier = 0; b.x = p.v ? p.v[0] : 0; b.z = p.v ? p.v[1] : 0; this.broadcast({ t: 'bomb', b }); } this.checkRound(); }
     if (!this.players.size) { clearInterval(this.clock); this.clock = null; }
   }
 }
