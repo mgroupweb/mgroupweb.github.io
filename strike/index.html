@@ -646,10 +646,10 @@ function rayBox(o, d, b, maxT) {
   return tmin;
 }
 // returns {t, box|null, normal-ish}
-function rayWorld(o, d, maxT) {
+function rayWorld(o, d, maxT, glass) {
   let best = maxT, hit = null;
-  for (let i = 0; i < solids.length; i++) { if (solids[i].glass) continue; const t = rayBox(o, d, solids[i], best); if (t > 0 && t < best) { best = t; hit = solids[i]; } }
-  if (d.y < 0) { const t = -o.y / d.y; if (t < best) { best = t; hit = 'floor'; } }
+  for (let i = 0; i < solids.length; i++) { if (solids[i].glass && !glass) continue; const t = rayBox(o, d, solids[i], best); if (t > 0 && t < best) { best = t; hit = solids[i]; } }
+  if (d.y < 0) { const t = -o.y / d.y; if (t < best && (!L || Math.abs(o.x + d.x * t) <= L.W / 2 && Math.abs(o.z + d.z * t) <= L.H / 2)) { best = t; hit = 'floor'; } } // no floor outside the map (roof edge)
   if (L && L.theme.ceil && d.y > 0) { const t = (L.theme.wallH - o.y) / d.y; if (t < best) { best = t; hit = 'ceil'; } }
   return { t: best, hit };
 }
@@ -674,7 +674,9 @@ function hasLOS(a, b) {
   }
   return true;
 }
-function pushOut(p, r, feet) {
+function pushOut(p, r, feet) { for (let k = 0; k < 3; k++) if (!pushOnce(p, r, feet)) break; }
+function pushOnce(p, r, feet) {
+  let moved = false;
   for (let i = 0; i < solids.length; i++) {
     const b = solids[i];
     if (feet != null && b.h <= feet + .06) continue; // standing on (or above) a crate / desk: it no longer blocks
@@ -686,8 +688,10 @@ function pushOut(p, r, feet) {
         const ox = Math.min(p.x - b.minx, b.maxx - p.x), oz = Math.min(p.z - b.minz, b.maxz - p.z);
         if (ox < oz) p.x = (p.x - b.minx < b.maxx - p.x) ? b.minx - r : b.maxx + r; else p.z = (p.z - b.minz < b.maxz - p.z) ? b.minz - r : b.maxz + r;
       } else { const d = Math.sqrt(d2), k = (r - d) / d; p.x += dx * k; p.z += dz * k; }
+      moved = true;
     }
   }
+  return moved;
 }
 
 /* ================= NAV GRID (A*) ================= */
@@ -819,7 +823,7 @@ const RB = { faceY: 0, gunR: [-.15, 1.4, .3], gunLow: .55, gripR: .40, gripL: .7
 // third person weapons, in unit space (unit faces +Z, its right hand side is -X): rifle at the shoulder, pistol at arm's length, knife low in the right hand
 const RB_WEP = [{ pos: [-.15, 1.4, .3] }, { pos: [-.04, 1.4, .46] }, { pos: [-.24, 1.08, .34], rx: -.35 }];
 function knifeMesh() { // tactical knife, blade along +Z from the guard (origin = middle of the handle)
-  const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: .25, metalness: .9 }), dark = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: .7 });
+  const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xd9dee6, roughness: .32, metalness: .35, emissive: 0x2a2e36 }), dark = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: .7 });
   const sh = new THREE.Shape(); sh.moveTo(0, -.014); sh.lineTo(.15, -.012); sh.quadraticCurveTo(.185, -.006, .2, .012); sh.lineTo(.12, .016); sh.lineTo(0, .016); sh.lineTo(0, -.014);
   const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .004, bevelEnabled: true, bevelThickness: .0015, bevelSize: .0015, bevelSegments: 1 }), steel);
   blade.rotation.y = -Math.PI / 2; blade.position.set(-.002, 0, .06); g.add(blade);
@@ -850,7 +854,7 @@ function ik2(up, lo, hand, target, pole) {
 }
 function makeRB(key, team) {
   const src = MODELS[key], body = THREE.SkeletonUtils.clone(src.scene), o = new THREE.Group(); o.add(body);
-  o.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x) => { x.roughness = Math.max(.6, x.roughness); x.metalness = 0; }); } });
+  o.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x) => { x.roughness = Math.max(.6, x.roughness); x.metalness = 0; }); if (ms.some((x) => /opacity/i.test(x.name) && !x.map)) m.visible = false; } }); // lash/hair cards need an alpha map we don't ship
   body.rotation.y = RB.faceY; o.rotation.order = 'YXZ';
   if (!src.userData.rbInPlace) { // clips carry root motion: keep the height, the game moves the unit itself
     src.userData.rbInPlace = true;
@@ -1029,6 +1033,16 @@ function buildFpsVM(key, eye, tipWorld, tipBone, flashSize, swap) {
     gm.traverse((m) => { if (m.isMesh) m.renderOrder = 5; });
     gm.position.set(ref.min.x + swap.refGrip * rl - swap.grip * len, ref.max.y - (swap.top || .015) * upm, (ref.min.z + ref.max.z) / 2 + (swap.dz || 0) * upm);
     tipWorld = [gm.position.x + len, gm.position.y - .025 * upm, gm.position.z];
+    if (swap.inHand) { // melee: handle centred in the right fist, blade tilted forward and up
+      const fist = new V3().setFromMatrixPosition(o.getObjectByName('HandR001').matrixWorld).lerp(new V3().setFromMatrixPosition(o.getObjectByName('IndexR001').matrixWorld), .5);
+      o.updateMatrixWorld(true); fist.applyMatrix4(new THREE.Matrix4().copy(o.matrixWorld).invert());
+      const piv = new THREE.Group(); piv.position.copy(fist).add(new V3().fromArray(swap.inHand.off || [0, 0, 0]).multiplyScalar(upm)); piv.rotation.set(swap.inHand.roll || 0, swap.inHand.yaw || 0, swap.inHand.pitch || 0);
+      gm.position.set(-swap.grip * len, (gm.userData.h || 0) / 2, 0); piv.add(gm); piv.updateMatrixWorld(true);
+      tipWorld = new V3(len * (1 - swap.grip), 0, 0).applyMatrix4(piv.matrixWorld).toArray();
+      const wrap = new THREE.Group(); wrap.add(piv); bone.updateMatrixWorld(true); wrap.applyMatrix4(new THREE.Matrix4().copy(bone.matrixWorld).invert()); bone.add(wrap);
+      muzzle.position.copy(bone.worldToLocal(new V3().fromArray(tipWorld).applyMatrix4(o.parent ? new THREE.Matrix4() : new THREE.Matrix4()))); bone.add(muzzle);
+      g.userData = { muzzle, base: new V3(0, 0, 0), mixer, actions, flash: flashSize }; return g;
+    }
     gm.updateMatrix(); bone.updateMatrixWorld(true); gm.matrix.premultiply(new THREE.Matrix4().copy(bone.matrixWorld).invert()); gm.matrix.decompose(gm.position, gm.quaternion, gm.scale); bone.add(gm);
   }
   muzzle.position.copy(bone.worldToLocal(new V3().fromArray(tipWorld))); bone.add(muzzle);
@@ -1041,13 +1055,14 @@ function vmPlay(g, name, dur) {
   u.actions.Idle.stop(); a.reset().play(); u.cur = a;
 }
 let RIFLE_VM = null, PISTOL_VM = null, KNIFE_VM = null;
-const KNIFE = { model: 'knife', axis: '+z', len: .3, grip: .22, top: -.005 };
+const KNIFE = { model: 'knife', axis: '+z', len: .26, grip: .17, inHand: { roll: -.5, yaw: .15, pitch: .02, off: [0, .01, 0] } };
 function buildViewModels() {
   RIFLE_VM = buildFpsVM('fps_akm', [-11, 5.4, -2.9], [12.4, 1.41, 1.72], 'Root', .11);
   PISTOL_VM = buildFpsVM('fps_glock', [-9.5, 3.9, .6], [5.52, 1.75, 3.66], 'Root', .08);
   [RIFLE_VM, PISTOL_VM].forEach((g) => { vm.add(g); g.visible = false; });
   MODELS.knife = { scene: (() => { const k = new THREE.Group(); k.add(knifeMesh()); return k; })(), animations: [] };
   KNIFE_VM = buildFpsVM('fps_glock', [-9.5, 3.9, .6], null, 'Root', .01, Object.assign({ refLen: .186, refGrip: .25 }, KNIFE)); vm.add(KNIFE_VM); KNIFE_VM.visible = false;
+  { const u = KNIFE_VM.userData; KNIFE_VM.traverse((o) => { if (o.name === 'UpperArmL') u.hideL = o; }); u.knife = true; } // one-handed: left arm folded away
   WEAPONS[0].vm = RIFLE_VM; WEAPONS[1].vm = PISTOL_VM; WEAPONS[2].vm = KNIFE_VM; GUNS.ak.vm = RIFLE_VM; GUNS.glock.vm = PISTOL_VM;
 }
 function gunVM(key) { // first person model for a catalogue weapon, built on first use
@@ -1662,7 +1677,7 @@ function fireWeapon() {
 }
 const UPV = new V3(0, 1, 0), meleeD = new V3();
 function meleeAttack(w) {
-  P.nextFire = L.time + w.rate; P.triggerUsed = true; P.slashT = .3; SFX.knife(); vmPlay(w.vm, 'Shoot', .3);
+  P.nextFire = L.time + w.rate; P.triggerUsed = true; P.slashT = .3; SFX.knife();
   camera.getWorldPosition(shotO); camera.getWorldDirection(shotD);
   const reach = 2.1; let best = reach, hb = null, hr = null, head = false;
   for (const off of [0, -.25, .25]) {
@@ -1694,7 +1709,7 @@ function throwNade() {
   let t = P.gsel; if (!P.gren[t]) { t = NADE_ORDER.find((k) => P.gren[k] > 0); if (!t) { toast('Гранати закінчились', 1.2); return; } P.gsel = t; }
   P.gren[t]--; P.throwT = L.time + .8; P.kick = .8; updateAmmoHud(); SFX.toss();
   camera.getWorldDirection(tmpV2); eyeP.set(P.pos.x, P.pos.y + P.eye, P.pos.z);
-  const pos = eyeP.clone().setY(eyeP.y - .12); if (rayWorld(pos, tmpV2, .55).t >= .55) pos.addScaledVector(tmpV2, .4);
+  const pos = eyeP.clone().setY(eyeP.y - .12); if (rayWorld(pos, tmpV2, .55, true).t >= .55) pos.addScaledVector(tmpV2, .4);
   const vel = tmpV2.clone().multiplyScalar(13.5).add(new V3(0, 2.8, 0));
   const m = new THREE.Mesh(nadeGeo, new THREE.MeshStandardMaterial({ color: NADES[t].color, roughness: .55, metalness: .3 })); m.position.copy(pos); levelGroup.add(m);
   L.nades.push({ type: t, pos, vel, t: NADES[t].fuse, mesh: m });
@@ -1706,7 +1721,7 @@ function updateNades(dt) {
     const n = L.nades[i]; n.t -= dt; n.vel.y -= 15 * dt;
     const sp = n.vel.length(), step = sp * dt;
     if (step > 1e-4) {
-      nadeD.copy(n.vel).multiplyScalar(1 / sp); const r = rayWorld(n.pos, nadeD, step + .06);
+      nadeD.copy(n.vel).multiplyScalar(1 / sp); const r = rayWorld(n.pos, nadeD, step + .06, true);
       if (r.hit) {
         n.pos.addScaledVector(nadeD, Math.max(0, r.t - .06));
         if (r.hit === 'floor') nadeN.set(0, 1, 0); else if (r.hit === 'ceil') nadeN.set(0, -1, 0); else boxNormal(nadeT.copy(n.pos).addScaledVector(nadeD, .06), r.hit, nadeN);
@@ -1714,7 +1729,9 @@ function updateNades(dt) {
         if (sp > 2.5) SFX.clink();
       } else n.pos.addScaledVector(n.vel, dt);
     }
-    if (n.pos.y < .05) { n.pos.y = .05; if (n.vel.y < 0) n.vel.y *= -.3; n.vel.x *= .92; n.vel.z *= .92; }
+    const outside = Math.abs(n.pos.x) > L.W / 2 || Math.abs(n.pos.z) > L.H / 2;
+    if (outside && n.pos.y < -8) { levelGroup.remove(n.mesh); L.nades.splice(i, 1); continue; }
+    if (n.pos.y < .05 && !outside) { n.pos.y = .05; if (n.vel.y < 0) n.vel.y *= -.3; n.vel.x *= .92; n.vel.z *= .92; }
     n.mesh.position.copy(n.pos); n.mesh.rotation.x += dt * sp * 1.5;
     if (n.t <= 0) {
       levelGroup.remove(n.mesh); L.nades.splice(i, 1); detonate(n.type, n.pos, true);
@@ -1908,6 +1925,8 @@ function updateBot(b, dt) {
   pushOut(b.pos, .34 * b.s);
   // separation
   for (const o of L.bots) { if (o === b || o.dead) continue; const dx = b.pos.x - o.pos.x, dz = b.pos.z - o.pos.z, dd = dx * dx + dz * dz; if (dd < .5 && dd > 1e-6) { const k = (.71 - Math.sqrt(dd)) * .5 / Math.sqrt(dd); b.pos.x += dx * k; b.pos.z += dz * k; } }
+  if (P.alive) { const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, dd = dx * dx + dz * dz; if (dd < .3844 && dd > 1e-6 && P.pos.y < 1.5) { const k = (.62 - Math.sqrt(dd)) * .5 / Math.sqrt(dd); b.pos.x += dx * k; b.pos.z += dz * k; } }
+  pushOut(b.pos, .34 * b.s);
   b.yaw += angDiff(b.yaw, faceYaw) * Math.min(1, dt * 8); b.r.o.rotation.y = b.yaw;
   if (b.hitT > 0) { b.hitT -= dt; return; }
   playAnim(b.r, speed > 2.5 ? 'Running' : speed > .3 ? 'Walking' : (b.state === 'engage' && b.sees && b.react <= 0) ? 'Shoot' : 'Idle');
@@ -2024,6 +2043,13 @@ function updatePickups(dt) {
 }
 
 /* ================= PLAYER UPDATE ================= */
+function bodyBlock(p, feet) { // other bodies are solid cylinders (0.62 m apart), unless you are standing above their heads
+  const push = (q) => { const dx = p.x - q.x, dz = p.z - q.z, d2 = dx * dx + dz * dz; if (d2 < .3844 && d2 > 1e-6) { const d = Math.sqrt(d2), k = (.62 - d) / d; p.x += dx * k; p.z += dz * k; } };
+  if (feet > 1.5) return;
+  for (const b of L.bots) if (!b.dead) push(b.pos);
+  if (L.hostage && !L.hostage.rescued) push(L.hostage.pos);
+  if (N.players) N.players.forEach((rp) => { if (rp.alive !== false && rp.pos) push(rp.pos); });
+}
 function updatePlayer(dt) {
   let mx = 0, mz = 0;
   if (input.auto) { mx = input.auto.x; mz = input.auto.z; }
@@ -2037,10 +2063,10 @@ function updatePlayer(dt) {
   const walk = keys.ShiftLeft || keys.ShiftRight;
   const sp = !P.alive ? 0 : L.defusing ? 0 : P.crouch ? 2.2 : walk ? 2.6 : (P.w === 1 ? 5 : 4.6);
   const air = P.onGround ? 1 : .85; // a little less control in the air
-  P.pos.x += mx * sp * air * dt; P.pos.z += mz * sp * air * dt; pushOut(P.pos, .34, P.pos.y);
+  P.pos.x += mx * sp * air * dt; P.pos.z += mz * sp * air * dt; bodyBlock(P.pos, P.pos.y); pushOut(P.pos, .34, P.pos.y);
   // vertical: gravity, landing on props, head against the ceiling
   const prevY = P.pos.y; P.vy -= GRAVITY * dt; P.pos.y += P.vy * dt;
-  const gH = groundUnder(P.pos.x, P.pos.z, .22, prevY);
+  const gH = groundUnder(P.pos.x, P.pos.z, .3, prevY);
   if (P.pos.y <= gH) { if (!P.onGround && P.vy < -3) { P.land = Math.min(1, -P.vy / 9); SFX.land(); } P.pos.y = gH; P.vy = 0; P.onGround = true; } else P.onGround = false;
   if (L.theme.ceil && P.pos.y + P.eye + .12 > L.theme.wallH) { P.pos.y = L.theme.wallH - P.eye - .12; if (P.vy > 0) P.vy = 0; }
   P.land = Math.max(0, P.land - dt * 5);
@@ -2064,10 +2090,10 @@ function updatePlayer(dt) {
   const w = WEAPONS[P.w], g = w.vm, base = g.userData.base;
   P.kick = Math.max(0, P.kick - dt * 12);
   const swd = P.switching / .35, df = L.defusing ? 1 : 0, u = g.userData;
-  u.mixer.update(dt); if (u.cur && !u.cur.isRunning() && (u.cur.time >= u.cur.getClip().duration - .001 || P.reloading <= 0 && u.cur.getClip().name.includes('Reload'))) { u.cur.stop(); u.cur = null; u.actions.Idle.reset().play(); }
+  u.mixer.update(dt); if (u.hideL) u.hideL.scale.setScalar(1e-4); if (u.cur && !u.cur.isRunning() && (u.cur.time >= u.cur.getClip().duration - .001 || P.reloading <= 0 && u.cur.getClip().name.includes('Reload'))) { u.cur.stop(); u.cur = null; u.actions.Idle.reset().play(); }
   camera.getWorldDirection(tmpV2); const near = rayWorld(eyeP, tmpV2, .9).t; P.wallK += (clamp((.75 - near) / .5, 0, 1) - P.wallK) * Math.min(1, dt * 12);
   g.position.set(base.x + Math.sin(P.bob) * .004, base.y + Math.abs(Math.cos(P.bob)) * .003 - swd * .1 - df * .08 - P.wallK * .02, base.z + P.kick * .012 + P.wallK * .03);
-  g.rotation.set(P.kick * .03 - swd * .8 - P.wallK * .55, P.wallK * .25, 0);
+  g.rotation.set(P.kick * .03 - swd * .8 - P.wallK * .55 + (u.rx || 0), P.wallK * .25 + (u.ry || 0), u.rz || 0);
   if (P.slashT > 0) { P.slashT -= dt; const k = Math.sin((1 - P.slashT / .3) * Math.PI); g.position.x -= k * .06; g.position.z -= k * .1; g.rotation.z += k * .7; g.rotation.y += k * .35; }
   g.visible = P.alive;
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) { flash.visible = false; gunLight.intensity = 0; } }
@@ -2550,7 +2576,7 @@ window.__strikeLog = [];
 window.__strike = {
   get state() { return state; }, get level() { return L && L.idx + 1; },
   info() { return L && { state, level: L.idx + 1, hp: P.hp, time: +L.time.toFixed(1), timer: +L.timer.toFixed(1), alive: L.bots.filter((b) => !b.dead).length, bots: L.bots.length, kills: L.kills, hold: +L.holdT.toFixed(1), bombs: L.bombs.map((b) => b.done), hostage: L.hostage && { f: L.hostage.following, r: L.hostage.rescued }, fps: +fpsAvg.toFixed(0), pos: [+P.pos.x.toFixed(1), +P.pos.z.toFixed(1)] }; },
-  go(i) { briefing(i); start(); }, log: window.__strikeLog, get N() { return N; }, get M() { return MODELS; }, get WEAPONS() { return WEAPONS; }, get THREE() { return THREE; },
+  go(i) { briefing(i); start(); }, log: window.__strikeLog, get N() { return N; }, get M() { return MODELS; }, get WEAPONS() { return WEAPONS; }, get THREE() { return THREE; }, setUnitWeapon, get solids() { return solids; }, get input() { return input; }, jump() { jump(); }, nade() { throwNade(); },
   show(kind, anim, dist, yaw) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
     const u = makeUnit(kind), d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
     levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
