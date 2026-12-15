@@ -22,9 +22,11 @@ html,body{margin:0;height:100%;background:var(--deep);color:var(--ink);font:16px
 #hud.on{display:block}
 .xh{position:absolute;left:50%;top:50%;width:0;height:0}
 .xh i{position:absolute;background:var(--xh,#e9fbff);box-shadow:0 0 2px #000}
-.xh .t,.xh .b{width:2px;height:8px;left:-1px}
-.xh .l,.xh .r{height:2px;width:8px;top:-1px}
-.xh .dot{width:2px;height:2px;left:-1px;top:-1px}
+.xh .t,.xh .b{width:var(--xht,2px);height:var(--xhl,8px);left:calc(var(--xht,2px) / -2)}
+.xh .l,.xh .r{height:var(--xht,2px);width:var(--xhl,8px);top:calc(var(--xht,2px) / -2)}
+.xh .dot{width:var(--xht,2px);height:var(--xht,2px);left:calc(var(--xht,2px) / -2);top:calc(var(--xht,2px) / -2)}
+.xh.nodot .dot{display:none}
+#pHp,#pAmmo,#pObj,#feed,#radar{zoom:var(--ui,1)}
 .hit{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;transition:opacity .15s}
 .hit.on{opacity:1;transition:none}
 .hit::before,.hit::after{content:"";position:absolute;left:12px;top:0;width:2px;height:26px;background:#fff;transform:rotate(45deg);box-shadow:0 0 2px #000}
@@ -119,6 +121,15 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 .setg label.chk{flex-direction:row;align-items:center;gap:10px}
 .setg input[type=range]{width:100%;accent-color:var(--cyan)}.setg output{color:#e9fbff;font-weight:700}
 .setg select{font:inherit;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.06);color:inherit;border:1px solid var(--line)}
+.stabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}
+.stabs button{font:inherit;font-size:14px;font-weight:700;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.stabs button.on{background:var(--cyan);border-color:var(--cyan);color:#07122a}
+.stabs button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.setg[hidden]{display:none}
+.kbrow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:#c9d2ec}
+.kbrow button{font:inherit;font-size:13px;font-weight:700;min-width:92px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#e9fbff;cursor:pointer}
+.kbrow button.wait{border-color:var(--amber);color:var(--amber)}
+.xhprev{position:relative;width:64px;height:64px;border-radius:10px;background:#3a4256;border:1px solid var(--line)}
 .xhsw{display:flex;gap:8px}.xhsw button{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer}.xhsw button.on{outline:2px solid #fff;outline-offset:2px}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#16204a,var(--deep) 70%);z-index:9;color:#e9fbff}
 .ldbox{width:min(440px,86vw)}.ldlogo{font-weight:800;letter-spacing:.18em;font-size:22px;color:var(--cyan);margin-bottom:18px}
@@ -220,11 +231,22 @@ const IS_TOUCH = matchMedia('(pointer:coarse)').matches;
 const SAVE_KEY = 'mgroup-strike-v1';
 const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; } })();
 save.unlocked = save.unlocked || 1; save.stars = save.stars || {}; save.sens = save.sens || 1;
-const SET_DEF = { sens: 1, vol: 100, fov: 74, inv: false, xh: '#e9fbff', fps: false, voice: true };
+const SET_DEF = { sens: 1, vol: 100, fov: 74, inv: false, xh: '#e9fbff', fps: false, voice: true,
+  zsens: .3, crouchHold: false, vVol: 100, stVol: 100, bright: 1.12, rscale: 100, bob: true, autoRel: true,
+  xhSize: 8, xhThick: 2, xhDot: true, xhDyn: true, radar: true, radarSize: 150, ui: 100 };
+const KB_DEF = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'KeyC', walk: 'ShiftLeft', reload: 'KeyR', use: 'KeyE', nade: 'KeyG', quick: 'KeyQ', buy: 'KeyB', board: 'Tab' };
+const KB_NAME = { fwd: 'Вперед', back: 'Назад', left: 'Ліворуч', right: 'Праворуч', jump: 'Стрибок', crouch: 'Присід', walk: 'Тихий крок', reload: 'Перезарядка', use: 'Дія (підняти, бомба)', nade: 'Кинути гранату', quick: 'Попередня зброя', buy: 'Закупівля (Підрив)', board: 'Рахунок (онлайн)' };
 for (const k in SET_DEF) if (save[k] === undefined) save[k] = SET_DEF[k];
+save.kb = Object.assign({}, KB_DEF, save.kb || {});
+const KB = save.kb;
+const keyLabel = (c) => !c ? '...' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : ({ Space: 'Пробіл', ShiftLeft: 'Shift', ShiftRight: 'Shift пр.', ControlLeft: 'Ctrl', ControlRight: 'Ctrl пр.', AltLeft: 'Alt', AltRight: 'Alt пр.', CapsLock: 'Caps', Tab: 'Tab', Backquote: '`', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Enter: 'Enter', Backspace: 'Backspace' })[c] || c.replace('Numpad', 'Num ');
 const XH_COLORS = ['#e9fbff', '#40d0ff', '#3dff8f', '#ffe14b', '#ff4d5e', '#ff6bd6'];
 function applySettings() {
-  document.documentElement.style.setProperty('--xh', save.xh);
+  const rs = document.documentElement.style;
+  rs.setProperty('--xh', save.xh); rs.setProperty('--xhl', save.xhSize + 'px'); rs.setProperty('--xht', save.xhThick + 'px'); rs.setProperty('--ui', save.ui / 100);
+  const xhEl = document.getElementById('xh'); if (xhEl) xhEl.classList.toggle('nodot', !save.xhDot);
+  const rd = document.getElementById('radar'); if (rd) { rd.style.display = save.radar ? '' : 'none'; const px = save.radarSize; if (rd.width !== px) { rd.width = rd.height = px; } rd.style.width = rd.style.height = px + 'px'; }
+  if (typeof applyRender === 'function') applyRender();
   if (master) master.gain.value = .55 * save.vol / 100;
   const f = document.getElementById('fps'); if (f && !save.fps && !params.has('fps')) f.style.display = 'none';
 }
@@ -835,7 +857,12 @@ function resize() {
   if (GFX.composer) { GFX.composer.setSize(w, h); GFX.bloom.resolution.set(w / 2, h / 2); }
   $('#rotate').classList.toggle('need', IS_TOUCH);
 }
-addEventListener('resize', resize); resize(); setGfx(save.gfx || (IS_TOUCH ? 'normal' : 'high'));
+function applyRender() {
+  renderer.toneMappingExposure = save.bright;
+  const pr = Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.25 : 1.5) * save.rscale / 100;
+  if (Math.abs(renderer.getPixelRatio() - pr) > .001) { renderer.setPixelRatio(pr); if (GFX.composer) GFX.composer.setPixelRatio(pr); resize(); }
+}
+addEventListener('resize', resize); resize(); setGfx(save.gfx || (IS_TOUCH ? 'normal' : 'high')); applyRender();
 
 /* ================= ASSETS ================= */
 const texLoader = new THREE.TextureLoader();
@@ -958,7 +985,7 @@ const STEP_SURF = {
 const FLOOR_SURF = { dirty_carpet: 'carpet', interior_tiles: 'tile', smooth_concrete_floor: 'concrete', asphalt_02: 'asphalt', metal_plate: 'metal' };
 const STEP_REC = { carpet: ['boots', 2600, .55], tile: ['tile', 0, .8], concrete: ['boots', 0, .85], asphalt: ['gravel', 0, .7], metal: ['metal', 0, .75], wood: ['wood', 0, .85] }; // recording, low-pass, volume
 function sfxStep(surf, vol, pan) {
-  if (!AC || AUTOTEST || vol < .01) return;
+  vol *= save.stVol / 100; if (!AC || AUTOTEST || vol < .01) return;
   { const r = STEP_REC[surf] || STEP_REC.concrete; if (sfxPlay('st_' + r[0] + '_' + ((Math.random() * 4) | 0), r[2] * vol * 1.6, pan, .92 + Math.random() * .16, r[1])) return; }
   const c = STEP_SURF[surf] || STEP_SURF.concrete, t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = .85 + Math.random() * .3;
   const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = c.f * (.9 + Math.random() * .2); f.Q.value = c.q;
@@ -1006,7 +1033,7 @@ function sfxPlay(k, vol, pan, rate, lp) {
 }
 let voiceT = 0;
 function voice(k) { // announcer: one line at a time, can be switched off in the settings
-  if (save.voice === false || performance.now() < voiceT) return; if (sfxPlay('v_' + k, 1, 0, 1)) voiceT = performance.now() + SND['v_' + k].duration * 1000 + 150;
+  if (save.voice === false || performance.now() < voiceT) return; if (save.vVol > 0 && sfxPlay('v_' + k, save.vVol / 100, 0, 1)) voiceT = performance.now() + SND['v_' + k].duration * 1000 + 150;
 }
 const GUN_SFX = (code) => { const g = GUNS[GUN_CODES[code]]; return g && g.sfx && g.sfx !== 'knife' ? g.sfx : 'rifle'; };
 const SFX = {
@@ -1604,23 +1631,23 @@ const keys = {};
 addEventListener('keydown', (e) => {
   if (e.repeat) { if (state === 'play') e.preventDefault(); return; }
   keys[e.code] = true;
-  if (e.code === 'Tab' && L && L.def.mode === 'mp') e.preventDefault();
+  if (e.code === KB.board && L && L.def.mode === 'mp') e.preventDefault();
   if (state !== 'play') return;
-  if (e.code === 'KeyB' && bombOn()) { buyToggle(); return; }
+  if (e.code === KB.buy && bombOn()) { buyToggle(); return; }
   if (BUY.open) { if (e.code === 'Escape') buyToggle(false); return; }
   if (e.code === 'Escape' && !locked) { pause(); return; }
-  if (e.code === 'KeyR') startReload();
+  if (e.code === KB.reload) startReload();
   if (e.code === 'Digit1' && P.hasPrim !== false) switchWeapon(0);
   if (e.code === 'Digit2') switchWeapon(1);
   if (e.code === 'Digit3') switchWeapon(2);
-  if (e.code === 'KeyQ') { const t = P.lastW !== undefined && P.lastW !== P.w ? P.lastW : (P.w === 0 ? 1 : 0); switchWeapon(t === 0 && P.hasPrim === false ? (P.w === 1 ? 2 : 1) : t); }
-  if (e.code === 'KeyG') throwNade();
+  if (e.code === KB.quick) { const t = P.lastW !== undefined && P.lastW !== P.w ? P.lastW : (P.w === 0 ? 1 : 0); switchWeapon(t === 0 && P.hasPrim === false ? (P.w === 1 ? 2 : 1) : t); }
+  if (e.code === KB.nade) throwNade();
   if (e.code === 'Digit4' || e.code === 'Digit5' || e.code === 'Digit6') selectNade(NADE_ORDER[+e.code.slice(-1) - 4]);
-  if (e.code === 'KeyC' || e.code === 'ControlLeft') P.crouch = !P.crouch;
-  if (e.code === 'Space') jump();
-  if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  if (e.code === KB.crouch || (e.code === 'ControlLeft' && !Object.values(KB).includes('ControlLeft'))) P.crouch = save.crouchHold ? true : !P.crouch;
+  if (e.code === KB.jump) jump();
+  if (['Space', 'ArrowUp', 'ArrowDown', KB.jump, KB.board].includes(e.code)) e.preventDefault();
 });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('keyup', (e) => { keys[e.code] = false; if (save.crouchHold && state === 'play' && (e.code === KB.crouch || (e.code === 'ControlLeft' && !Object.values(KB).includes('ControlLeft')))) P.crouch = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; input.fire = false; });
 let locked = false, lockedOnce = false;
 function requestLock() {
@@ -1645,7 +1672,7 @@ addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; });
 addEventListener('mousemove', (e) => {
   if (state !== 'play' || IS_TOUCH) return;
   if (!locked && !(e.buttons & 1)) return;
-  const s = .0022 * save.sens * (P.zoom > .5 ? .3 : 1); P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s * (save.inv ? -1 : 1), -1.45, 1.45);
+  const s = .0022 * save.sens * (P.zoom > .5 ? save.zsens : 1); P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s * (save.inv ? -1 : 1), -1.45, 1.45);
 });
 addEventListener('wheel', (e) => { if (state !== 'play' || BUY.open) return; let n = (P.w + (e.deltaY > 0 ? 1 : 2)) % 3; if (n === 0 && P.hasPrim === false) n = (n + (e.deltaY > 0 ? 1 : 2)) % 3; switchWeapon(n); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (mpOn()) mpSend({ t: 'away', on: document.hidden }); });
@@ -1670,7 +1697,7 @@ if (IS_TOUCH) {
   addEventListener('touchmove', (e) => {
     for (const t of e.changedTouches) {
       if (t.identifier === joyId) { let dx = t.clientX - jcx, dy = t.clientY - jcy; const d = Math.hypot(dx, dy), m = 50; if (d > m) { dx *= m / d; dy *= m / d; } input.jx = dx / m; input.jy = dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; }
-      if (t.identifier === lookId) { const s = .005 * save.sens; P.yaw -= (t.clientX - lx) * s; P.pitch = clamp(P.pitch - (t.clientY - ly) * s * (save.inv ? -1 : 1), -1.45, 1.45); lx = t.clientX; ly = t.clientY; }
+      if (t.identifier === lookId) { const s = .005 * save.sens * (P.zoom > .5 ? save.zsens : 1); P.yaw -= (t.clientX - lx) * s; P.pitch = clamp(P.pitch - (t.clientY - ly) * s * (save.inv ? -1 : 1), -1.45, 1.45); lx = t.clientX; ly = t.clientY; }
     }
   }, { passive: false });
   const end = (e) => { for (const t of e.changedTouches) { if (t.identifier === joyId) { joyId = null; input.jx = input.jy = 0; knob.style.transform = ''; } if (t.identifier === lookId) lookId = null; } };
@@ -2468,7 +2495,7 @@ function updateHostage(dt) {
   if (h.rescued) return;
   const d = Math.hypot(P.pos.x - h.pos.x, P.pos.z - h.pos.z);
   if (!h.following) {
-    if (d < 2) { showPrompt(IS_TOUCH ? 'Натисни E, щоб вивести Mia' : 'Натисни [E], щоб вивести Mia'); if (input.use || keys.KeyE) { h.following = true; playAnim(h.r, 'Standing', .2); setTimeout(() => playAnim(h.r, 'Idle'), 500); toast('Mia йде за тобою. До зони евакуації!', 2.2); SFX.pick(); } }
+    if (d < 2) { showPrompt(IS_TOUCH ? 'Натисни E, щоб вивести Mia' : 'Натисни [E], щоб вивести Mia'); if (input.use || keys[KB.use]) { h.following = true; playAnim(h.r, 'Standing', .2); setTimeout(() => playAnim(h.r, 'Idle'), 500); toast('Mia йде за тобою. До зони евакуації!', 2.2); SFX.pick(); } }
     return;
   }
   const ex = L.extract, pin = ex && Math.hypot(P.pos.x - ex.x, P.pos.z - ex.z) < ex.r + 1;
@@ -2485,7 +2512,7 @@ function updateHostage(dt) {
 
 /* ================= OBJECTIVES ================= */
 let promptTxt = '';
-function showPrompt(t) { promptTxt = t; }
+function showPrompt(t) { promptTxt = KB.use === 'KeyE' ? t : t.replace(/\[E\]/g, '[' + keyLabel(KB.use) + ']'); }
 function objectiveText() {
   if (L.def.mode === 'mp') { if (isFfa()) { const top = [...N.players.values()].reduce((a, r) => (r.k || 0) > a.k ? { k: r.k || 0, n: r.name } : a, { k: -1, n: '' }); return `Ти: ${N.k} · лідер: ${top.k > N.k ? esc(top.n) + ' ' + top.k : 'ти'} · до ${N.goal}`; } if (bombOn()) { const r = N.round, b = N.bomb || {}, ph = r.phase === 'buy' ? 'закупівля' : r.phase === 'planted' ? `бомба на ${b.site}` : r.phase === 'over' ? 'кінець раунду' : N.team === r.atk ? (b.carrier === N.id ? 'бомба в тебе' : 'атака') : 'захист A і B'; return `Раунд ${r.n} · QA ${r.wins.q} : ${r.wins.n} Null Crew · ${ph}`; } if (N.mode === 'bomb') return 'Розминка: чекаємо гравців в обох командах'; return `QA ${N.score.q} : ${N.score.n} Null Crew · до ${N.goal}`; }
   const m = L.def.mode, alive = L.bots.filter((b) => !b.dead).length;
@@ -2512,7 +2539,7 @@ function updateObjective(dt) {
   }
   if (L.timer && L.bombs.some((b) => !b.done)) { L.beepT = (L.beepT || 0) - dt; if (L.beepT <= 0) { L.beepT = L.timer < 15 ? .35 : L.timer < 40 ? .8 : 1.6; const nb = L.bombs.find((b) => !b.done); if (Math.hypot(P.pos.x - nb.x, P.pos.z - nb.z) < 18) SFX.beep(); } }
   if (near && P.alive) {
-    if (input.use || keys.KeyE) {
+    if (input.use || keys[KB.use]) {
       L.defusing = true; L.defuseP += dt;
       if (L.defuseP >= 5) { near.done = true; L.defuseP = 0; near.led.material.color.setHex(0x3dff8f); near.scr.material.color.setHex(0x3dff8f); near.ring.visible = false; near.led.visible = true; SFX.pick(); toast(`Бомбу ${L.def.mode === 'final' ? near.label + ' ' : ''}знешкоджено`, 1.8); }
     } else { L.defuseP = 0; showPrompt(IS_TOUCH ? 'Утримуй E, щоб знешкодити' : 'Утримуй [E], щоб знешкодити'); }
@@ -2547,7 +2574,7 @@ function updateZoom(dt) {
   const vk = Math.tan(base * Math.PI / 360) / Math.tan(74 * Math.PI / 360); if (Math.abs(vm.scale.x - vk) > .001) vm.scale.set(vk, vk, 1);
 }
 function updatePickups(dt) {
-  if (!(input.use || keys.KeyE)) P.useLatch = false;
+  if (!(input.use || keys[KB.use])) P.useLatch = false;
   for (const p of L.pickups) {
     if (p.taken) { if (!(p.back && L.time > p.back)) continue; p.taken = false; p.mesh.visible = true; }
     if (!p.still) { p.mesh.rotation.y += dt * 1.5; p.mesh.position.y = .5 + Math.sin(L.time * 3 + p.x) * .08; }
@@ -2555,7 +2582,7 @@ function updatePickups(dt) {
       if (!P.alive || Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > 1.4) continue;
       const g = GUNS[p.gun], slot = g.cls === 's' ? 1 : 0;
       showPrompt(`${IS_TOUCH ? 'E' : '[E]'}: взяти ${g.name}${WEAPONS[slot].id !== p.gun ? '' : ' (набої)'}`);
-      if (!((input.use || keys.KeyE) && !P.useLatch)) continue;
+      if (!((input.use || keys[KB.use]) && !P.useLatch)) continue;
       P.useLatch = true;
       if (WEAPONS[slot].id === p.gun) { P.reserve[slot] = Math.min(g.reserveMax, P.reserve[slot] + g.mag * 2); feed(`+${g.mag * 2} набоїв`); }
       else {
@@ -2569,7 +2596,7 @@ function updatePickups(dt) {
     }
     if (Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 1) {
       if (p.type === 'ammo' && (P.reserve[0] < WEAPONS[0].reserveMax || P.gren.frag < 3)) { const add = Math.max(10, WEAPONS[0].mag * 2); P.reserve[0] = Math.min(WEAPONS[0].reserveMax, P.reserve[0] + add); if (P.gren.frag < 3) P.gren.frag++; p.taken = true; feed(`+${add} набоїв, +1 граната`); }
-      if (p.type === 'ext' && (P.gren.ext || 0) < 2) { P.gren.ext = (P.gren.ext || 0) + 1; P.gsel = 'ext'; p.taken = true; feed('Вогнегасник: клавіша G, обдає білою хмарою'); if (L.def.mode !== 'mp') p.back = L.time + 30; }
+      if (p.type === 'ext' && (P.gren.ext || 0) < 2) { P.gren.ext = (P.gren.ext || 0) + 1; P.gsel = 'ext'; p.taken = true; feed('Вогнегасник: клавіша ' + keyLabel(KB.nade) + ', обдає білою хмарою'); if (L.def.mode !== 'mp') p.back = L.time + 30; }
       if (p.type === 'med' && P.hp < 100) { P.hp = Math.min(100, P.hp + 45); p.taken = true; feed('+45 здоров\'я'); updateHpHud(); }
       if (p.taken) { p.mesh.visible = false; SFX.pick(); updateAmmoHud(); if (L.def.mode === 'mp') p.back = L.time + 25; }
     }
@@ -2588,13 +2615,13 @@ function updatePlayer(dt) {
   let mx = 0, mz = 0;
   if (input.auto) { mx = input.auto.x; mz = input.auto.z; }
   else {
-    const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - input.jy;
-    const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + input.jx;
+    const f = (keys[KB.fwd] || keys.ArrowUp ? 1 : 0) - (keys[KB.back] || keys.ArrowDown ? 1 : 0) - input.jy;
+    const s = (keys[KB.right] || keys.ArrowRight ? 1 : 0) - (keys[KB.left] || keys.ArrowLeft ? 1 : 0) + input.jx;
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
     mx = fx * f + rx * s; mz = fz * f + rz * s;
   }
   const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
-  const walk = keys.ShiftLeft || keys.ShiftRight;
+  const walk = keys[KB.walk] || (KB.walk === 'ShiftLeft' && keys.ShiftRight);
   const sp = !P.alive ? 0 : L.defusing || (bombOn() && (N.round.phase === 'buy' || N.act)) ? 0 : P.crouch ? 2.2 : walk ? 2.6 : (P.w === 1 ? 5 : 4.6);
   const air = P.onGround ? 1 : .85; // a little less control in the air
   P.pos.x += mx * sp * air * dt; P.pos.z += mz * sp * air * dt; bodyBlock(P.pos, P.pos.y); pushOut(P.pos, .34, P.pos.y);
@@ -2615,9 +2642,9 @@ function updatePlayer(dt) {
   if (P.switching > 0) P.switching = Math.max(0, P.switching - dt);
   if (input.fire && state === 'play') fireWeapon(); else P.triggerUsed = false;
   if (!input.fire) P.triggerUsed = false;
-  if (P.ammo[P.w] === 0 && P.reloading <= 0 && P.reserve[P.w] > 0 && !input.fire) startReload();
+  if (save.autoRel && P.ammo[P.w] === 0 && P.reloading <= 0 && P.reserve[P.w] > 0 && !input.fire) startReload();
   // camera
-  const bobY = Math.sin(P.bob * 2) * .035 * Math.min(1, P.speed / 4) * (P.onGround ? 1 : 0), sh = P.shake > 0 ? (P.shake -= dt, rnd(-.012, .012)) : 0;
+  const bobY = save.bob ? Math.sin(P.bob * 2) * .035 * Math.min(1, P.speed / 4) * (P.onGround ? 1 : 0) : 0, sh = P.shake > 0 ? (P.shake -= dt, rnd(-.012, .012) * (save.bob ? 1 : .3)) : 0;
   camera.position.set(P.pos.x, P.pos.y + P.eye + bobY - P.land * .12, P.pos.z);
   camera.rotation.set(P.pitch + sh + P.punchP * VIEW_PUNCH, P.yaw + P.punchY * VIEW_PUNCH, P.alive ? 0 : .5);
   eyeP.set(P.pos.x, P.pos.y + P.eye, P.pos.z);
@@ -2654,8 +2681,8 @@ let hudT = 0;
 function updateHud(dt) {
   hudT -= dt;
   // crosshair spread
-  const w = WEAPONS[P.w], gap = Math.min(60, 5 + (w.melee ? 0 : curSpread(w)) * 520);
-  const xh = $('#xh').children; xh[0].style.top = (-gap - 8) + 'px'; xh[1].style.top = gap + 'px'; xh[2].style.left = (-gap - 8) + 'px'; xh[3].style.left = gap + 'px';
+  const w = WEAPONS[P.w], gap = save.xhDyn ? Math.min(60, 5 + (w.melee ? 0 : curSpread(w)) * 520) : 5;
+  const xh = $('#xh').children; xh[0].style.top = (-gap - save.xhSize) + 'px'; xh[1].style.top = gap + 'px'; xh[2].style.left = (-gap - save.xhSize) + 'px'; xh[3].style.left = gap + 'px';
   // prompt / progress
   const pr = $('#prompt'); if (promptTxt) { pr.textContent = promptTxt; pr.classList.add('on'); } else pr.classList.remove('on'); promptTxt = '';
   const pg = $('#prog');
@@ -2665,7 +2692,7 @@ function updateHud(dt) {
   else pg.classList.remove('on');
   if (hudT > 0) return; hudT = .1;
   $('#objText').textContent = objectiveText();
-  const bd = $('#board'), showB = mpOn() && (keys.Tab || !P.alive || N.phase !== 'play'); bd.classList.toggle('on', showB); if (showB) bd.innerHTML = mpBoardHtml();
+  const bd = $('#board'), showB = mpOn() && (keys[KB.board] || !P.alive || N.phase !== 'play'); bd.classList.toggle('on', showB); if (showB) bd.innerHTML = mpBoardHtml();
   const ch = $('#cashHud'); if (bombOn()) ch.innerHTML = `<b>$${N.money}</b>${N.armor > 0 ? ` · броня ${N.armor}${N.helmet ? ' + шолом' : ''}` : ''}${N.kit ? ' · набір сапера' : ''}`; else if (ch.innerHTML) ch.innerHTML = '';
   const tm = $('#timer'); if (bombOn()) { const left = (N.round.endsAt - serverNow()) / 1000; tm.textContent = (N.round.phase === 'buy' ? 'закупівля ' : '') + fmt(left) + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.toggle('urgent', N.round.phase === 'planted' || (N.round.phase === 'live' && left < 20)); }
   else if (mpOn() && N.mode === 'bomb') { tm.textContent = 'розминка' + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.remove('urgent'); }
@@ -2712,35 +2739,90 @@ const ov = $('#ov'), ovBox = $('#ovBox');
 function showOv(html) { ovBox.innerHTML = html; ov.hidden = false; $('#hud').classList.remove('on'); touchUI.classList.remove('on'); const b = ovBox.querySelector('.btn'); if (b && !IS_TOUCH) b.focus({ preventScroll: true }); }
 function hideOv() { ov.hidden = true; $('#hud').classList.add('on'); touchUI.classList.toggle('on', IS_TOUCH); }
 function starsHtml(n) { return '★'.repeat(n) + '<s>' + '★'.repeat(3 - n) + '</s>'; }
+let setTab = 'ctl';
 function settingsScreen(back) {
   const xs = XH_COLORS.map((c) => `<button data-c="${c}" style="background:${c}" class="${save.xh === c ? 'on' : ''}" aria-label="Колір прицілу ${c}"></button>`).join('');
+  const rng = (id, lab, out, min, max, step, val) => `<label>${lab} <output id="o${id}">${out}</output><input type="range" id="s${id}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
+  const chk = (id, lab, on) => `<label class="chk"><input type="checkbox" id="s${id}"${on ? ' checked' : ''}> ${lab}</label>`;
+  const kbs = Object.keys(KB_DEF).map((a) => `<div class="kbrow"><span>${KB_NAME[a]}</span><button data-kb="${a}" aria-label="Клавіша: ${KB_NAME[a]}">${keyLabel(KB[a])}</button></div>`).join('');
+  const TABS = [['ctl', 'Керування'], ['keys', 'Клавіші'], ['snd', 'Звук'], ['gfx', 'Графіка'], ['hud', 'Інтерфейс'], ['game', 'Гра']];
   showOv(`<div class="eyebrow">Mgroup Strike</div><h2>Налаштування</h2>
-  <div class="setg">
-    <label>Чутливість миші <output id="oSens">${(+save.sens).toFixed(2)}</output><input type="range" id="sSens" min="0.3" max="2.5" step="0.05" value="${save.sens}"></label>
-    <label>Гучність <output id="oVol">${save.vol}%</output><input type="range" id="sVol" min="0" max="100" step="5" value="${save.vol}"></label>
-    <label>Поле зору <output id="oFov">${save.fov}°</output><input type="range" id="sFov" min="60" max="100" step="1" value="${save.fov}"></label>
-    <label>Графіка <select id="sGfx"><option value="high"${GFX.mode === 'high' ? ' selected' : ''}>Висока</option><option value="normal"${GFX.mode === 'normal' ? ' selected' : ''}>Звичайна</option></select></label>
+  <div class="stabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" data-t="${k}" class="${setTab === k ? 'on' : ''}" aria-selected="${setTab === k}">${n}</button>`).join('')}</div>
+  <div class="setg" data-p="ctl">
+    ${rng('Sens', 'Чутливість миші', (+save.sens).toFixed(2), .3, 2.5, .05, save.sens)}
+    ${rng('Zsens', 'Чутливість у прицілі снайперки', Math.round(save.zsens * 100) + '%', .1, 1, .05, save.zsens)}
+    ${chk('Inv', 'Інвертувати мишу по вертикалі', save.inv)}
+    ${chk('CrHold', 'Присід утриманням (не перемикачем)', save.crouchHold)}
+  </div>
+  <div class="setg" data-p="keys">${kbs}</div>
+  <div class="setg" data-p="snd">
+    ${rng('Vol', 'Загальна гучність', save.vol + '%', 0, 100, 5, save.vol)}
+    ${rng('VVol', 'Голос оголошень', save.vVol + '%', 0, 100, 5, save.vVol)}
+    ${rng('StVol', 'Кроки', save.stVol + '%', 0, 150, 5, save.stVol)}
+    ${chk('Voice', 'Голосові оголошення (англ.)', save.voice !== false)}
+  </div>
+  <div class="setg" data-p="gfx">
+    <label>Якість <select id="sGfx"><option value="high"${GFX.mode === 'high' ? ' selected' : ''}>Висока</option><option value="normal"${GFX.mode === 'normal' ? ' selected' : ''}>Звичайна</option></select></label>
+    ${rng('Fov', 'Поле зору', save.fov + '°', 60, 100, 1, save.fov)}
+    ${rng('Bright', 'Яскравість', Math.round(save.bright / 1.12 * 100) + '%', .7, 1.6, .02, save.bright)}
+    ${rng('Rs', 'Роздільна здатність', save.rscale + '%', 50, 100, 5, save.rscale)}
+    ${chk('Bob', 'Хитання камери при ходьбі й вибухах', save.bob)}
+  </div>
+  <div class="setg" data-p="hud">
     <label>Колір прицілу <span class="xhsw">${xs}</span></label>
-    <label class="chk"><input type="checkbox" id="sInv"${save.inv ? ' checked' : ''}> Інвертувати мишу по вертикалі</label>
-    <label class="chk"><input type="checkbox" id="sLoot"${save.loot !== false ? ' checked' : ''}> Зброя на карті (10 видів)</label>
-    <label class="chk"><input type="checkbox" id="sVoice"${save.voice !== false ? ' checked' : ''}> Голосові оголошення (англ.)</label>
-    <label class="chk"><input type="checkbox" id="sFps"${save.fps ? ' checked' : ''}> Показувати FPS</label>
+    <label>Вигляд прицілу <span class="xhprev"><span class="xh${save.xhDot ? '' : ' nodot'}" id="xhPrev"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></span></span></label>
+    ${rng('XhS', 'Довжина рисок прицілу', save.xhSize + ' px', 2, 20, 1, save.xhSize)}
+    ${rng('XhT', 'Товщина прицілу', save.xhThick + ' px', 1, 5, 1, save.xhThick)}
+    ${chk('XhD', 'Точка в центрі прицілу', save.xhDot)}
+    ${chk('XhDyn', 'Приціл розходиться від руху й стрільби', save.xhDyn)}
+    ${rng('Ui', 'Розмір інтерфейсу', save.ui + '%', 70, 140, 5, save.ui)}
+    ${chk('Radar', 'Мінікарта', save.radar)}
+    ${rng('RadS', 'Розмір мінікарти', save.radarSize + ' px', 100, 240, 10, save.radarSize)}
+    ${chk('Fps', 'Показувати FPS', save.fps)}
+  </div>
+  <div class="setg" data-p="game">
+    ${chk('Loot', 'Зброя на карті (10 видів)', save.loot !== false)}
+    ${chk('AutoRel', 'Автоматична перезарядка, коли магазин порожній', save.autoRel)}
   </div>
   <p class="small">Зміни зберігаються одразу в цьому браузері.</p>
-  <div class="row"><button class="btn" id="bSetBack">Назад</button><button class="btn ghost" id="bSetReset">Скинути</button></div>`);
-  const save1 = () => { persist(); applySettings(); };
-  $('#sSens').oninput = (e) => { save.sens = +e.target.value; $('#oSens').textContent = save.sens.toFixed(2); save1(); };
-  $('#sVol').oninput = (e) => { save.vol = +e.target.value; $('#oVol').textContent = save.vol + '%'; save1(); };
-  $('#sVol').onchange = () => { audio(); SFX.pick(); };
-  $('#sFov').oninput = (e) => { save.fov = +e.target.value; $('#oFov').textContent = save.fov + '°'; save1(); if (L && !(P.zoom > .05)) { camera.fov = save.fov; camera.updateProjectionMatrix(); renderOnce(); } };
-  $('#sGfx').onchange = (e) => { setGfx(e.target.value); save.gfx = GFX.mode; save1(); };
-  $('#sInv').onchange = (e) => { save.inv = !!e.target.checked; save1(); };
-  $('#sLoot').onchange = (e) => { save.loot = !!e.target.checked; save1(); };
-  $('#sFps').onchange = (e) => { save.fps = !!e.target.checked; save1(); };
-  $('#sVoice').onchange = (e) => { save.voice = !!e.target.checked; save1(); if (save.voice) { audio(); voice('fight'); } };
+  <div class="row"><button class="btn" id="bSetBack">Назад</button><button class="btn ghost" id="bSetReset">Скинути все</button></div>`);
+  const showTab = (t) => { setTab = t; ovBox.querySelectorAll('.stabs button').forEach((b) => { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); }); ovBox.querySelectorAll('.setg').forEach((g) => { g.hidden = g.dataset.p !== t; }); };
+  ovBox.querySelectorAll('.stabs button').forEach((b) => { b.onclick = () => showTab(b.dataset.t); }); showTab(setTab);
+  const xhPrev = () => { const p = $('#xhPrev'); if (!p) return; const c = p.children; c[0].style.top = (-5 - save.xhSize) + 'px'; c[1].style.top = '5px'; c[2].style.left = (-5 - save.xhSize) + 'px'; c[3].style.left = '5px'; p.style.left = '32px'; p.style.top = '32px'; p.classList.toggle('nodot', !save.xhDot); };
+  const save1 = () => { persist(); applySettings(); xhPrev(); };
+  const on = (id, ev, f) => { const el = $('#s' + id); if (el) el[ev] = f; };
+  const slide = (id, key, fmtOut, after) => on(id, 'oninput', (e) => { save[key] = +e.target.value; $('#o' + id).textContent = fmtOut(save[key]); save1(); if (after) after(); });
+  const tick = (id, key, after) => on(id, 'onchange', (e) => { save[key] = !!e.target.checked; save1(); if (after) after(); });
+  slide('Sens', 'sens', (v) => v.toFixed(2)); slide('Zsens', 'zsens', (v) => Math.round(v * 100) + '%');
+  slide('Vol', 'vol', (v) => v + '%'); on('Vol', 'onchange', () => { audio(); SFX.pick(); });
+  slide('VVol', 'vVol', (v) => v + '%'); on('VVol', 'onchange', () => { audio(); voice('fight'); });
+  slide('StVol', 'stVol', (v) => v + '%'); on('StVol', 'onchange', () => { audio(); sfxStep('concrete', .9, 0); });
+  slide('Fov', 'fov', (v) => v + '°', () => { if (L && !(P.zoom > .05)) { camera.fov = save.fov; camera.updateProjectionMatrix(); renderOnce(); } });
+  slide('Bright', 'bright', (v) => Math.round(v / 1.12 * 100) + '%', () => { if (L) renderOnce(); });
+  slide('Rs', 'rscale', (v) => v + '%', () => { if (L) renderOnce(); });
+  slide('XhS', 'xhSize', (v) => v + ' px'); slide('XhT', 'xhThick', (v) => v + ' px');
+  slide('Ui', 'ui', (v) => v + '%'); slide('RadS', 'radarSize', (v) => v + ' px');
+  on('Gfx', 'onchange', (e) => { setGfx(e.target.value); save.gfx = GFX.mode; save1(); });
+  tick('Inv', 'inv'); tick('CrHold', 'crouchHold', () => { P.crouch = false; }); tick('Loot', 'loot'); tick('Fps', 'fps'); tick('AutoRel', 'autoRel');
+  tick('Voice', 'voice', () => { if (save.voice) { audio(); voice('fight'); } });
+  tick('Bob', 'bob'); tick('XhD', 'xhDot'); tick('XhDyn', 'xhDyn'); tick('Radar', 'radar');
   ovBox.querySelectorAll('.xhsw button').forEach((b) => { b.onclick = () => { save.xh = b.dataset.c; ovBox.querySelectorAll('.xhsw button').forEach((x) => x.classList.toggle('on', x === b)); save1(); }; });
-  $('#bSetReset').onclick = () => { Object.assign(save, SET_DEF); save.loot = true; setGfx(IS_TOUCH ? 'normal' : 'high'); save.gfx = GFX.mode; save1(); if (L) { camera.fov = save.fov; camera.updateProjectionMatrix(); } settingsScreen(back); };
-  $('#bSetBack').onclick = back;
+  // key rebinding: click a key, then press the new one (Esc cancels); a key taken by another action swaps with it
+  let waitBtn = null;
+  const kbLabels = () => ovBox.querySelectorAll('[data-kb]').forEach((b) => { b.textContent = keyLabel(KB[b.dataset.kb]); b.classList.remove('wait'); });
+  const grab = (e) => {
+    if (!waitBtn) return; e.preventDefault(); e.stopImmediatePropagation();
+    if (e.code !== 'Escape' && !/^(Digit[1-6]|MetaLeft|MetaRight)$/.test(e.code)) {
+      const a = waitBtn.dataset.kb, old = KB[a], other = Object.keys(KB).find((k) => k !== a && KB[k] === e.code);
+      if (other) KB[other] = old; KB[a] = e.code; persist();
+    }
+    waitBtn = null; removeEventListener('keydown', grab, true); kbLabels();
+  };
+  ovBox.querySelectorAll('[data-kb]').forEach((b) => { b.onclick = () => { kbLabels(); waitBtn = b; b.textContent = 'Натисни...'; b.classList.add('wait'); addEventListener('keydown', grab, true); }; });
+  const leave = () => { if (waitBtn) { waitBtn = null; removeEventListener('keydown', grab, true); } };
+  $('#bSetReset').onclick = () => { leave(); Object.assign(save, SET_DEF); Object.assign(KB, KB_DEF); save.loot = true; setGfx(IS_TOUCH ? 'normal' : 'high'); save.gfx = GFX.mode; save1(); if (L) { camera.fov = save.fov; camera.updateProjectionMatrix(); } settingsScreen(back); };
+  $('#bSetBack').onclick = () => { leave(); back(); };
+  xhPrev();
 }
 function menu() {
   mpClose();
@@ -2751,7 +2833,7 @@ function menu() {
   <p>Хакерське угруповання Null Crew захопило офіс Mgroup: озброєні найманці і оперативники в костюмах. Ти в загоні QA-спецпризначення: відвойовуй офіс етап за етапом або збери команду і грай онлайн, QA проти Null Crew.</p>
   <div class="lvls">${lv}</div>
   ${IS_TOUCH ? `<p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p>`
-    : `<div class="keys"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>R</kbd> перезарядка</div><div><kbd>E</kbd> дія (утримуй)</div><div><kbd>C</kbd> присід, <kbd>Shift</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>Q</kbd> зброя, ніж</div><div><kbd>G</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип</div><div><kbd>ПКМ</kbd> приціл снайперки</div><div><kbd>Esc</kbd> пауза</div></div>`}
+    : `<div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип</div><div><kbd>ПКМ</kbd> приціл снайперки</div><div><kbd>Esc</kbd> пауза</div></div>`}
   <div class="row"><button class="btn" id="bPlay">${save.unlocked > 1 ? 'Продовжити: етап ' + save.unlocked : 'Почати гру'}</button><button class="btn ghost" id="bOnline">Бій онлайн</button>
 <button class="btn ghost" id="bSettings">Налаштування</button></div>
   <p class="small" style="margin-top:14px">Моделі: KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
@@ -2877,7 +2959,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = Null Crew (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'QA', n: 'Null Crew' };
-const CLIENT_VER = '20261215l'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261215m'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -2968,7 +3050,7 @@ function roundUpdate(dt) { // plant / defuse with E, bomb beeps, pick up a dropp
     N.beepT = (N.beepT || 0) - dt; if (N.beepT <= 0) { N.beepT = left < 5 ? .18 : left < 10 ? .4 : left < 20 ? .75 : 1.2; if (Math.hypot(P.pos.x - b.x, P.pos.z - b.z) < 22) SFX.beep(); }
   }
   if (!P.alive || state !== 'play') { if (N.act) { mpSend({ t: 'act', a: 'stop' }); N.act = ''; } return; }
-  const hold = input.use || keys.KeyE;
+  const hold = input.use || keys[KB.use];
   let can = '', site = '';
   if (r.phase === 'live' && mine) for (const nm of ['A', 'B']) { const p = sitePos(nm); if (Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < SITE.r) { can = 'plant'; site = nm; } }
   if (r.phase === 'planted' && !atk && Math.hypot(P.pos.x - b.x, P.pos.z - b.z) < 1.8) can = 'defuse';
@@ -2992,7 +3074,7 @@ function roundMsg(m) {
     const atk = N.team === r.atk, half = r.n === 8, last = r.wins && (r.wins.q === 7 || r.wins.n === 7 || r.n === 15);
     voice(last ? 'final_round' : r.n <= 5 ? 'round_' + r.n : 'prepare');
     toast(`Раунд ${r.n}${half ? ' · зміна сторін' : ''}: ${atk ? 'атака, заклади бомбу на A або B' : 'захист точок A і B'}`, 3);
-    feed(`Закупівля: клавіша B · $${N.money}`);
+    feed(`Закупівля: клавіша ${keyLabel(KB.buy)} · $${N.money}`);
     if (r.bomb && r.bomb.carrier === N.id) setTimeout(() => toast('Бомба в тебе: неси її на точку A або B', 2.6), 3100);
     siteMarks();
   } else if (m.win) {
