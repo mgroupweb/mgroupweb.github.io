@@ -109,6 +109,9 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 .stars{font-size:30px;letter-spacing:4px;color:var(--amber)}
 .stars s{text-decoration:none;color:rgba(255,255,255,.18)}
 .small{font-size:13px;color:var(--muted)}
+.rules{max-height:58vh;overflow:auto;text-align:left;margin:10px 0 4px;padding-right:6px;font-size:14px;line-height:1.45}
+.rules h3{font-size:15px;margin:14px 0 4px;color:#ffc24b}.rules h3:first-child{margin-top:0}
+.rules ul{margin:0;padding-left:18px}.rules li{margin:2px 0}.rules b:not(.tq):not(.tn){color:#e9fbff}
 .sens{display:flex;gap:10px;align-items:center;font-size:14px;color:#c9d2ec}
 .sens input{width:160px;accent-color:var(--cyan)}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--deep);z-index:9;font-weight:700;color:var(--cyan)}
@@ -2797,11 +2800,49 @@ function mpPause() {
   <p>${isFfa() ? 'Режим: кожен сам за себе.' : `Ти в команді <b class="${N.team === 'q' ? 'tq' : 'tn'}">${TEAM_NAME[N.team]}</b>.`} Поки це меню відкрите, твій боєць стоїть на місці, тож краще повернутися швидко.</p>
   ${mpBoardHtml()}
   <label class="fld" style="margin-top:12px">Посилання для друзів<input id="mpLink" readonly value="${esc(link)}"></label>
-  <div class="row"><button class="btn" id="bRes">Продовжити</button><button class="btn ghost" id="bCopy">Копіювати посилання</button>${isFfa() ? '' : `<button class="btn ghost" id="bTeam">Перейти в ${TEAM_NAME[other]}</button>`}<button class="btn ghost" id="bLeave">Вийти з бою</button></div>`);
+  <div class="row"><button class="btn" id="bRes">Продовжити</button><button class="btn ghost" id="bCopy">Копіювати посилання</button>${isFfa() ? '' : `<button class="btn ghost" id="bTeam">Перейти в ${TEAM_NAME[other]}</button>`}${N.mode === 'bomb' ? '<button class="btn ghost" id="bRules">Правила</button>' : ''}<button class="btn ghost" id="bLeave">Вийти з бою</button></div>`);
+  if ($('#bRules')) $('#bRules').onclick = () => mpRules(() => mpPause());
   $('#bRes').onclick = () => { state = 'play'; hideOv(); requestLock(); last = performance.now(); };
   $('#bCopy').onclick = () => { const i = $('#mpLink'); i.select(); try { navigator.clipboard.writeText(link); } catch (e) { document.execCommand('copy'); } $('#bCopy').textContent = 'Скопійовано'; };
   if ($('#bTeam')) $('#bTeam').onclick = () => { mpSend({ t: 'team', team: other }); state = 'play'; hideOv(); requestLock(); last = performance.now(); };
   $('#bLeave').onclick = () => menu();
+}
+function mpRulesHtml() {
+  return `<div class="eyebrow">Онлайн · Підрив</div><h2>Правила</h2><div class="rules">
+  <h3>Команди й мета</h3><ul>
+  <li><b class="tn">Null Crew</b> атакують: несуть бомбу й закладають її на точці <b>A</b> або <b>B</b> (жовті кільця й літери в половині карти QA, позначені на радарі).</li>
+  <li><b class="tq">QA</b> захищають: не дають закласти бомбу або знешкоджують її.</li>
+  <li>Бомбу на старті раунду отримує випадковий атакувальник. Якщо його вбили, бомба падає, і її може підібрати інший атакувальник, просто підійшовши.</li></ul>
+  <h3>Хто виграє раунд</h3><ul>
+  <li>Атака: усіх захисників знешкоджено або бомба вибухнула (вибух ранить усіх у радіусі 14 м).</li>
+  <li>Захист: усіх атакувальників знешкоджено до закладки, час раунду вийшов без закладки або бомбу знешкоджено.</li>
+  <li>Якщо бомбу заклали, вбивство всіх атакувальників раунд не завершує: її треба знешкодити.</li></ul>
+  <h3>Час</h3><ul>
+  <li>Закупівля: 12 с на старті раунду, рухатися й стріляти не можна.</li>
+  <li>Раунд: 1:55. Бомба після закладки: 40 с до вибуху.</li>
+  <li>Закласти: утримуй <b>E</b> на точці 3 с. Знешкодити: утримуй <b>E</b> біля бомби 6 с, з набором сапера 3,5 с. Відпустиш E, і прогрес скинеться.</li></ul>
+  <h3>Матч</h3><ul>
+  <li>Відродження в раунді немає: загиблий чекає наступного раунду.</li>
+  <li>Після 7 раундів команди міняються сторонами, гроші й спорядження обнуляються.</li>
+  <li>Перемагає команда, що першою виграє 8 раундів. Рівний рахунок після 15 раундів дає нічию.</li>
+  <li>Поки в одній із команд немає гравців, триває розминка з відродженням.</li></ul>
+  <h3>Гроші</h3><ul>
+  <li>Старт і зміна сторін: $800. Перемога в раунді: $3250.</li>
+  <li>Програш: $1400, і на $500 більше за кожен наступний програш поспіль, до $3400. Якщо атака програла, але заклала бомбу: ще +$800 кожному.</li>
+  <li>Вбивство: $300; ножем $1500; з дробовика $900; з пістолета-кулемета $600; зі снайперської гвинтівки $100.</li>
+  <li>Закласти або знешкодити бомбу: +$300. Максимум на рахунку $16000.</li></ul>
+  <h3>Закупівля (клавіша B)</h3><ul>
+  <li>Під час закупівлі й ще 15 с після старту раунду.</li>
+  <li>Револьвер $600, пістолети-кулемети $1050–1500, дробовики $1050–2000, АКМ $2700, снайперська гвинтівка $4750.</li>
+  <li>Бронежилет $650, з шоломом $1000 (шолом до наявного бронежилета $350), набір сапера $400 (лише захист).</li>
+  <li>Гранати: осколкова $300 (до 1), світлошумова $200 (до 2), димова $300 (до 1).</li>
+  <li>Бронежилет поглинає половину шкоди в тулуб, у голову захищає лише з шоломом.</li>
+  <li>Хто вижив, зберігає зброю, набої й гранати. Загиблий починає з пістолетом і ножем, без броні.</li></ul>
+  </div>`;
+}
+function mpRules(back) {
+  showOv(mpRulesHtml() + '<div class="row"><button class="btn" id="bRulesBack">Назад</button></div>');
+  $('#bRulesBack').onclick = back;
 }
 function mpScreen(room) {
   mpClose(); state = 'mpmenu'; if (document.pointerLockElement) document.exitPointerLock();
@@ -2815,7 +2856,7 @@ function mpScreen(room) {
     <label class="fld">Команда<select id="mpTeam"><option value="auto">Автоматично, за балансом</option><option value="q">QA</option><option value="n">Null Crew</option></select></label>
     <label class="fld">Код кімнати<input id="mpRoom" maxlength="8" placeholder="наприклад MG42" value="${esc(room || '')}" autocapitalize="characters"></label>
   </div>
-  <div class="row"><button class="btn" id="bQuick">${room ? 'Увійти в кімнату ' + esc(room) : 'Швидка гра'}</button><button class="btn ghost" id="bJoin">Увійти за кодом</button><button class="btn ghost" id="bNew">Нова кімната для друзів</button><button class="btn ghost" id="bBack">Назад</button></div>
+  <div class="row"><button class="btn" id="bQuick">${room ? 'Увійти в кімнату ' + esc(room) : 'Швидка гра'}</button><button class="btn ghost" id="bJoin">Увійти за кодом</button><button class="btn ghost" id="bNew">Нова кімната для друзів</button><button class="btn ghost" id="bRules">Правила «Підриву»</button><button class="btn ghost" id="bBack">Назад</button></div>
   <div class="status" id="mpStatus" role="status" aria-live="polite"></div>
   <p class="small">Нова кімната дає посилання, яке можна надіслати друзям. Швидка гра з'єднує з відкритою кімнатою для всіх.</p>`);
   $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpLoot').value = save.loot === false ? '0' : '1';
@@ -2825,6 +2866,7 @@ function mpScreen(room) {
   $('#bQuick').onclick = () => { read(); if (room) mpConnect(room); else mpConnect(N.wantMode === 'ffa' ? 'FFA1' : N.wantMode === 'bomb' ? 'BOMB1' : 'OPEN1', 1); };
   $('#bJoin').onclick = () => { read(); const c = code(); if (c.length < 3) { $('#mpStatus').textContent = 'Введи код кімнати: від 3 до 8 латинських літер або цифр'; return; } mpConnect(c); };
   $('#bNew').onclick = () => { read(); const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[Math.random() * A.length | 0]; mpConnect(c); };
+  $('#bRules').onclick = () => { read(); mpRules(() => mpScreen(room)); };
   $('#bBack').onclick = () => { try { history.replaceState(null, '', location.pathname); } catch (e) {} menu(); };
 }
 
