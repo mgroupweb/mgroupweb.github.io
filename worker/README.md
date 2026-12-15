@@ -29,3 +29,12 @@ Fallback chain: Moz (30-day KV cache) → Cloudflare Radar rank bucket (CF_RADAR
 - Bindings: RL (30 calls/60 s per IP; X-Real-IP trusted only from the IPs in secret ORIGIN_IPS, set by deploy-mcp.sh from gitignored `worker/.origin-ips`), METRICS (service binding).
 - Regenerate + deploy: `python3 _build/build_agent_files.py && worker/deploy-mcp.sh`. Then upload `agent/` to the WP root of DEV/PROD (`.well-known/`, `auth.md`).
 - Smoke test: `curl -X POST https://mgroupweb.com/mcp -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
+
+## Mgroup Strike online mode (`strike-worker.js`), separate from every other worker
+
+- URL: `https://mgroup-strike.stupak-ol.workers.dev` (health: `/health`), WebSocket: `wss://…/room/<CODE>?name=<nick>&team=q|n|auto`.
+- One Durable Object `Room` per room code (class `Room`, binding `ROOMS`, SQLite-backed migration `v1`). No KV, no secrets.
+- Rules live on the server: up to 10 players, teams q = QA and n = Null Crew, HP, kills, score, respawn after 3 s, match to 30 kills or 8 minutes, 10 s break, then a new match.
+- Clients send their own position (15 Hz) and report hits; the room checks shooter alive, target alive, other team, damage ≤ 110, ≤ 12 hits/s, ≤ 90 messages/s, names stripped of markup.
+- Origins allowed: `https://mgroupweb.github.io`, `http://localhost:*`, `http://127.0.0.1:*`.
+- Deploy: `worker/deploy-strike.sh` (Cloudflare REST API, token in gitignored `worker/.cf-token`). Client override for tests: `strike/?server=wss://…`.
