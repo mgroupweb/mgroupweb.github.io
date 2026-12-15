@@ -47,6 +47,9 @@ CC-BY files are credited below and in the game menu. Textures were downscaled to
 | `tex/asphalt_02.jpg` | https://polyhaven.com/a/asphalt_02 | Poly Haven | CC0 1.0 |
 | `tex/dirty_carpet.jpg` | https://polyhaven.com/a/dirty_carpet | Poly Haven | CC0 1.0 |
 | `sfx/rifle.m4a` (AK-47 C_28P), `pistol.m4a` (Walther PPQ X_39P), `smg.m4a` (PPSh P_30P), `shotgun.m4a` (Mossberg N_30P), `sniper.m4a` (Tikka T3 W_29P), `revolver.m4a` (S&W 642 V_27P): one shot cut from each recording, mono, faded tail, AAC | https://opengameart.org/content/the-free-firearm-sound-library (The Free Firearm Sound Library, Prepared SFX Library) | The Free Firearm Sound Library team | CC0 1.0 |
+| `sfx/st_boots_*`, `st_tile_*`, `st_metal_*`, `st_wood_*` (footsteps; boots = concrete, also used muffled on carpet) | https://opengameart.org/content/footsteps-on-different-surfaces ("Footsteps on different surfaces" by congusbongus; derived from freesound.org recordings by swuing, ceberation and Eelke) | congusbongus | CC-BY 3.0 |
+| `sfx/st_gravel_*` (footsteps on asphalt and gravel) | same pack (gravel set, derived from "Gravel Footsteps" by Ali_6868) | congusbongus, Ali_6868 | CC0 1.0 |
+| `sfx/boom_big.m4a`, `sfx/boom_frag.m4a` (bomb and frag grenade; explosion_crunch_004 and _002) | https://opengameart.org/node/195932 ("150 Combat Sound Effects", compiled by untamedpixels; source s04 = Kenney Sci-fi Sounds) | Kenney (kenney.nl) | CC0 1.0 |
 | `sfx/v_*.m4a` (announcer lines: round 1-5, final round, fight, prepare yourself, winner, you win, you lose, tie, multi kill, game over; converted from OGG to mono AAC) | https://opengameart.org/content/voiceover-pack-fighter-40-taunts (Voiceover Pack: Fighter) | Kenney (kenney.nl) | CC0 1.0 |
 
 Library: three.js r128 and GLTFLoader (MIT), loaded from cdnjs / jsDelivr.

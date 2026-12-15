@@ -176,7 +176,7 @@ export class Room {
       const a = m.a.map((n) => num(n, -200, 200)), b = m.b.map((n) => num(n, -200, 200));
       if (a.includes(null) || b.includes(null)) return;
       p.safeUntil = 0; // shooting ends the spawn protection
-      this.broadcast({ t: 'f', id: p.id, a: a.map(r2), b: b.map(r2), w: Math.round(num(m.w, 0, 15) || 0) }, p.bot ? null : p);
+      this.broadcast({ t: 'f', id: p.id, a: a.map(r2), b: b.map(r2), w: Math.round(num(m.w, 0, 16) || 0) }, p.bot ? null : p);
     } else if (m.t === 'h') { // shooter reports a hit
       if (this.phase !== 'play' || !p.alive) return;
       if (this.mode === 'bomb' && this.r && (this.r.phase === 'buy' || this.r.phase === 'over')) return;
