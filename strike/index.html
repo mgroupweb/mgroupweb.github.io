@@ -906,7 +906,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(74, 1, 0.04, 220);
+const camera = new THREE.PerspectiveCamera(74, 1, 0.05, 220);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 // graphics: 'high' = post (bloom, grade, vignette, MSAA target); 'normal' = direct render. Both get tone mapping, env reflections, normal/roughness maps
@@ -914,7 +914,7 @@ const GFX = { mode: null, composer: null, bloom: null, slowT: 0 };
 function gfxPost() {
   if (GFX.composer) return GFX.composer;
   const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio(), gl2 = renderer.capabilities.isWebGL2;
-  const rt = gl2 && THREE.WebGLMultisampleRenderTarget ? new THREE.WebGLMultisampleRenderTarget(w * pr, h * pr, { format: THREE.RGBAFormat, type: THREE.HalfFloatType }) : new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType });
+  const rt = gl2 && THREE.WebGLMultisampleRenderTarget ? new THREE.WebGLMultisampleRenderTarget(w * pr, h * pr, { format: THREE.RGBAFormat, type: THREE.HalfFloatType, stencilBuffer: true }) : new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, stencilBuffer: true }); // depth+stencil = 24-bit depth: a 16-bit one made windows and wall decor shimmer in stripes
   if (rt.samples !== undefined) rt.samples = 4;
   const c = new THREE.EffectComposer(renderer, rt); c.setPixelRatio(pr); c.setSize(w, h);
   c.addPass(new THREE.RenderPass(scene, camera));
@@ -1163,6 +1163,7 @@ const SFX = {
   stab() { sfxNoise(.3, 900, .1); sfxTone(160, .06, .2, 'sine', 80); },
   toss() { sfxNoise(.14, 1400, .12); },
   clink() { sfxTone(2300, .04, .1, 'triangle', 1700); },
+  glass(p) { const k = p ? clamp(1 - p.distanceTo(P.pos) / 30, .15, 1) : 1; sfxNoise(.55 * k, 9000, .32); sfxNoise(.3 * k, 3500, .12); for (let i = 0; i < 6; i++) setTimeout(() => sfxTone(2600 + Math.random() * 3200, .05 + Math.random() * .08, .12 * k, 'triangle', 1800 + Math.random() * 2000), 40 + i * (30 + Math.random() * 60)); },
   frag(d) { const v = clamp(1 - d / 60, .15, 1); if (sfxPlay('boom_frag', 1.1 * v, 0, .95 + Math.random() * .1, clamp(18000 - d * 300, 1800, 18000))) { sfxTone(52, .45, .45 * v, 'sine', 22); return; } sfxNoise(.95 * v, 700, .8); sfxTone(52, .55, .75 * v, 'sine', 22); },
   bang(d) { const v = clamp(1 - d / 50, .15, 1); sfxNoise(.85 * v, 3200, .3); },
   ring(k) { sfxTone(3300, 1.2 + k, .05 + k * .03, 'sine', 3150); },
@@ -1221,6 +1222,35 @@ function rayExit(o, d, b) { // where a ray that is inside (or entering) a box le
   let t = 1e9; const ax = (oo, dd, mn, mx) => { if (Math.abs(dd) < 1e-9) return; t = Math.min(t, Math.max((mn - oo) / dd, (mx - oo) / dd)); };
   ax(o.x, d.x, b.minx, b.maxx); ax(o.y, d.y, 0, b.h); ax(o.z, d.z, b.minz, b.maxz); return t;
 }
+// glass breaks: any shot (ours, a bot's, another player's) that crosses a pane shatters it on every client, the same trace gives the same result
+const shardGeo = new THREE.BufferGeometry(); shardGeo.setAttribute('position', new THREE.Float32BufferAttribute([-.05, -.04, 0, .06, -.03, 0, -.01, .07, 0], 3)); shardGeo.computeVertexNormals();
+const shardMat = new THREE.MeshStandardMaterial({ color: 0xcfe6f2, roughness: .05, metalness: .7, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false });
+const shards = []; let shardI = 0;
+function shardPool() { if (shards.length) return; for (let i = 0; i < 90; i++) { const m = new THREE.Mesh(shardGeo, shardMat); m.visible = false; m.userData = { v: new V3(), t: 0, s: new V3() }; fxGroup.add(m); shards.push(m); } } // made on first use: fxGroup is created further down
+function shatter(c, ax, ay, n, push, count) { // c centre, ax/ay pane axes with half sizes in their length, n push direction
+  shardPool();
+  for (let k = 0; k < count; k++) { const m = shards[shardI++ % shards.length], u = m.userData, a = rnd(-1, 1), b = rnd(-1, 1);
+    m.position.copy(c).addScaledVector(ax, a).addScaledVector(ay, b); m.visible = true; u.t = rnd(1.6, 3); m.scale.setScalar(rnd(.6, 2.2));
+    u.v.copy(n).multiplyScalar(push * rnd(.3, 1.4)).add(tmpV2.set(rnd(-.6, .6), rnd(-.4, 1), rnd(-.6, .6))); u.s.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)); m.rotation.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); }
+}
+const glP = new V3(), glN = new V3(), glA = new V3();
+function glassAlong(o, d, tMax) {
+  if (!L || !L.wins) return;
+  for (const w of L.wins) { if (w.broken) continue; const dn = d.x * w.nx + d.z * w.nz; if (dn > -1e-4) continue;
+    const t = ((w.x - o.x) * w.nx + (w.z - o.z) * w.nz) / dn; if (t <= 0 || t > tMax + .15) continue;
+    glP.copy(o).addScaledVector(d, t); const lat = (glP.x - w.x) * w.nz - (glP.z - w.z) * w.nx; if (Math.abs(lat) > .95 || glP.y < w.y0 || glP.y > w.y1) continue;
+    w.broken = true; w.glass.setMatrixAt(w.i, tmpM.copy(w.m).scale(tmpV.set(0, 0, 0))); w.glass.instanceMatrix.needsUpdate = true; w.shard.setMatrixAt(w.i, w.m); w.shard.instanceMatrix.needsUpdate = true;
+    glA.set(w.nz, 0, -w.nx).multiplyScalar(.9); glN.set(w.nx, 0, w.nz); shatter(glP.set(w.x, (w.y0 + w.y1) / 2, w.z).addScaledVector(glN, .05), glA, tmpV.set(0, (w.y1 - w.y0) / 2 - .05, 0).clone(), glN, 1.2, 22);
+    SFX.glass(glP); }
+  for (const b of L.panes) { if (b.broken) continue; const t = rayBox(o, d, b, tMax); if (!(t > 0)) continue;
+    b.broken = true; b.mesh.visible = false; const i = solids.indexOf(b); if (i >= 0) solids.splice(i, 1); // the frame stays, the opening can be walked through
+    const cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2, along = b.maxx - b.minx > b.maxz - b.minz, half = (along ? b.maxx - b.minx : b.maxz - b.minz) / 2, hy = b.h / 2;
+    glA.set(along ? half : 0, 0, along ? 0 : half); glN.copy(d).setY(0).normalize();
+    const e = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, hy * 2), new THREE.MeshStandardMaterial({ map: BROKEN_TEX, transparent: true, roughness: .05, metalness: .6, depthWrite: false, side: THREE.DoubleSide })); e.userData.ownGeo = true;
+    e.position.set(cx, hy, cz); if (!along) e.rotation.y = Math.PI / 2; levelGroup.add(e);
+    shatter(new V3(cx, hy, cz), glA, new V3(0, hy - .05, 0), glN, 1.6, Math.min(40, 14 + half * 10)); SFX.glass(new V3(cx, hy, cz)); }
+}
+function onWindow(p) { if (!L || !L.wins) return false; for (const w of L.wins) { if (Math.abs((p.x - w.x) * w.nx + (p.z - w.z) * w.nz) > .12) continue; if (Math.abs((p.x - w.x) * w.nz - (p.z - w.z) * w.nx) < .98 && p.y > w.y0 - .03 && p.y < w.y1 + .03) return true; } return false; }
 function shotTrace(o, d, maxT) { // {wr: where the bullet stops, pens: [{t, mult, pin, pout}]}
   const pens = []; let mult = 1, start = 0, wr = null; ptO.copy(o);
   for (let k = 0; k < 4; k++) {
@@ -1696,11 +1726,15 @@ const sparks = [];
 for (let i = 0; i < 24; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: SPARK_TEX, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.visible = false; s.userData.t = 0; fxGroup.add(s); sparks.push(s); }
 let sparkI = 0;
 function spark(p, size, color) { const s = sparks[sparkI++ % sparks.length]; s.position.copy(p); s.scale.setScalar(size); s.material.color.setHex(color || 0xffffff); s.material.opacity = 1; s.visible = true; s.userData.t = .18; }
-const decalMat = new THREE.MeshBasicMaterial({ color: 0x0b0b0e, transparent: true, opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
-const decalGeo = new THREE.CircleGeometry(.05, 6);
+const HOLE_TEX = canvasTex(64, 64, (g, w, h) => { // bullet hole: dark core, torn rim, soft scorch, drawn for this game
+  const R = seededRnd(41); let gr = g.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, 'rgba(20,18,16,.55)'); gr.addColorStop(.5, 'rgba(40,36,32,.25)'); gr.addColorStop(1, 'rgba(40,36,32,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(200,195,185,.35)'; for (let i = 0; i < 10; i++) { const a = R() * 6.28, r = 7 + R() * 4; g.beginPath(); g.arc(32 + Math.cos(a) * r, 32 + Math.sin(a) * r, 1 + R() * 1.6, 0, 6.28); g.fill(); }
+  g.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.28, r = 5.5 + R() * 2.2; g[i ? 'lineTo' : 'moveTo'](32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.closePath(); g.fillStyle = '#0a0908'; g.fill(); });
+const decalMat = new THREE.MeshBasicMaterial({ map: HOLE_TEX, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+const decalGeo = new THREE.PlaneGeometry(.12, .12);
 const decals = []; let decalI = 0;
 for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(decalGeo, decalMat); m.visible = false; fxGroup.add(m); decals.push(m); }
-function decal(p, n) { const m = decals[decalI++ % decals.length]; m.position.copy(p).addScaledVector(n, .01); m.lookAt(tmpV.copy(p).add(n)); m.visible = true; }
+function decal(p, n) { const m = decals[decalI++ % decals.length]; m.position.copy(p).addScaledVector(n, .006); m.lookAt(tmpV.copy(p).add(n)); m.rotateZ(Math.random() * 6.28); m.scale.setScalar(.8 + Math.random() * .4); m.visible = true; }
 const tracerGeo = new THREE.BufferGeometry(); tracerGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12 * 6), 3));
 const tracerMat = new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: .85 });
 const tracers = new THREE.LineSegments(tracerGeo, tracerMat); tracers.frustumCulled = false; fxGroup.add(tracers);
@@ -1730,6 +1764,8 @@ function updateFx(dt) {
     u.v.y -= 9.8 * dt; m.position.addScaledVector(u.v, dt); m.rotation.x += u.s.x * dt; m.rotation.y += u.s.y * dt;
     if (m.position.y < .018) { m.position.y = .018; u.v.y *= -.35; u.v.x *= .6; u.v.z *= .6; u.s.multiplyScalar(.5); }
   }
+  for (const m of shards) if (m.visible) { const u = m.userData; u.t -= dt; if (u.t <= 0) { m.visible = false; continue; }
+    u.v.y -= 9.8 * dt; m.position.addScaledVector(u.v, dt); if (m.position.y > .012) { m.rotation.x += u.s.x * dt; m.rotation.y += u.s.y * dt; } else { m.position.y = .012; u.v.set(0, 0, 0); m.rotation.set(-Math.PI / 2, 0, m.rotation.z); } }
   for (const d of dusts) if (d.visible) { const u = d.userData; u.t -= dt; if (u.t <= 0) { d.visible = false; continue; } d.position.addScaledVector(u.v, dt); d.scale.setScalar(.25 + (.6 - u.t) * 1.2); d.material.opacity = u.t / .6 * .55; }
   for (const s of sparks) if (s.visible) { s.userData.t -= dt; s.material.opacity = Math.max(0, s.userData.t / .18); if (s.userData.t <= 0) s.visible = false; }
   const pa = tracerGeo.attributes.position.array; let ch = false;
@@ -1789,8 +1825,8 @@ function buildFpsVM(key, eye, tipWorld, tipBone, flashSize, swap) {
   g.userData = { muzzle, base: new V3(0, 0, 0), mixer, actions, flash: flashSize };
   return g;
 }
-function buildSfVM(key, flashSize) { // Sketchfab FPS pack: one timeline cut into clips, camera joint = our eye
-  const src = MODELS[key], o = src.scene, g = new THREE.Group(), h = new THREE.Group(); h.add(o); g.add(h);
+function buildSfVM(key, flashSize, swap) { // Sketchfab FPS pack: one timeline cut into clips, camera joint = our eye; swap = a catalogue gun held by these arms instead of the M4
+  const src = MODELS[key], o = swap ? THREE.SkeletonUtils.clone(src.scene) : src.scene, g = new THREE.Group(), h = new THREE.Group(); h.add(o); g.add(h);
   o.traverse((m) => { if (m.isMesh) { m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false; if (m.material.name === 'Hand_D') { m.material.color.setHex(0x22343c).convertSRGBToLinear(); m.material.shininess = 4; if (m.material.specular) m.material.specular.setScalar(.04); } } }); // bare forearm -> QA uniform sleeve
   const clips = {}; src.animations.forEach((c) => { let a = 1e9, b = 0; c.tracks.forEach((t) => { a = Math.min(a, t.times[0]); b = Math.max(b, t.times[t.times.length - 1]); }); c.tracks.forEach((t) => t.shift(-a)); c.duration = b - a; clips[c.name] = c; });
   const mixer = new THREE.AnimationMixer(o), actions = {}, once = (n, c) => { if (!c) return; const a = mixer.clipAction(c); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; actions[n] = a; };
@@ -1802,7 +1838,13 @@ function buildSfVM(key, flashSize) { // Sketchfab FPS pack: one timeline cut int
   const main = o.getObjectByName('Main_j_049'), body = o.getObjectByName('Main'), bb = new THREE.Box3(); body.traverse((m) => { if (m.isMesh) bb.expandByObject(m); });
   const gInv = new THREE.Matrix4().copy(g.matrixWorld).invert(), tip = new V3(), mesh = []; body.traverse((m) => { if (m.isMesh) mesh.push(m); });
   let best = 1e9; mesh.forEach((m) => { const pos = m.geometry.attributes.position, v = new V3(); for (let i = 0; i < pos.count; i += 3) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(gInv); if (v.z < best) { best = v.z; tip.copy(v); } } });
-  const muzzle = new THREE.Object3D(); muzzle.position.copy(main.worldToLocal(tip.applyMatrix4(g.matrixWorld))); main.add(muzzle);
+  let muzzle = new THREE.Object3D(); muzzle.position.copy(main.worldToLocal(tip.applyMatrix4(g.matrixWorld))); main.add(muzzle);
+  if (swap) { // same arms and animation as the M4; its parts are hidden and the other gun sits in the same grip, top line on the M4's
+    const cfg = GUNS[swap], sc = (bb.max.z - bb.min.z) / GUNS.ak.len, gm = gunModel(cfg, cfg.len * sc);
+    o.traverse((m) => { if (m.isMesh && !/^(Hand_D|Glove_D)$/.test(m.material.name)) m.visible = false; });
+    const gripZ = bb.max.z - GUNS.ak.grip * sc; gm.rotation.y = Math.PI / 2; gm.position.set((bb.min.x + bb.max.x) / 2, bb.max.y - .01 * sc, gripZ + cfg.grip * sc); g.add(gm); g.updateMatrixWorld(true); main.attach(gm);
+    gm.traverse((m) => { if (m.isMesh) m.renderOrder = 5; });
+    muzzle = new THREE.Object3D(); muzzle.position.set(cfg.len * sc, -gm.userData.h * .35, 0); gm.add(muzzle); }
   g.userData = { muzzle, base: new V3(.035, -.03, 0), mixer, actions, flash: flashSize, sf: true };
   return g;
 }
@@ -1822,7 +1864,7 @@ const SFW = {
   revolver: { f: 'W_revolver', Idle: [0, 0], Shoot: [0, .35], Reload: [.75, 7.4], Draw: [9.7, 10.66], len: .4, at: [.06, -.035, -.2], arms: /^arms$/i, flash: .09 }
 };
 function sfwLoad(key) {
-  const c = SFW[key]; if (!c) return null; const mk = 'sfw_' + c.f;
+  const c = SFW[key]; if (!c || SF_ARMS[key]) return null; const mk = 'sfw_' + c.f; // weapons held by the M4 arms need no pack
   if (!c.p) c.p = MODELS[mk] ? Promise.resolve(MODELS[mk]) : new Promise((res) => gltfLoader.load('assets/models/sfw/' + c.f + '.glb', (g) => { MODELS[mk] = g; res(g); }, null, () => res(null)));
   c.p.then((g) => { if (!g) return; const nv = gunVM(key); WEAPONS.forEach((w) => { if (w.id === key && w.vm && w.vm !== nv) { const was = w.vm.visible; w.vm.visible = false; w.vm = nv; nv.visible = was; } }); });
   return c.p;
@@ -1983,8 +2025,10 @@ function buildViewModels() {
     KNIFE_VM.userData.knife = true; } // old rig fallback: right fist holds the knife, the free left hand hangs low on the left (posed in knifePose)
   WEAPONS[0].vm = RIFLE_VM; WEAPONS[1].vm = PISTOL_VM; WEAPONS[2].vm = KNIFE_VM; GUNS.ak.vm = RIFLE_VM; GUNS.glock.vm = PISTOL_VM; GUNS.glock.vmSf = PISTOL_VM; GUNS.ak.vmSf = RIFLE_VM;
 }
+const SF_ARMS = { pump590: 1, autoshot: 1 }; // packs without usable arms (590: none, Benelli: arms collapse to a point): held by the M4 arms
 function gunVM(key) { // first person model for a catalogue weapon, built on first use
   const g = GUNS[key]; if (g.vmSf) return g.vmSf;
+  if (SF_ARMS[key] && MODELS.sf_m4 && MODELS[g.model]) { g.vmSf = buildSfVM('sf_m4', .14, key); vm.add(g.vmSf); g.vmSf.visible = false; return g.vmSf; }
   if (SFW[key]) { if (MODELS['sfw_' + SFW[key].f]) { g.vmSf = buildSfwVM(key); vm.add(g.vmSf); g.vmSf.visible = false; return g.vmSf; } sfwLoad(key); } // animated pack loads in the background; old rig until then
   if (g.vm) return g.vm;
   const pistol = g.cls === 's';
@@ -2148,7 +2192,8 @@ function clearLevel() {
     scene.remove(levelGroup);
     levelGroup.traverse((o) => { if (o.isMesh || o.isInstancedMesh) { if (o.userData.ownGeo) o.geometry.dispose(); } });
   }
-  levelGroup = new THREE.Group(); scene.add(levelGroup); solids.length = 0;
+  levelGroup = new THREE.Group(); scene.add(levelGroup); solids.length = 0; if (L) { L.wins = []; L.panes = []; }
+  for (const m of shards) m.visible = false;
   for (const s of sparks) s.visible = false; for (const d of decals) d.visible = false;
 }
 // prepared instanced models: normalized so that bbox fits a unit cube footprint (min y = 0)
@@ -2329,6 +2374,45 @@ const CITY_TEX = canvasTex(256, 192, (g, w, h) => {
   for (let i = 0; i < 26; i++) { const bw = 14 + Math.random() * 30, bh = 40 + Math.random() * 120, x = Math.random() * w, y = h - bh; g.fillStyle = `rgb(${12 + i % 3 * 6},${16 + i % 4 * 5},${34 + i % 5 * 6})`; g.fillRect(x, y, bw, bh);
     for (let yy = y + 4; yy < h - 4; yy += 6) for (let xx = x + 3; xx < x + bw - 3; xx += 5) if (Math.random() < .35) { g.fillStyle = Math.random() < .8 ? '#ffd58a' : '#9fd8ff'; g.fillRect(xx, yy, 2, 3); } }
 });
+// night city behind the windows: far skyline (opaque) and near towers (alpha), drawn for this game; the window shader looks into them with parallax
+const cityRnd = seededRnd(7177);
+function cityLayer(w, h, near) {
+  return canvasTex(w, h, (g) => {
+    if (!near) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#060a1c'); gr.addColorStop(.45, '#111a3a'); gr.addColorStop(.62, '#2b2c52'); gr.addColorStop(.7, '#4a3a55'); gr.addColorStop(1, '#1a1622'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${.15 + cityRnd() * .5})`; g.fillRect(cityRnd() * w, cityRnd() * h * .45, 1, 1); } } // a few stars
+    const base = near ? h * .98 : h * .72, n = near ? 9 : 46;
+    for (let i = 0; i < n; i++) {
+      const bw = near ? 60 + cityRnd() * 90 : 14 + cityRnd() * 36, bh = near ? h * (.35 + cityRnd() * .55) : 30 + cityRnd() * h * .34, x = near ? (i / n) * w + cityRnd() * 30 - 15 : cityRnd() * w, y = base - bh;
+      const sh = near ? 14 + (i % 3) * 5 : 10 + (i % 4) * 4, gr = g.createLinearGradient(0, y, 0, base); gr.addColorStop(0, `rgb(${sh + 6},${sh + 9},${sh + 22})`); gr.addColorStop(1, `rgb(${sh},${sh + 2},${sh + 12})`); g.fillStyle = gr; g.fillRect(x, y, bw, bh);
+      if (near) { g.fillStyle = 'rgba(120,140,190,.1)'; g.fillRect(x, y, 3, bh); } // lit edge
+      const cw = near ? 7 : 4, chh = near ? 9 : 5, lit = .25 + cityRnd() * .35, warm = cityRnd() < .7;
+      for (let yy = y + 5; yy < base - 4; yy += chh) for (let xx = x + 3; xx < x + bw - cw; xx += cw) { const r = cityRnd(); if (r < lit) { g.fillStyle = r < lit * .15 ? '#cfe8ff' : warm ? (r < lit * .6 ? '#ffd58a' : '#f2b765') : '#a9d4ff'; g.globalAlpha = .55 + cityRnd() * .45; g.fillRect(xx, yy, cw - (near ? 3 : 2), chh - (near ? 4 : 2)); g.globalAlpha = 1; } }
+      if (cityRnd() < .35) { g.fillStyle = '#ff3b30'; g.fillRect(x + bw / 2 - 1, y - 3, near ? 3 : 2, near ? 3 : 2); } // aviation light
+    }
+    if (!near) { const gl = g.createLinearGradient(0, base - 30, 0, h); gl.addColorStop(0, 'rgba(255,170,90,0)'); gl.addColorStop(.5, 'rgba(255,170,90,.22)'); gl.addColorStop(1, 'rgba(30,24,30,1)'); g.fillStyle = gl; g.fillRect(0, base - 30, w, h - base + 30); } // street glow
+  });
+}
+const CITY_FAR = cityLayer(1024, 512, false), CITY_NEAR = cityLayer(1024, 512, true);
+CITY_FAR.wrapT = CITY_NEAR.wrapT = THREE.ClampToEdgeWrapping;
+const CITY_MAT = new THREE.ShaderMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { far: { value: CITY_FAR }, near: { value: CITY_NEAR }, size: { value: new THREE.Vector2(1.9, 1.4) } },
+  vertexShader: `varying vec2 vP; varying vec3 vC;
+    void main() { mat4 m = modelMatrix;
+      #ifdef USE_INSTANCING
+      m = m * instanceMatrix;
+      #endif
+      vec4 wp = m * vec4(position, 1.0); vec3 d = cameraPosition - wp.xyz; vC = vec3(dot(normalize(m[0].xyz), d), dot(normalize(m[1].xyz), d), dot(normalize(m[2].xyz), d)); vP = position.xy; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+  fragmentShader: `uniform sampler2D far; uniform sampler2D near; varying vec2 vP; varying vec3 vC;
+    vec4 layer(sampler2D t, float D, float S, float y0, float yS) { vec3 r = normalize(-vC); float k = D / max(.05, -r.z); vec2 p = vP + r.xy * k; return texture2D(t, vec2(p.x / S + .5, (p.y - y0) / yS)); }
+    void main() { vec4 f = layer(far, 220.0, 520.0, -90.0, 260.0), n = layer(near, 40.0, 110.0, -38.0, 76.0);
+      vec3 c = mix(f.rgb, n.rgb, n.a); c = mix(c, vec3(.1, .1, .18), .06); gl_FragColor = vec4(c * 1.08, 1.0);
+      #include <encodings_fragment>
+    }` });
+const BROKEN_TEX = canvasTex(256, 256, (g, w, h) => { // what is left in the frame: jagged shards along the edges, cracks
+  g.clearRect(0, 0, w, h); const R = seededRnd(99); g.fillStyle = 'rgba(190,220,240,.38)'; g.strokeStyle = 'rgba(235,248,255,.7)'; g.lineWidth = 1.2;
+  const edge = (pts) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach((q) => g.lineTo(q[0], q[1])); g.closePath(); g.fill(); g.stroke(); };
+  for (let i = 0; i < 9; i++) { const a = i / 9 * w, b = a + w / 9; edge([[a, 0], [b, 0], [a + (b - a) * R(), 18 + R() * 60]]); edge([[a, h], [b, h], [a + (b - a) * R(), h - 14 - R() * 50]]); }
+  for (let i = 0; i < 9; i++) { const a = i / 9 * h, b = a + h / 9; edge([[0, a], [0, b], [14 + R() * 46, a + (b - a) * R()]]); edge([[w, a], [w, b], [w - 12 - R() * 40, a + (b - a) * R()]]); }
+});
 const EXIT_TEX = canvasTex(128, 48, (g, w, h) => { g.fillStyle = '#0f8a3c'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText('EXIT', w / 2 + 12, 34); g.fillRect(10, 14, 14, 20); g.fillStyle = '#0f8a3c'; g.fillRect(14, 18, 6, 12); });
 // warehouse racking, parking pillars and cars (all collision boxes come from the map letters)
 const STRIPE_TEX = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#1c1d22'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2c230'; for (let i = -2; i < 4; i++) { g.beginPath(); g.moveTo(i * 32, h); g.lineTo(i * 32 + 16, h); g.lineTo(i * 32 + 16 + h, 0); g.lineTo(i * 32 + h, 0); g.fill(); } });
@@ -2389,7 +2473,7 @@ function industrialProps(map, addSolid, th) {
     carA: new THREE.MeshStandardMaterial({ color: 0x9e1f2c, roughness: .35, metalness: .6 }), carB: new THREE.MeshStandardMaterial({ color: 0x1f3d72, roughness: .35, metalness: .6 }), carC: new THREE.MeshStandardMaterial({ color: 0xc9ccd2, roughness: .35, metalness: .6 }), carD: new THREE.MeshStandardMaterial({ color: 0x23252b, roughness: .35, metalness: .6 }), carW: new THREE.MeshStandardMaterial({ color: 0xe9ebee, roughness: .5, metalness: .3 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x1a2533, roughness: .1, metalness: .8 }), light: new THREE.MeshBasicMaterial({ color: 0xfff2c8 }), tyre: new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: .9 }),
     trim: new THREE.MeshStandardMaterial({ color: 0x3a3d44, roughness: .6, metalness: .5 }),
-    line: new THREE.MeshBasicMaterial({ color: 0xe8e4d4, transparent: true, opacity: .55, depthWrite: false })
+    line: new THREE.MeshBasicMaterial({ color: 0xe8e4d4, transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   };
   instances('ccar', cars, (part) => /cover/i.test(part.name || ''));
   Object.keys(groups).forEach((k) => { const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(groups[k]), mats[k]); m.castShadow = k !== 'line'; m.receiveShadow = true; m.userData.ownGeo = true; levelGroup.add(m); groups[k].forEach((g) => g.dispose()); });
@@ -2455,14 +2539,16 @@ function decorInterior(map, W, H, wx, wz, th, def) {
   boxes(lintels, surfMat(th.wall, th.wallTint), true); // same wall texture over the doors
   boxes(jambs, new THREE.MeshStandardMaterial({ color: def.theme === 'office' || def.theme === 'lobby' ? 0x6b5440 : 0x4a4f58, roughness: .55, metalness: .1 }), true);
   boxes(frames, new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: .4, metalness: .6 }));
-  if (wins.length) { const wh = (wallH > 4 ? 3.0 : 2.4) - 1.0, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.9, wh), new THREE.MeshBasicMaterial({ map: CITY_TEX, color: 0xa8a8a8, toneMapped: false }), wins.length);
-    const glass = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.9, wh), new THREE.MeshStandardMaterial({ color: 0x0a0f18, roughness: .05, metalness: .9, transparent: true, opacity: .35, envMapIntensity: 1.6, depthWrite: false }), wins.length); // glass: reflections over the city view
+  if (wins.length) { const wh = (wallH > 4 ? 3.0 : 2.4) - 1.0, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.9, wh), CITY_MAT, wins.length);
+    const glass = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.9, wh), new THREE.MeshStandardMaterial({ color: 0x0c141c, roughness: .04, metalness: .9, transparent: true, opacity: .16, envMapIntensity: 1, depthWrite: false }), wins.length); // glass: reflections over the city view
+    const shard = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.9, wh), new THREE.MeshStandardMaterial({ map: BROKEN_TEX, transparent: true, roughness: .05, metalness: .6, depthWrite: false, side: THREE.DoubleSide }), wins.length); // broken edges, shown when the pane is shot out
     const sill = new THREE.InstancedMesh(new THREE.BoxGeometry(1.95, .04, .2), new THREE.MeshStandardMaterial({ color: 0xd8d6d0, roughness: .5 }), wins.length);
     wins.forEach((w, i) => { const q = tmpQ.setFromAxisAngle(tmpV2.set(0, 1, 0), w.rot).clone(), nx = Math.sin(w.rot), nz = Math.cos(w.rot);
-      tmpM.compose(tmpV.set(w.x, 1.0 + wh / 2, w.z), q, new V3(1, 1, 1)); im.setMatrixAt(i, tmpM);
-      tmpM.compose(tmpV.set(w.x + nx * .03, 1.0 + wh / 2, w.z + nz * .03), q, new V3(1, 1, 1)); glass.setMatrixAt(i, tmpM);
+      tmpM.compose(tmpV.set(w.x + nx * .012, 1.0 + wh / 2, w.z + nz * .012), q, new V3(1, 1, 1)); im.setMatrixAt(i, tmpM);
+      tmpM.compose(tmpV.set(w.x + nx * .03, 1.0 + wh / 2, w.z + nz * .03), q, new V3(1, 1, 1)); glass.setMatrixAt(i, tmpM); shard.setMatrixAt(i, tmpM.clone().scale(new V3(0, 0, 0)));
+      L.wins.push({ x: w.x + nx * .03, z: w.z + nz * .03, nx, nz, y0: 1.0, y1: 1.0 + wh, i, m: tmpM.clone(), glass, shard, broken: false });
       tmpM.compose(tmpV.set(w.x + nx * .1, .98, w.z + nz * .1), q, new V3(1, 1, 1)); sill.setMatrixAt(i, tmpM); });
-    sill.castShadow = true; levelGroup.add(im); levelGroup.add(glass); levelGroup.add(sill); }
+    sill.castShadow = true; shard.renderOrder = 3; levelGroup.add(im); levelGroup.add(glass); levelGroup.add(shard); levelGroup.add(sill); }
   if (exits.length) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(.36, .14, .04), [0, 1, 2, 3, 4, 5].map((f) => f === 4 ? new THREE.MeshBasicMaterial({ map: EXIT_TEX, toneMapped: false }) : new THREE.MeshStandardMaterial({ color: 0xe8e8e8 })), exits.length);
     exits.forEach((e, i) => { tmpM.compose(tmpV.set(e.x, e.y, e.z), tmpQ.setFromAxisAngle(tmpV2.set(0, 1, 0), e.rot), new V3(1, 1, 1)); im.setMatrixAt(i, tmpM); }); levelGroup.add(im); }
   if (ext.length) { const red = new THREE.MeshStandardMaterial({ color: 0xb3131b, roughness: .3, metalness: .2 }), blk = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: .5 });
@@ -2475,7 +2561,7 @@ function buildLevel(idx) {
   if (typeof idx === 'object') idx = -1;
   const map = def.map, H = map.length, W = map[0].length, th = THEMES[def.theme];
   map.forEach((row, i) => { if (row.length !== W) console.warn('map row width', idx, i, row.length); });
-  L = { idx, def, theme: th, W, H, walk: new Uint8Array(W * H), gScore: new Float32Array(W * H), came: new Int32Array(W * H), closed: new Uint8Array(W * H),
+  L = { idx, def, theme: th, W, H, wins: [], panes: [], walk: new Uint8Array(W * H), gScore: new Float32Array(W * H), came: new Int32Array(W * H), closed: new Uint8Array(W * H),
     bots: [], bombs: [], pickups: [], nades: [], smokes: [], booms: [], spawns: [], hostage: null, extract: null, zone: null, time: 0, timer: def.timer || 0, kills: 0, shots: 0, hits: 0, heads: 0, holdT: 0, waveT: 3, done: false, failed: false, boss: null, defuseP: 0, totalBots: 0 };
   const wx = (c) => c - W / 2 + .5, wz = (r) => r - H / 2 + .5;
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) L.walk[r * W + c] = SOLID[map[r][c]] ? 0 : 1;
@@ -2537,7 +2623,7 @@ function buildLevel(idx) {
     const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), mat); m.castShadow = true; m.receiveShadow = true; m.userData.ownGeo = true; levelGroup.add(m); geos.forEach((g) => g.dispose());
   };
   (MM ? () => {} : mergeBoxes)(rects(map, '#').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, th.wallH, 0); b.mat = 'wall'; if (MM) b.hide = true; return b; }), surfMat(th.wall, th.wallTint, null, { metalness: /corrugated/.test(th.wall) ? .35 : 0 }), TEX_M[th.wall] || 2.5);
-  { const rf = new THREE.MeshStandardMaterial({ map: RACK_TEX, emissiveMap: RACK_EMI, emissive: 0xffffff, emissiveIntensity: 1.4, roughness: .55, metalness: .45 }), rs = new THREE.MeshStandardMaterial({ map: TEX.metal_plate, color: 0x2a2f3a, roughness: .5, metalness: .6 });
+  { const rf = new THREE.MeshStandardMaterial({ map: RACK_TEX, emissiveMap: RACK_EMI, emissive: 0xffffff, emissiveIntensity: 1.4, roughness: .55, metalness: .45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), rs = new THREE.MeshStandardMaterial({ map: TEX.metal_plate, color: 0x2a2f3a, roughness: .5, metalness: .6 });
     const list = rects(map, 'r').map((q) => addSolid(q.c, q.r, q.w, q.h, 2.2, .06));
     mergeBoxes(list, rs, 1);
     // server fronts on both long faces of every rack row
@@ -2548,7 +2634,8 @@ function buildLevel(idx) {
     if (fronts.length) { const fm = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(fronts), rf); fm.receiveShadow = true; fm.userData.ownGeo = true; levelGroup.add(fm); fronts.forEach((g) => g.dispose()); } }
   const metalT = TEX.metal_plate;
   { const gl = rects(map, 'g').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, th.wallH, .42); b.glass = true; return b; });
-    if (gl.length) { mergeBoxes(gl, new THREE.MeshStandardMaterial({ color: 0xbfe2ff, transparent: true, opacity: .16, roughness: .05, metalness: .2, depthWrite: false }), 1);
+    if (gl.length) { const gm = new THREE.MeshStandardMaterial({ color: 0xbfe2ff, transparent: true, opacity: .16, roughness: .05, metalness: .2, depthWrite: false });
+      gl.forEach((b) => { const m = new THREE.Mesh(new THREE.BoxGeometry(b.maxx - b.minx, b.h, b.maxz - b.minz), gm); m.position.set((b.minx + b.maxx) / 2, b.h / 2, (b.minz + b.maxz) / 2); m.userData.ownGeo = true; m.renderOrder = 1; levelGroup.add(m); b.mesh = m; L.panes.push(b); });
       const fr = []; gl.forEach((b) => { [0, 1.05, th.wallH - .06].forEach((y) => fr.push({ minx: b.minx - .02, maxx: b.maxx + .02, minz: b.minz - .02, maxz: b.maxz + .02, h: .06, y })); });
       const geos = fr.map((b) => { const g = new THREE.BoxGeometry(b.maxx - b.minx, b.h, b.maxz - b.minz); g.translate((b.minx + b.maxx) / 2, b.y + b.h / 2, (b.minz + b.maxz) / 2); return g; });
       const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: .35, metalness: .8 })); m.userData.ownGeo = true; levelGroup.add(m); geos.forEach((g) => g.dispose()); } }
@@ -2723,14 +2810,14 @@ function fireWeapon() {
     const tr = shotTrace(shotO, shotD, 120), wr = tr.wr; let best = wr.t, hitBot = null, head = false, hitRp = null;
     for (const b of L.bots) { if (b.dead) continue; const h = rayBot(shotO, shotD, b, best); if (h) { best = h.t; hitBot = b; head = h.head; } }
     if (mpOn()) for (const rp of N.players.values()) { if (!rp.alive || !foe(rp) || !rp.unit || !rp.unit.o.visible) continue; const h = rayBot(shotO, shotD, rp, best); if (h) { best = h.t; hitRp = rp; hitBot = null; head = h.head; } }
-    hitP.copy(shotO).addScaledVector(shotD, best); if (!firstHit) firstHit = hitP.clone();
+    hitP.copy(shotO).addScaledVector(shotD, best); if (!firstHit) firstHit = hitP.clone(); glassAlong(shotO, shotD, best);
     const fall = w.range ? clamp(1.3 - best / w.range, .12, 1) : 1, dmg = w.dmg * (head ? w.head : 1) * fall * penMul(tr, best);
     if (pi < 4) for (const q of tr.pens) if (q.t < best) { spark(q.pin, .12, 0xd8c8a8); spark(q.pout, .1, 0xd8c8a8); } // splinters / fluff where it went through
     if (!mzP) mzP = w.vm.userData.muzzle.getWorldPosition(new V3());
     if (pi < 4 || hitBot || hitRp) tracer(mzP, hitP);
     if (hitBot) { const e = hitsB.get(hitBot) || { d: 0, head: false }; e.d += dmg; e.head = e.head || head; hitsB.set(hitBot, e); spark(hitP, .25, head ? 0xff6070 : 0x9fe8ff); }
     else if (hitRp) { const e = hitsR.get(hitRp) || { d: 0, head: false }; e.d += dmg; e.head = e.head || head; hitsR.set(hitRp, e); spark(hitP, .25, head ? 0xff6070 : 0xffd080); }
-    else if (wr.hit && pi < 4) {
+    else if (wr.hit && pi < 4 && !onWindow(hitP)) { // a window is a picture on the wall: no hole or dust floating in the city view
       spark(hitP, .18);
       if (wr.hit !== 'floor' && wr.hit !== 'ceil') { const b = wr.hit, n = new V3(); const e = .02; if (Math.abs(hitP.x - b.minx) < e) n.set(-1, 0, 0); else if (Math.abs(hitP.x - b.maxx) < e) n.set(1, 0, 0); else if (Math.abs(hitP.z - b.minz) < e) n.set(0, 0, -1); else if (Math.abs(hitP.z - b.maxz) < e) n.set(0, 0, 1); else n.set(0, 1, 0); decal(hitP, n); if (pi < 2) wallImpact(hitP, n, b.h > 3 ? null : 0x6b5236); }
       else { decal(hitP, tmpV.set(0, wr.hit === 'floor' ? 1 : -1, 0)); if (pi < 2) wallImpact(hitP, new V3(0, wr.hit === 'floor' ? 1 : -1, 0), 0x55586a); }
@@ -2751,7 +2838,7 @@ function meleeAttack(w, stab) { // slash (LMB, alternating sides) or heavy stab 
   if (stab) { P.nextFire = L.time + 1; P.stabT = .55; P.slashT = 0; } else { P.nextFire = L.time + w.rate; P.slashT = .3; P.slashB = !P.slashB; }
   P.triggerUsed = true; SFX.knife();
   camera.getWorldPosition(shotO); camera.getWorldDirection(shotD);
-  const reach = stab ? 1.8 : 2.1, dmgMul = stab ? 90 / 55 : 1; // stab: 90 to the body, a head stab kills let best = reach, hb = null, hr = null, head = false;
+  const reach = stab ? 1.8 : 2.1, dmgMul = stab ? 90 / 55 : 1; let best = reach, hb = null, hr = null, head = false; // stab: 90 to the body, a head stab kills
   for (const [off, pit] of [[0, 0], [-.25, 0], [.25, 0], [0, -.3], [-.2, -.3], [.2, -.3], [0, -.6]]) {
     meleeD.copy(shotD).applyAxisAngle(UPV, off); if (pit) { meleeD.y += pit; meleeD.normalize(); }
     for (const b of L.bots) { if (b.dead) continue; const h = rayBot(shotO, meleeD, b, best); if (h) { best = h.t; hb = b; hr = null; head = h.head; } }
@@ -2957,7 +3044,7 @@ function botShoot(b, dist) {
   const hit = Math.random() < p;
   const tgt = tmpV2.copy(P.pos).setY(P.pos.y + P.eye - .25);
   if (!hit) { tgt.x += rnd(-.9, .9); tgt.y += rnd(-.5, .7); tgt.z += rnd(-.9, .9); }
-  tracer(muz, tgt); spark(muz, .3, 0xffd080);
+  tracer(muz, tgt); spark(muz, .3, 0xffd080); { const dl = tgt.distanceTo(muz); if (dl > .01) glassAlong(muz.clone(), tgt.clone().sub(muz).divideScalar(dl), dl); } // bots break glass too
   const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z; const pan = Math.sin(angDiff(P.yaw, Math.atan2(-dx, -dz)) * -1);
   SFX.bot(dist, -pan);
   if (hit) hurtPlayer(dmg, b);
@@ -3647,7 +3734,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261216n'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261216o'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4139,7 +4226,7 @@ function mpMsg(m) {
       if (rp && m.w >= 13) { detonate(NADE_ORDER[m.w - 13] || 'frag', new V3(m.b[0], m.b[1], m.b[2]), false); break; }
       if (rp) {
         rp.firedT = L.time; if (foe(rp)) rp.seenT = L.time;
-        const a = new V3(m.a[0], m.a[1], m.a[2]), b = new V3(m.b[0], m.b[1], m.b[2]); tracer(a, b);
+        const a = new V3(m.a[0], m.a[1], m.a[2]), b = new V3(m.b[0], m.b[1], m.b[2]); tracer(a, b); { const dl = b.distanceTo(a); if (dl > .01) glassAlong(a, b.clone().sub(a).divideScalar(dl), dl); }
         const dx = a.x - P.pos.x, dz = a.z - P.pos.z, dist = Math.hypot(dx, dz), pan = Math.sin(angDiff(P.yaw, Math.atan2(-dx, -dz)) * -1);
         SFX.bot(dist, pan, m.w);
       }
@@ -4362,7 +4449,7 @@ window.__strike = {
   SFW, rebuildFp(key) { const G = GUNS[key]; if (G.vmSf) { vm.remove(G.vmSf); G.vmSf = null; } const nv = gunVM(key); WEAPONS.forEach((w) => { if (w.id === key) w.vm = nv; }); return !!nv.userData.sfw; },
   resume() { state = 'play'; }, // QA helper: unpause without the pointer lock
   async fp(key, clip, t) { // QA helper: first person view of a catalogue weapon (waits for its animated pack), optionally posed at time t of a clip
-    if (key && SFW[key]) await sfwLoad(key); const sl = key ? equipGun(key) : P.w; P.w = sl; updatePlayer(0); WEAPONS.forEach((w, i) => { if (w.vm) w.vm.visible = i === sl; }); vm.visible = true;
+    if (key && SFW[key] && !SF_ARMS[key]) await sfwLoad(key); const sl = key ? equipGun(key) : P.w; P.w = sl; updatePlayer(0); WEAPONS.forEach((w, i) => { if (w.vm) w.vm.visible = i === sl; }); vm.visible = true;
     const g = WEAPONS[sl].vm, u = g.userData; if (clip && u.actions[clip]) { Object.values(u.actions).forEach((a) => a.stop()); const a = u.actions[clip]; a.reset().play(); u.mixer.update(t || 0); } else u.mixer.update(0);
     g.position.copy(u.base); g.rotation.set(u.rx || 0, u.ry || 0, u.rz || 0); state = 'pause'; renderer.render(scene, camera); return { sfw: !!u.sfw, clips: Object.keys(u.actions) }; },
   show(kind, anim, dist, yaw, wcode) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
