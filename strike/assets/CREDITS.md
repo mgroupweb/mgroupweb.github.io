@@ -77,3 +77,6 @@ Usage notes: the people in the game are Microsoft Rocketbox avatars (MIT License
 
 Everything else (levels, HUD, monitor screens, server rack fronts, synthesized WebAudio sounds (fallback and effects without a recording), story, code animation) is original work by Mgroup.
 No models, maps, sounds, logos or names from Counter-Strike or any other commercial game are used.
+| `models/maps/ghost.glb` (online map Ghost City; walk grid and floor heights baked into `meshmaps.js`) | https://sketchfab.com/3d-models/fps-map-ghost-city-22cc8a89046a42b4b22438b9f7207176 ("[FPS MAP] Ghost city", includes Burned-out Cars and Graffiti Van by Renafox) | Rzyas | CC-BY 4.0 |
+| `models/maps/arena.glb` (online map Arena; walk grid baked into `meshmaps.js`) | https://sketchfab.com/3d-models/fps-shooter-game-arena-map-v3-3f19a978e64943d5af13d2dd8a747a91 ("FPS Shooter Game Arena Map v3") | Heart State Games | CC-BY 4.0 |
+| `tex/2k/*` (2K colour with ambient occlusion baked in, normal, roughness; desktop) | https://polyhaven.com/textures (smooth_concrete_floor, interior_tiles, plastered_wall, metal_plate, corrugated_iron, asphalt_02, dirty_carpet) | Poly Haven | CC0 1.0 |
