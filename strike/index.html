@@ -2237,6 +2237,15 @@ function workstations(desks) {
   instances('plant_small', plants);
 }
 const CEIL_TEX = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#cfd2d8'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(120,124,135,.25)' : 'rgba(255,255,255,.3)'; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); } g.fillStyle = '#8d929c'; g.fillRect(0, 0, w, 3); g.fillRect(0, 0, 3, h); g.fillRect(0, h / 2, w, 2); g.fillRect(w / 2, 0, 2, h); });
+const SHADE_TEX = canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(.35, 'rgba(0,0,0,.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.clearRect(0, 0, w, h); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+const GRIME_TEX = canvasTex(512, 512, (g, w, h) => { // 2x2 atlas: stain, scuffs, wet patch, dust drift; dark alpha, so it reads on light and dark floors
+  g.clearRect(0, 0, w, h); let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const blob = (cx, cy, rr, a, col) => { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rr); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.fill(); };
+  for (let i = 0; i < 26; i++) blob(128 + (R() - .5) * 130, 128 + (R() - .5) * 130, 18 + R() * 46, .16 + R() * .12, '28,22,16');
+  g.lineCap = 'round'; for (let i = 0; i < 40; i++) { const x = 256 + R() * 256, y = R() * 256, a = R() * 6.3, l = 20 + R() * 70; g.strokeStyle = `rgba(20,20,22,${.08 + R() * .14})`; g.lineWidth = 1 + R() * 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  for (let i = 0; i < 14; i++) blob(128 + (R() - .5) * 110, 384 + (R() - .5) * 110, 30 + R() * 50, .22 + R() * .1, '12,14,18');
+  for (let i = 0; i < 60; i++) blob(384 + (R() - .5) * 200, 384 + (R() - .5) * 200, 8 + R() * 30, .1 + R() * .1, '60,52,40');
+});
 const CITY_TEX = canvasTex(256, 192, (g, w, h) => {
   const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0b1030'); gr.addColorStop(.7, '#2a2a5a'); gr.addColorStop(1, '#5a3c5a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 26; i++) { const bw = 14 + Math.random() * 30, bh = 40 + Math.random() * 120, x = Math.random() * w, y = h - bh; g.fillStyle = `rgb(${12 + i % 3 * 6},${16 + i % 4 * 5},${34 + i % 5 * 6})`; g.fillRect(x, y, bw, bh);
@@ -2338,11 +2347,34 @@ function decorInterior(map, W, H, wx, wz, th, def) {
   };
   scan(true); scan(false);
   boxes(base, new THREE.MeshStandardMaterial({ color: 0x2a2d36, roughness: .6 }));
+  { // contact shade: walls darken toward the floor and under the ceiling, as real rooms do
+    const sm = new THREE.MeshBasicMaterial({ map: SHADE_TEX, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: true }), n = base.length;
+    const lo = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, .9), sm, n), hi = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, .7), sm, n);
+    base.forEach((b, i) => { const along = b.d < .1, rot = along ? (b.z > 0 ? Math.PI : 0) : (b.x > 0 ? -Math.PI / 2 : Math.PI / 2);
+      // which side faces the room: the baseboard sits 12 mm off the wall face, toward the room
+      const fx = along ? b.x : Math.round(b.x * 2) / 2, fz = along ? Math.round(b.z * 2) / 2 : b.z, nx = along ? 0 : Math.sign(b.x - fx), nz = along ? Math.sign(b.z - fz) : 0, ry = Math.atan2(nx, nz);
+      tmpM.compose(tmpV.set(fx + nx * .004, .45, fz + nz * .004), tmpQ.setFromAxisAngle(tmpV2.set(0, 1, 0), ry), new V3(1, 1, 1)); lo.setMatrixAt(i, tmpM);
+      tmpM.compose(tmpV.set(fx + nx * .004, wallH - .35, fz + nz * .004), tmpQ.setFromAxisAngle(tmpV2.set(0, 1, 0), ry).multiply(new THREE.Quaternion().setFromAxisAngle(tmpV2.set(0, 0, 1), Math.PI)), new V3(1, 1, 1)); hi.setMatrixAt(i, tmpM); });
+    lo.renderOrder = hi.renderOrder = 2; levelGroup.add(lo); levelGroup.add(hi); }
+  { // floor grime: stains, scuffs and dust, more along walls and in doorways where people walk
+    let seed = (def.timer || 7) * 131 + W * 17 + H; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), spots = [];
+    const near = (c, r) => wall(r - 1, c) || wall(r + 1, c) || wall(r, c - 1) || wall(r, c + 1), dens = { parking: 1.3, warehouse: 1.2, roof: 1, server: .6, dc: .5 }[def.theme] || .7;
+    for (let k = 0; k < W * H * .12 * dens; k++) { const c = (R() * W) | 0, r = (R() * H) | 0; if (!open(r, c)) continue; if (!near(c, r) && R() < .55) continue; spots.push({ x: wx(c) + (R() - .5) * .8, z: wz(r) + (R() - .5) * .8, s: .7 + R() * 2.2, a: R() * 6.3, t: (R() * 4) | 0 }); }
+    if (spots.length) { const geo = new THREE.PlaneGeometry(1, 1), uv = geo.attributes.uv, all = [];
+      for (let t = 0; t < 4; t++) { const list = spots.filter((p) => p.t === t); if (!list.length) continue; const g2 = geo.clone(), u2 = g2.attributes.uv; for (let i = 0; i < u2.count; i++) u2.setXY(i, (t % 2) * .5 + uv.getX(i) * .5, (t < 2 ? .5 : 0) + uv.getY(i) * .5);
+        const im = new THREE.InstancedMesh(g2, new THREE.MeshBasicMaterial({ map: GRIME_TEX, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, opacity: def.theme === 'lobby' ? .45 : .85 }), list.length);
+        list.forEach((p, i) => { tmpM.compose(tmpV.set(p.x, .003, p.z), tmpQ.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, p.a)), new V3(p.s, p.s, 1)); im.setMatrixAt(i, tmpM); }); im.renderOrder = 1; levelGroup.add(im); } } }
   boxes(lintels, surfMat(th.wall, th.wallTint), true); // same wall texture over the doors
   boxes(jambs, new THREE.MeshStandardMaterial({ color: def.theme === 'office' || def.theme === 'lobby' ? 0x6b5440 : 0x4a4f58, roughness: .55, metalness: .1 }), true);
   boxes(frames, new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: .4, metalness: .6 }));
-  if (wins.length) { const wh = (wallH > 4 ? 3.0 : 2.4) - 1.0, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.9, wh), new THREE.MeshBasicMaterial({ map: CITY_TEX, toneMapped: false }), wins.length);
-    wins.forEach((w, i) => { tmpM.compose(tmpV.set(w.x, 1.0 + wh / 2, w.z), tmpQ.setFromAxisAngle(tmpV2.set(0, 1, 0), w.rot), new V3(1, 1, 1)); im.setMatrixAt(i, tmpM); }); levelGroup.add(im); }
+  if (wins.length) { const wh = (wallH > 4 ? 3.0 : 2.4) - 1.0, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.9, wh), new THREE.MeshBasicMaterial({ map: CITY_TEX, color: 0xa8a8a8, toneMapped: false }), wins.length);
+    const glass = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.9, wh), new THREE.MeshStandardMaterial({ color: 0x0a0f18, roughness: .05, metalness: .9, transparent: true, opacity: .35, envMapIntensity: 1.6, depthWrite: false }), wins.length); // glass: reflections over the city view
+    const sill = new THREE.InstancedMesh(new THREE.BoxGeometry(1.95, .04, .2), new THREE.MeshStandardMaterial({ color: 0xd8d6d0, roughness: .5 }), wins.length);
+    wins.forEach((w, i) => { const q = tmpQ.setFromAxisAngle(tmpV2.set(0, 1, 0), w.rot).clone(), nx = Math.sin(w.rot), nz = Math.cos(w.rot);
+      tmpM.compose(tmpV.set(w.x, 1.0 + wh / 2, w.z), q, new V3(1, 1, 1)); im.setMatrixAt(i, tmpM);
+      tmpM.compose(tmpV.set(w.x + nx * .03, 1.0 + wh / 2, w.z + nz * .03), q, new V3(1, 1, 1)); glass.setMatrixAt(i, tmpM);
+      tmpM.compose(tmpV.set(w.x + nx * .1, .98, w.z + nz * .1), q, new V3(1, 1, 1)); sill.setMatrixAt(i, tmpM); });
+    sill.castShadow = true; levelGroup.add(im); levelGroup.add(glass); levelGroup.add(sill); }
   if (exits.length) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(.36, .14, .04), [0, 1, 2, 3, 4, 5].map((f) => f === 4 ? new THREE.MeshBasicMaterial({ map: EXIT_TEX, toneMapped: false }) : new THREE.MeshStandardMaterial({ color: 0xe8e8e8 })), exits.length);
     exits.forEach((e, i) => { tmpM.compose(tmpV.set(e.x, e.y, e.z), tmpQ.setFromAxisAngle(tmpV2.set(0, 1, 0), e.rot), new V3(1, 1, 1)); im.setMatrixAt(i, tmpM); }); levelGroup.add(im); }
   if (ext.length) { const red = new THREE.MeshStandardMaterial({ color: 0xb3131b, roughness: .3, metalness: .2 }), blk = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: .5 });
@@ -2387,8 +2419,13 @@ function buildLevel(idx) {
   }
   if (th.ceil) {
     const ct = CEIL_TEX.clone(); ct.needsUpdate = true; ct.repeat.set(W / 1.2, H / 1.2);
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, H), th.ceilPlain ? surfMat(def.theme === 'warehouse' ? 'corrugated_iron' : 'smooth_concrete_floor', th.ceilPlain, [W / 3, H / 3], { envMapIntensity: .15 }) : new THREE.MeshStandardMaterial({ map: ct, color: def.theme === 'office' || def.theme === 'lobby' ? 0xffffff : 0x5a6070, roughness: .9, envMapIntensity: .2 }));
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, H), th.ceilPlain ? surfMat(def.theme === 'warehouse' ? 'corrugated_iron' : 'smooth_concrete_floor', def.theme === 'warehouse' ? 0x8c9096 : 0x8a8a86, [W / 3, H / 3], { envMapIntensity: .15, emissive: 0x262624 }) /* the slab is lit by bounce from the floor, which the hemisphere ground colour alone leaves black */ : new THREE.MeshStandardMaterial({ map: ct, color: def.theme === 'office' || def.theme === 'lobby' ? 0xffffff : 0x5a6070, roughness: .9, envMapIntensity: .2 }));
     ceil.rotation.x = Math.PI / 2; ceil.position.y = th.wallH; ceil.receiveShadow = true; levelGroup.add(ceil);
+    if (th.ceilPlain || def.theme === 'dc') { // structure under the roof: beams every 6 m, a duct run along the long side
+      const bm = def.theme === 'parking' ? surfMat('smooth_concrete_floor', 0x9a9a98, [W / 3, 1]) : new THREE.MeshStandardMaterial({ map: TEX.metal_plate, color: def.theme === 'dc' ? 0x30343c : 0x5a5f66, roughness: .55, metalness: .6 }), geos = [];
+      const bh = def.theme === 'parking' ? .45 : .35; for (let z = -H / 2 + 3; z < H / 2 - 1; z += 6) { const g = new THREE.BoxGeometry(W, bh, .3); g.translate(0, th.wallH - bh / 2, z); geos.push(g); }
+      if (def.theme !== 'parking') for (const x of [-W / 4, W / 4]) { const g = new THREE.CylinderGeometry(.28, .28, H, 16); g.rotateX(Math.PI / 2); g.translate(x, th.wallH - bh - .4, 0); geos.push(g); }
+      if (geos.length) { const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos.map((g) => g.toNonIndexed ? g.toNonIndexed() : g)), bm); m.castShadow = true; m.userData.ownGeo = true; levelGroup.add(m); } }
     const panels = []; for (let r = 2; r < H - 1; r += 4) for (let c = 2; c < W - 1; c += 5) if (L.walk[r * W + c]) panels.push([wx(c), wz(r)]);
     const fd = dimsBy('lamp_fluo', 'x', 1.3);
     instances('lamp_fluo', panels.map((p) => ({ x: p[0], z: p[1], y: th.wallH - fd.h, w: fd.w, h: fd.h, d: fd.d, rot: 0 })));
@@ -2428,7 +2465,7 @@ function buildLevel(idx) {
       const geos = fr.map((b) => { const g = new THREE.BoxGeometry(b.maxx - b.minx, b.h, b.maxz - b.minz); g.translate((b.minx + b.maxx) / 2, b.y + b.h / 2, (b.minz + b.maxz) / 2); return g; });
       const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: .35, metalness: .8 })); m.userData.ownGeo = true; levelGroup.add(m); geos.forEach((g) => g.dispose()); } }
   if (th.ceil) decorInterior(map, W, H, wx, wz, th, def);
-  mergeBoxes(rects(map, 'l').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, 1.1, .1); b.mat = 'thin'; return b; }), new THREE.MeshStandardMaterial({ map: metalT, color: 0x9aa6c0, roughness: .6, metalness: .5 }), 1.5);
+  mergeBoxes(rects(map, 'l').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, 1.1, .1); b.mat = 'thin'; return b; }), (['parking', 'warehouse', 'roof'].includes(def.theme) ? surfMat('concrete_wall_006', 0xc8c6c0, null) : new THREE.MeshStandardMaterial({ map: metalT, color: 0x9aa6c0, roughness: .55, metalness: .25 })), 1.5); // low cover: concrete barriers outside and in garages, painted steel counters inside
   mergeBoxes(rects(map, 'v').map((q) => addSolid(q.c, q.r, q.w, q.h, 1.6, .05)), new THREE.MeshStandardMaterial({ map: metalT, color: 0xc0c6d4, roughness: .5, metalness: .6 }), 1);
   industrialProps(map, addSolid, th);
   // models
@@ -3516,7 +3553,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261216g'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261216h'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
