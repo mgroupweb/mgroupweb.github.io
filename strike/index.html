@@ -1873,9 +1873,9 @@ let RIFLE_VM = null, PISTOL_VM = null, KNIFE_VM = null;
 const KP = { hand: [.072, -.058, -.1], pole: [.3, -.35, .05], lh: [-.058, -.064, -.1], lpole: [-.3, -.35, .05], ltip: [.25, 1, 0], lspine: [1, -.25, 0], tip: [-.82, .4, -.42], spine: [.5, 1, .35] };
 // swing keys: [time, hand offset, blade direction]; slash A right to left, slash B backhand left to right, stab = pull back and thrust
 const KSW = {
-  a: [[0, [0, 0, 0], null], [.18, [.012, .012, .006], [.3, .75, -1]], [.52, [-.032, -.014, -.026], [-1, -.12, -.55]], [1, [0, 0, 0], null]],
-  b: [[0, [0, 0, 0], null], [.18, [-.022, .01, 0], [-.85, .6, -.7]], [.52, [.008, -.016, -.022], [.42, -.05, -1]], [1, [0, 0, 0], null]],
-  s: [[0, [0, 0, 0], null], [.28, [.006, -.006, .022], [-.15, .3, -1]], [.5, [-.012, .004, -.05], [-.08, .12, -1]], [1, [0, 0, 0], null]]
+  a: [[0, [0, 0, 0], null], [.18, [.05, .08, .03], [.55, .75, -.35]], [.48, [-.2, -.11, -.13], [-.9, -.3, -.35]], [.7, [-.17, -.15, -.07], [-.7, -.55, -.45]], [1, [0, 0, 0], null]],
+  b: [[0, [0, 0, 0], null], [.18, [-.13, -.06, -.02], [-.8, .35, -.45]], [.48, [.06, .05, -.1], [.8, .2, -.55]], [.7, [.06, .03, -.05], [.6, .1, -.75]], [1, [0, 0, 0], null]],
+  s: [[0, [0, 0, 0], null], [.3, [.0, .03, .07], [-.15, .35, -1]], [.52, [-.08, .07, -.2], [-.05, .15, -1]], [.72, [-.07, .06, -.16], [-.05, .12, -1]], [1, [0, 0, 0], null]]
 };
 const kpV = new V3(), kpP = new V3(), kpQ = new THREE.Quaternion(), kpQ2 = new THREE.Quaternion(), kpQ3 = new THREE.Quaternion(), kpQ4 = new THREE.Quaternion(), kpX = new V3(), kpY = new V3(), kpZ = new V3(), kpM = new THREE.Matrix4(), kpT = new V3(), kpH = new V3(), kpA = new V3(), kpB = new V3();
 const kpBasis = (tip, spine) => { kpX.copy(tip).normalize(); kpY.fromArray(spine); kpZ.crossVectors(kpX, kpY).normalize(); kpY.crossVectors(kpZ, kpX); return kpM.makeBasis(kpX, kpY, kpZ); };
@@ -1902,13 +1902,84 @@ function knifePose(g, dt) {
   b.hand.quaternion.copy(kpQ4.invert().multiply(kpQ.multiply(kpQ3)));
 }
 const KNIFE = { model: 'knife', axis: '+z', len: .35, grip: .17, inHand: { roll: -.5, yaw: .15, pitch: .02, off: [0, .01, 0] } };
+// knife on the M4 arms (same sleeves and gloves as the rifle): the right fist closes on the handle the way it closes on the pistol grip,
+// the left arm is folded away. Fist position and blade direction chase their targets through springs (stiffness + damping, real seconds),
+// so a slash has wind up, weight, overshoot and a settle, the view lags a turn of the head, and walking sways the fist.
+const KN = { hand: [.15, -.14, -.3], pole: [.5, -.55, .35], tip: [-.3, .5, -.8], up: [.15, .2, .97], roll: 0, fo: [0, 0, 0], f: 6.5, z: .62, fs: 10, zs: .62, sway: [.02, .015], edge: 1, reach: .5 };
+const KNS = { // swings: [t 0..1, fist offset (m, camera space), blade direction]; slash A right to left, B backhand left to right, stab = draw back and thrust
+  a: [[0, [0, 0, 0], null], [.18, [.05, .05, .03], [.6, .7, -.35]], [.48, [-.22, .02, -.12], [-.95, -.1, -.35]], [.7, [-.2, -.01, -.08], [-.8, -.35, -.45]], [1, [0, 0, 0], null]],
+  b: [[0, [0, 0, 0], null], [.18, [-.11, .05, .0], [-.8, .55, -.25]], [.48, [.06, -.02, -.06], [.8, -.1, -.6]], [.7, [.05, -.04, -.02], [.6, -.3, -.7]], [1, [0, 0, 0], null]],
+  s: [[0, [0, 0, 0], null], [.3, [.03, .015, .07], [-.15, .35, -1]], [.52, [-.05, .04, -.2], [-.05, .12, -1]], [.72, [-.04, .03, -.16], [-.05, .1, -1]], [1, [0, 0, 0], null]]
+};
+const knA = new V3(), knB = new V3(), knC = new V3(), knT = new V3(), knU = new V3(), knQ = new THREE.Quaternion(), knQ2 = new THREE.Quaternion(), knM = new THREE.Matrix4();
+function knSwing(keys, t, outP, outT) {
+  outP.set(0, 0, 0); outT.fromArray(KN.tip).normalize();
+  for (let i = 0; i < keys.length - 1; i++) { const [t0, h0, d0] = keys[i], [t1, h1, d1] = keys[i + 1]; if (t < t0 || t > t1) continue;
+    let k = (t - t0) / (t1 - t0); k = k * k * (3 - 2 * k);
+    outP.fromArray(h0).lerp(knA.fromArray(h1), k);
+    knA.fromArray(d0 || KN.tip).normalize(); knB.fromArray(d1 || KN.tip).normalize(); outT.copy(knA).lerp(knB, k).normalize(); return; }
+}
+function buildKnifeM4() {
+  const src = MODELS.sf_m4, o = THREE.SkeletonUtils.clone(src.scene), g = new THREE.Group(), h = new THREE.Group(); h.add(o); g.add(h);
+  o.traverse((m) => { if (!m.isMesh) return; m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false;
+    if (m.material.name === 'Hand_D' || m.material.name === 'Glove_D') { m.material = m.material.clone(); if (m.material.name === 'Hand_D') { m.material.color.setHex(0x22343c).convertSRGBToLinear(); m.material.shininess = 4; if (m.material.specular) m.material.specular.setScalar(.04); } }
+    else m.visible = false; }); // the rifle, magazine and rounds stay in the rifle model
+  const clip = src.animations.find((c) => c.name === 'Reload'), mixer = new THREE.AnimationMixer(o), idle = mixer.clipAction(clip); idle.timeScale = 0; idle.play(); mixer.update(0); h.updateMatrixWorld(true);
+  const cam = o.getObjectByName('FPS_Camera_j_01'), cp = new V3().setFromMatrixPosition(cam.matrixWorld); h.rotation.y = Math.PI; h.position.set(cp.x, -cp.y - .02, cp.z - .12); g.updateMatrixWorld(true); // shoulders a little forward: the M4 arm is short for a one hand hold
+  const B = (n) => o.getObjectByName(n), hand = B('RightHand_05'), at = (n) => hand.worldToLocal(B(n).getWorldPosition(new V3()));
+  // grip frame in the hand: the handle runs across the fist (index knuckle to little finger), the blade leaves on the thumb side
+  const chain = (f) => { const v = new V3(); let n = 0; hand.traverse((x) => { if (x.isBone && x.name.startsWith('RightHand' + f)) { v.add(at(x.name)); n++; } }); return v.multiplyScalar(1 / Math.max(1, n)); };
+  const ci = chain('Index'), cm = chain('Middle'), cr = chain('Ring'), cpk = chain('Pinky'), th = at('RightHandThumb3_08');
+  // the curled fingers circle the handle: its centre sits inside the curl, toward the thumb (palm side) and back toward the knuckles
+  const fist = new V3().add(ci).add(cm).add(cr).add(cpk).multiplyScalar(.25), palm = new V3().subVectors(th, fist).normalize(); fist.addScaledVector(palm, 1.5).addScaledVector(cm.clone().normalize(), -1.5);
+  const bx = new V3().subVectors(ci, cpk).normalize(), by = new V3(0, -1, 0); by.addScaledVector(bx, -by.dot(bx)).normalize(); const bz = new V3().crossVectors(bx, by);
+  const holder = new THREE.Group(); holder.position.copy(fist); holder.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bz)); hand.add(holder);
+  const ws = hand.getWorldScale(new V3()).x, roll = new THREE.Group(); roll.scale.setScalar(1 / ws); holder.add(roll);
+  const len = KNIFE.len, gm = gunModel(KNIFE, len); gm.position.set(-KNIFE.grip * len, (gm.userData.h || 0) / 2, 0); gm.traverse((m) => { if (m.isMesh) m.renderOrder = 5; }); roll.add(gm);
+  const muzzle = new THREE.Object3D(); muzzle.position.set(len * (1 - KNIFE.grip), 0, 0); roll.add(muzzle);
+  const actions = { Idle: idle };
+  g.userData = { muzzle, base: new V3(0, 0, 0), mixer, actions, flash: .01, knife2: true, hideL: B('LeftArm_026'), kb: { up: B('RightArm_03'), lo: B('RightForeArm_04'), hand }, holder, roll, fistL: fist.clone() };
+  return g;
+}
+function knifePose2(g, dt) {
+  const u = g.userData, b = u.kb, root = g.children[0]; if (!u.r0) { u.r0 = root.position.clone(); g.updateMatrixWorld(true); u.sh0 = camera.worldToLocal(b.up.getWorldPosition(new V3())); } const tt = L ? L.time : 0; if (!u.ks) u.ks = { p: new V3().fromArray(KN.hand), v: new V3(), t: new V3().fromArray(KN.tip).normalize(), tv: new V3(), e: new V3().fromArray(KN.up).normalize(), ev: new V3(), yaw: P.yaw, pitch: P.pitch };
+  const k = u.ks, swing = P.stabT > 0 || P.slashT > 0;
+  if (P.stabT > 0) knSwing(KNS.s, 1 - P.stabT / .55, knC, knT); else if (P.slashT > 0) knSwing(P.slashB ? KNS.b : KNS.a, 1 - P.slashT / .3, knC, knT); else { knC.set(0, 0, 0); knT.fromArray(KN.tip).normalize(); }
+  // target fist: rest pose + swing + breathing + walk sway + the lag of a turning head (the arm is mass, the camera is not)
+  let dy = P.yaw - k.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const dp = P.pitch - k.pitch; k.yaw = P.yaw; k.pitch = P.pitch; const idt = 1 / Math.max(dt, 1e-3);
+  knC.x += KN.hand[0] + Math.sin(tt * 1.3) * .0015 + Math.sin(P.bob) * .006 * Math.min(1, P.speed / 4) + clamp(dy * idt, -6, 6) * KN.sway[0] * .1;
+  knC.y += KN.hand[1] + Math.sin(tt * 2.1) * .0012 - Math.abs(Math.cos(P.bob)) * .005 * Math.min(1, P.speed / 4) - clamp(dp * idt, -6, 6) * KN.sway[1] * .1;
+  knC.z += KN.hand[2];
+  const f = swing ? KN.fs : KN.f, z = swing ? KN.zs : KN.z, w = 2 * Math.PI * f, kk = w * w, cc = 2 * z * w, n = Math.max(1, Math.ceil(dt * 240)), h = Math.min(dt, .1) / n;
+  // the edge leads the cut: blade "up" turns against the fist's velocity while it moves fast
+  knB.copy(k.v).addScaledVector(k.t, -k.v.dot(k.t)); const sp = knB.length(); knU.fromArray(KN.up).normalize(); if (sp > .4) knU.lerp(knA.copy(knB).multiplyScalar(-KN.edge / sp), Math.min(.85, (sp - .4) * .6)).normalize(); // only sideways motion turns the edge (a thrust keeps it)
+  for (let i = 0; i < n; i++) {
+    k.v.addScaledVector(knA.subVectors(knC, k.p).multiplyScalar(kk).addScaledVector(k.v, -cc), h); k.p.addScaledVector(k.v, h);
+    const wq = w * 1.25, kq = wq * wq, cq = 2 * .8 * wq;
+    k.tv.addScaledVector(knA.subVectors(knT, k.t).multiplyScalar(kq).addScaledVector(k.tv, -cq), h); k.t.addScaledVector(k.tv, h).normalize();
+    k.ev.addScaledVector(knA.subVectors(knU, k.e).multiplyScalar(kq * .6).addScaledVector(k.ev, -cq * .8), h); k.e.addScaledVector(k.ev, h).normalize();
+  }
+  // blade frame in camera space -> world; holder (fixed in the fist) must take it, so the hand turns by holder^-1
+  knB.copy(k.e).addScaledVector(k.t, -k.e.dot(k.t)).normalize(); knA.crossVectors(k.t, knB);
+  knQ.setFromRotationMatrix(knM.makeBasis(k.t, knB, knA)); knQ.premultiply(camera.getWorldQuaternion(knQ2)); // blade world orientation
+  u.roll.rotation.set(KN.roll, 0, 0); u.roll.updateMatrix();
+  knQ2.copy(u.holder.quaternion).multiply(u.roll.quaternion).invert(); const handQ = knQ.clone().multiply(knQ2); // hand world orientation
+  // place the hand so the fist lands on the target: hand target = fist target - (fist offset turned by the hand)
+  g.updateMatrixWorld(true); const ws = b.hand.getWorldScale(knA).x; knB.copy(u.fistL).multiplyScalar(ws).applyQuaternion(handQ);
+  { const d = knA.subVectors(k.p, u.sh0), ex = d.length() - KN.reach; root.position.copy(u.r0); if (ex > 0) root.position.addScaledVector(d.normalize(), Math.min(ex, .14)); g.updateMatrixWorld(true); } // past arm's length the shoulder follows: the body turns into a cut and lunges into a stab
+  knC.copy(k.p).add(new V3().fromArray(KN.fo)); camera.localToWorld(knC); knC.sub(knB);
+  knA.fromArray(KN.pole); camera.localToWorld(knA); ik2(b.up, b.lo, b.hand, knC, knA);
+  b.hand.parent.getWorldQuaternion(knQ2); b.hand.quaternion.copy(knQ2.invert().multiply(handQ)); b.hand.updateMatrixWorld(true);
+}
+
 function buildViewModels() {
   RIFLE_VM = MODELS.sf_m4 ? buildSfVM('sf_m4', .11) : buildFpsVM('fps_akm', [-11, 5.4, -2.9], [12.4, 1.41, 1.72], 'Root', .11);
   PISTOL_VM = MODELS.sfw_W_glock ? buildSfwVM('glock') : buildFpsVM('fps_glock', [-9.5, 3.9, .6], [5.52, 1.75, 3.66], 'Root', .08);
   [RIFLE_VM, PISTOL_VM].forEach((g) => { vm.add(g); g.visible = false; });
   MODELS.knife = { scene: (() => { const k = new THREE.Group(); k.add(knifeMesh()); return k; })(), animations: [] };
-  KNIFE_VM = buildFpsVM('fps_glock', [-9.5, 3.9, .6], null, 'Root', .01, Object.assign({ refLen: .186, refGrip: .25 }, KNIFE)); vm.add(KNIFE_VM); KNIFE_VM.visible = false;
-  KNIFE_VM.userData.knife = true; // right fist holds the knife, the free left hand hangs low on the left (both posed in knifePose)
+  if (MODELS.sf_m4) { KNIFE_VM = buildKnifeM4(); vm.add(KNIFE_VM); KNIFE_VM.visible = false; } // the M4 arms hold the knife (posed by knifePose2)
+  else { KNIFE_VM = buildFpsVM('fps_glock', [-9.5, 3.9, .6], null, 'Root', .01, Object.assign({ refLen: .186, refGrip: .25 }, KNIFE)); vm.add(KNIFE_VM); KNIFE_VM.visible = false;
+    KNIFE_VM.userData.knife = true; } // old rig fallback: right fist holds the knife, the free left hand hangs low on the left (posed in knifePose)
   WEAPONS[0].vm = RIFLE_VM; WEAPONS[1].vm = PISTOL_VM; WEAPONS[2].vm = KNIFE_VM; GUNS.ak.vm = RIFLE_VM; GUNS.glock.vm = PISTOL_VM; GUNS.glock.vmSf = PISTOL_VM; GUNS.ak.vmSf = RIFLE_VM;
 }
 function gunVM(key) { // first person model for a catalogue weapon, built on first use
@@ -3141,7 +3212,7 @@ function updatePlayer(dt) {
   const w = WEAPONS[P.w], g = w.vm, base = g.userData.base;
   P.kick = Math.max(0, P.kick - dt * 12);
   const swd = P.switching / .35, df = L.defusing ? 1 : 0, u = g.userData;
-  u.mixer.update(dt); if (u.hideL) u.hideL.scale.setScalar(1e-4); if (u.knife) knifePose(g, dt); if (u.cur && !u.cur.isRunning() && (u.cur.time >= u.cur.getClip().duration - .001 || P.reloading <= 0 && u.cur.getClip().name.includes('Reload'))) { u.cur.stop(); u.cur = null; u.actions.Idle.reset().play(); }
+  u.mixer.update(dt); if (u.hideL) u.hideL.scale.setScalar(1e-4); if (u.knife) knifePose(g, dt); if (u.knife2) knifePose2(g, dt); if (u.cur && !u.cur.isRunning() && (u.cur.time >= u.cur.getClip().duration - .001 || P.reloading <= 0 && u.cur.getClip().name.includes('Reload'))) { u.cur.stop(); u.cur = null; u.actions.Idle.reset().play(); }
   camera.getWorldDirection(tmpV2); const near = rayWorld(eyeP, tmpV2, .9).t; P.wallK += (clamp((.75 - near) / .5, 0, 1) - P.wallK) * Math.min(1, dt * 12);
   g.position.set(base.x + Math.sin(P.bob) * .004, base.y + Math.abs(Math.cos(P.bob)) * .003 - swd * .1 - df * .08 - P.wallK * .02, base.z + P.kick * .012 + P.wallK * .03);
   g.rotation.set(P.kick * .03 - swd * .8 - P.wallK * .55 + (u.rx || 0), P.wallK * .25 + (u.ry || 0), u.rz || 0);
@@ -3553,7 +3624,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261216h'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261216i'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4273,7 +4344,7 @@ window.__strike = {
   show(kind, anim, dist, yaw, wcode) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
     if (window.__shown) levelGroup.remove(window.__shown.o); const u = makeUnit(kind); if (wcode != null) setUnitWeapon(u, wcode); const d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
     levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
-  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, KP, KSW, get NB() { return NB; }, get vm() { return vm; }, get cam() { return camera; }, get scene() { return scene; }, get RV() { return { RIFLE_VM, PISTOL_VM, KNIFE_VM }; }
+  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, KP, KSW, KN, KNS, get NB() { return NB; }, get vm() { return vm; }, get cam() { return camera; }, get scene() { return scene; }, get RV() { return { RIFLE_VM, PISTOL_VM, KNIFE_VM }; }
 };
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),
