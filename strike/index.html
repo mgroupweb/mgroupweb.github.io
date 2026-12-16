@@ -1873,8 +1873,8 @@ let RIFLE_VM = null, PISTOL_VM = null, KNIFE_VM = null;
 const KP = { hand: [.072, -.058, -.1], pole: [.3, -.35, .05], lh: [-.058, -.064, -.1], lpole: [-.3, -.35, .05], ltip: [.25, 1, 0], lspine: [1, -.25, 0], tip: [-.82, .4, -.42], spine: [.5, 1, .35] };
 // swing keys: [time, hand offset, blade direction]; slash A right to left, slash B backhand left to right, stab = pull back and thrust
 const KSW = {
-  a: [[0, [0, 0, 0], null], [.18, [.05, .08, .03], [.55, .75, -.35]], [.48, [-.2, -.11, -.13], [-.9, -.3, -.35]], [.7, [-.17, -.15, -.07], [-.7, -.55, -.45]], [1, [0, 0, 0], null]],
-  b: [[0, [0, 0, 0], null], [.18, [-.13, -.06, -.02], [-.8, .35, -.45]], [.48, [.06, .05, -.1], [.8, .2, -.55]], [.7, [.06, .03, -.05], [.6, .1, -.75]], [1, [0, 0, 0], null]],
+  a: [[0, [0, 0, 0], null], [.18, [.05, .08, .03], [.2, .85, -.5]], [.48, [-.2, -.11, -.13], [-.9, -.3, -.35]], [.7, [-.17, -.15, -.07], [-.7, -.55, -.45]], [1, [0, 0, 0], null]],
+  b: [[0, [0, 0, 0], null], [.18, [-.13, -.06, -.02], [-.75, .3, -.6]], [.48, [.06, .05, -.1], [.8, .2, -.55]], [.7, [.06, .03, -.05], [.6, .1, -.75]], [1, [0, 0, 0], null]],
   s: [[0, [0, 0, 0], null], [.3, [.0, .03, .07], [-.15, .35, -1]], [.52, [-.08, .07, -.2], [-.05, .15, -1]], [.72, [-.07, .06, -.16], [-.05, .12, -1]], [1, [0, 0, 0], null]]
 };
 const kpV = new V3(), kpP = new V3(), kpQ = new THREE.Quaternion(), kpQ2 = new THREE.Quaternion(), kpQ3 = new THREE.Quaternion(), kpQ4 = new THREE.Quaternion(), kpX = new V3(), kpY = new V3(), kpZ = new V3(), kpM = new THREE.Matrix4(), kpT = new V3(), kpH = new V3(), kpA = new V3(), kpB = new V3();
@@ -1915,7 +1915,7 @@ const knA = new V3(), knB = new V3(), knC = new V3(), knT = new V3(), knU = new 
 function knSwing(keys, t, outP, outT) {
   outP.set(0, 0, 0); outT.fromArray(KN.tip).normalize();
   for (let i = 0; i < keys.length - 1; i++) { const [t0, h0, d0] = keys[i], [t1, h1, d1] = keys[i + 1]; if (t < t0 || t > t1) continue;
-    let k = (t - t0) / (t1 - t0); k = k * k * (3 - 2 * k);
+    const k = (t - t0) / (t1 - t0); // linear: the target never stops at a key, the springs round it off (smoothstep per key made the fist halt between wind up and cut)
     outP.fromArray(h0).lerp(knA.fromArray(h1), k);
     knA.fromArray(d0 || KN.tip).normalize(); knB.fromArray(d1 || KN.tip).normalize(); outT.copy(knA).lerp(knB, k).normalize(); return; }
 }
@@ -1952,10 +1952,10 @@ function knifePose2(g, dt) {
   knC.z += KN.hand[2];
   const f = swing ? KN.fs : KN.f, z = swing ? KN.zs : KN.z, w = 2 * Math.PI * f, kk = w * w, cc = 2 * z * w, n = Math.max(1, Math.ceil(dt * 240)), h = Math.min(dt, .1) / n;
   // the edge leads the cut: blade "up" turns against the fist's velocity while it moves fast
-  knB.copy(k.v).addScaledVector(k.t, -k.v.dot(k.t)); const sp = knB.length(); knU.fromArray(KN.up).normalize(); if (sp > .4) knU.lerp(knA.copy(knB).multiplyScalar(-KN.edge / sp), Math.min(.85, (sp - .4) * .6)).normalize(); // only sideways motion turns the edge (a thrust keeps it)
+  knU.fromArray(KN.up).normalize(); // the wrist keeps its roll: turning the edge from velocity made the blade wobble after every cut
   for (let i = 0; i < n; i++) {
     k.v.addScaledVector(knA.subVectors(knC, k.p).multiplyScalar(kk).addScaledVector(k.v, -cc), h); k.p.addScaledVector(k.v, h);
-    const wq = w * 1.25, kq = wq * wq, cq = 2 * .8 * wq;
+    const wq = w * .95, kq = wq * wq, cq = 2 * .9 * wq; // wrist: a little softer than the arm and well damped, no ringing
     k.tv.addScaledVector(knA.subVectors(knT, k.t).multiplyScalar(kq).addScaledVector(k.tv, -cq), h); k.t.addScaledVector(k.tv, h).normalize();
     k.ev.addScaledVector(knA.subVectors(knU, k.e).multiplyScalar(kq * .6).addScaledVector(k.ev, -cq * .8), h); k.e.addScaledVector(k.ev, h).normalize();
   }
@@ -3217,7 +3217,7 @@ function updatePlayer(dt) {
   g.position.set(base.x + Math.sin(P.bob) * .004, base.y + Math.abs(Math.cos(P.bob)) * .003 - swd * .1 - df * .08 - P.wallK * .02, base.z + P.kick * .012 + P.wallK * .03);
   g.rotation.set(P.kick * .03 - swd * .8 - P.wallK * .55 + (u.rx || 0), P.wallK * .25 + (u.ry || 0), u.rz || 0);
   if (P.stabT > 0) P.stabT -= dt;
-  if (P.slashT > 0) { P.slashT -= dt; if (!u.knife) { const k = Math.sin((1 - P.slashT / .3) * Math.PI); g.position.x -= k * .06; g.position.z -= k * .1; g.rotation.z += k * .7; g.rotation.y += k * .35; } }
+  if (P.slashT > 0) { P.slashT -= dt; if (!u.knife && !u.knife2) { const k = Math.sin((1 - P.slashT / .3) * Math.PI); g.position.x -= k * .06; g.position.z -= k * .1; g.rotation.z += k * .7; g.rotation.y += k * .35; } }
   g.visible = P.alive;
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) { flash.visible = false; gunLight.intensity = 0; } }
 }
@@ -3624,7 +3624,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261216i'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261216j'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4101,6 +4101,7 @@ function mpMsg(m) {
       try { history.replaceState(null, '', location.pathname + '?room=' + N.room); } catch (e) {}
       N.round = null; N.bomb = null; N.money = 0; N.armor = 0; N.helmet = false; N.kit = false; N.mode = m.mode === 'ffa' || m.mode === 'bomb' ? m.mode : 'team'; N.map = MP_MAPS[m.map] ? m.map : 'office';
       N.host = m.host || 0; N.bots = m.bots || 0;
+      if (m.players.length && (m.map !== N.wantMap || m.mode !== N.wantMode)) setTimeout(() => toast(`Кімната вже грає: ${MP_MAPS[N.map].name}, ${N.mode === 'bomb' ? 'закладка бомби' : N.mode === 'ffa' ? 'кожен сам за себе' : 'команда на команду'}`, 3.5), 600); // joined a running room: its own map and mode
       mpEnter(m.sp); m.players.forEach(mpAdd); if (isHost()) nbAdoptAll();
       if (m.round) { roundMsg({ r: m.round }); if (m.round.phase !== 'warm') { const me = m.players.find((p) => p.id === N.id); if (me && !me.alive) { P.alive = false; P.hp = 0; updateHpHud(); toast('Раунд уже триває: ти зайдеш у наступному', 3); } else siteMarks(); } else toast('Розминка: раунди почнуться, щойно в обох командах буде хоча б по гравцю', 3.2); }
       if (N.players.size === 0) setTimeout(() => { if (mpOn() && N.players.size === 0) toast('Поки ти сам. Надішли друзям посилання на цю кімнату', 3.5); }, 2500);
@@ -4171,7 +4172,7 @@ function mpMsg(m) {
     case 'full': N.full = true; break;
   }
 }
-function quickRoom(n) { return (N.wantMode === 'ffa' ? 'FFA' : N.wantMode === 'bomb' ? 'BOMB' : 'OPEN') + (N.wantMap === 'office' ? '' : (MP_MAPS[N.wantMap].code || 'X')) + n; }
+function quickRoom(n) { return 'PLAY' + n; } // quick play: everybody lands in the same rooms (the first player there picks mode and map), not one room per map and mode
 function mpConnect(room, quick) {
   mpClose();
   N.room = room; N.closing = false; N.full = false; N.quick = quick || 0; N.phase = 'play';
