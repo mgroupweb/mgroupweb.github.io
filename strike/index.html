@@ -1818,6 +1818,7 @@ const SFW = {
   smg: { f: 'W_smg', Idle: 'KDW_DPose_Idle', Shoot: 'KDW_Shot', Reload: 'KDW_Reload_fast', ReloadEmpty: 'KDW_Reload_full', Draw: 'KDW_Draw', cam: 'Camera', s: .6, off: [.02, -.02, 0], arms: /^arms$/i, flash: .1 },
   smg2: { f: 'W_smg2', Idle: ['Reload', 0], Shoot: 'Shoot', Reload: 'Reload', Draw: 'Draw', len: .75, at: [.09, -.035, .06], arms: /^Hand_D$|^Glove_D$/i, flash: .1, shift: true },
   mp5: { f: 'W_mp5', Idle: 'Arms_Idle', Shoot: 'Arms_Fire', Reload: 'Arms_notfullreload', ReloadEmpty: 'Arms_fullreload', Draw: 'Arms_Draw', len: .8, at: [.08, -.03, 0], arms: /^lambert1$/i, flash: .1, shift: true },
+  lmg: { f: 'W_lmg', Idle: [12.6, 12.6], Shoot: [0, .34], Reload: [.37, 5.47], Draw: [11.03, 12.57], eye: [.057, .162, -.355], off: [.07, -.045, .06], arms: /^arms$/i, flash: .16 }, // keyframes from the pack page at 30 fps
   revolver: { f: 'W_revolver', Idle: [0, 0], Shoot: [0, .35], Reload: [.75, 7.4], Draw: [9.7, 10.66], len: .4, at: [.06, -.035, -.2], arms: /^arms$/i, flash: .09 }
 };
 function sfwLoad(key) {
@@ -2011,10 +2012,11 @@ const GUNS = {
   sniper: { name: 'Снайперська гвинтівка', cls: 'p', model: 'g3_sniper', axis: '+z', len: 1.15, grip: .32, zoom: 20, mag: 5, reserveStart: 20, reserveMax: 30, rate: 1.25, dmg: 92, head: 3, auto: false, spread: .0004, moveSpread: .06, bloom: .03, recoil: .06, reload: 2.9, sfx: 'sniper' },
   smg: { name: 'ПП «Оса»', cls: 'p', model: 'g3_smg', axis: '+z', len: .58, grip: .5, mag: 32, reserveStart: 128, reserveMax: 224, rate: .062, dmg: 17, head: 2.4, auto: true, spread: .012, moveSpread: .012, bloom: .003, recoil: .008, reload: 1.8, sfx: 'smg' },
   smg2: { name: 'ПП «Шершень»', cls: 'p', model: 'g3_smg2', axis: '+z', len: .62, grip: .45, mag: 30, reserveStart: 120, reserveMax: 210, rate: .075, dmg: 20, head: 2.5, auto: true, spread: .01, moveSpread: .014, bloom: .003, recoil: .009, reload: 1.9, sfx: 'smg' },
+  lmg: { name: 'Кулемет', cls: 'p', model: 'g3_lmg', axis: '+z', len: 1.1, grip: .38, mag: 100, reserveStart: 200, reserveMax: 300, rate: .085, dmg: 30, head: 2.5, auto: true, spread: .012, moveSpread: .045, bloom: .004, recoil: .013, reload: 5.1, sfx: 'rifle' },
   mp5: { name: 'MP5', cls: 'p', model: 'g3_mp5', axis: '+z', len: .68, grip: .42, mag: 30, reserveStart: 120, reserveMax: 210, rate: .08, dmg: 22, head: 2.6, auto: true, spread: .008, moveSpread: .014, bloom: .0025, recoil: .009, reload: 2.0, sfx: 'smg' },
   revolver: { name: 'Револьвер .357', cls: 's', model: 'g3_revolver', axis: '+z', len: .3, grip: .18, top: .02, mag: 6, reserveStart: 36, reserveMax: 60, rate: .45, dmg: 62, head: 2.5, auto: false, spread: .003, moveSpread: .025, bloom: .02, recoil: .06, reload: 2.4, sfx: 'revolver' }
 };
-const LOOT = ['shotgun', 'sawedoff', 'double', 'pump590', 'autoshot', 'sniper', 'smg', 'smg2', 'mp5', 'revolver'];
+const LOOT = ['shotgun', 'sawedoff', 'double', 'pump590', 'autoshot', 'sniper', 'smg', 'smg2', 'mp5', 'revolver', 'lmg'];
 const GUN_CODES = ['ak', 'glock', 'knife', ...LOOT]; // network weapon id (state v[6]); 2 = knife
 Object.keys(GUNS).forEach((k) => { GUNS[k].id = k; });
 function equipGun(key, keepAmmo) { // put a catalogue weapon into its slot
@@ -2105,7 +2107,10 @@ addEventListener('mousemove', (e) => {
   if (!locked && !(e.buttons & 1)) return;
   const s = .0022 * save.sens * (P.zoom > .5 ? save.zsens : 1); P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s * (save.inv ? -1 : 1), -1.45, 1.45);
 });
-addEventListener('wheel', (e) => { if (state !== 'play' || BUY.open) return; let n = (P.w + (e.deltaY > 0 ? 1 : 2)) % 3; if (n === 0 && P.hasPrim === false) n = (n + (e.deltaY > 0 ? 1 : 2)) % 3; switchWeapon(n); }, { passive: true });
+let wheelAcc = 0, wheelT = 0; // a trackpad or a smooth wheel sends dozens of small events per flick: add them up, one switch per notch, short cooldown
+addEventListener('wheel', (e) => { if (state !== 'play' || BUY.open) return; const d = e.deltaY || e.deltaX; if (!d) return;
+  const now = performance.now(); if (now - wheelT > 250) wheelAcc = 0; wheelAcc += e.deltaMode ? d * 40 : d; if (Math.abs(wheelAcc) < 40 || now - wheelT < 160) return;
+  const dir = wheelAcc > 0 ? 1 : 2; wheelAcc = 0; wheelT = now; let n = (P.w + dir) % 3; if (n === 0 && P.hasPrim === false) n = (n + dir) % 3; switchWeapon(n); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (mpOn()) mpSend({ t: 'away', on: document.hidden }); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !AUTOTEST) pause(); });
 
@@ -2660,7 +2665,7 @@ function rayBot(o, d, b, maxT) { // returns {t, head}
   if (disc >= 0) { const t = -B - Math.sqrt(disc); if (t > 0 && t < best) { best = t; head = true; } }
   // body cylinder
   const a = d.x * d.x + d.z * d.z;
-  if (a > 1e-9) { const bb = ox * d.x + oz * d.z, cc = ox * ox + oz * oz - R * R, dd = bb * bb - a * cc; if (dd >= 0) { const t = (-bb - Math.sqrt(dd)) / a; const y = o.y + d.y * t - by; if (t > 0 && t < best && y > .05 && y < top) { best = t; head = false; } } }
+  if (a > 1e-9) { const bb = ox * d.x + oz * d.z, cc = ox * ox + oz * oz - R * R, dd = bb * bb - a * cc; if (dd >= 0) { const t = cc < 0 ? .01 : (-bb - Math.sqrt(dd)) / a; const y = o.y + d.y * t - by; if (t > 0 && t < best && y > .05 && y < top) { best = t; head = false; } } } // cc < 0: the ray starts inside the body (point blank)
   return best < maxT ? { t: best, head } : null;
 }
 // recoil: every automatic weapon has its own fixed spray (up first, then a left/right sway), so it can be learnt and pulled down
@@ -2734,11 +2739,16 @@ function meleeAttack(w, stab) { // slash (LMB, alternating sides) or heavy stab 
   if (stab) { P.nextFire = L.time + 1; P.stabT = .55; P.slashT = 0; } else { P.nextFire = L.time + w.rate; P.slashT = .3; P.slashB = !P.slashB; }
   P.triggerUsed = true; SFX.knife();
   camera.getWorldPosition(shotO); camera.getWorldDirection(shotD);
-  const reach = stab ? 1.8 : 2.1, dmgMul = stab ? 65 / 55 : 1; let best = reach, hb = null, hr = null, head = false;
-  for (const off of [0, -.25, .25]) {
-    meleeD.copy(shotD).applyAxisAngle(UPV, off);
+  const reach = stab ? 1.8 : 2.1, dmgMul = stab ? 90 / 55 : 1; // stab: 90 to the body, a head stab kills let best = reach, hb = null, hr = null, head = false;
+  for (const [off, pit] of [[0, 0], [-.25, 0], [.25, 0], [0, -.3], [-.2, -.3], [.2, -.3], [0, -.6]]) {
+    meleeD.copy(shotD).applyAxisAngle(UPV, off); if (pit) { meleeD.y += pit; meleeD.normalize(); }
     for (const b of L.bots) { if (b.dead) continue; const h = rayBot(shotO, meleeD, b, best); if (h) { best = h.t; hb = b; hr = null; head = h.head; } }
     if (mpOn()) for (const rp of N.players.values()) { if (!rp.alive || !foe(rp) || !rp.unit || !rp.unit.o.visible) continue; const h = rayBot(shotO, meleeD, rp, best); if (h) { best = h.t; hr = rp; hb = null; head = h.head; } }
+  }
+  if (!hb && !hr) { // close cone: a foe within arm's length and ±40° of the view is hit whatever the rays missed
+    const fx = shotD.x, fz = shotD.z, fl = Math.hypot(fx, fz) || 1, near = (u) => { const dx = u.pos.x - P.pos.x, dz = u.pos.z - P.pos.z, dl = Math.hypot(dx, dz); return dl < reach * .8 && Math.abs(u.pos.y - P.pos.y) < 1.2 && (dl < .45 || (dx * fx + dz * fz) / (dl * fl) > .76) ? dl : 0; };
+    for (const b of L.bots) { if (b.dead) continue; const dl = near(b); if (dl && dl < best) { best = Math.max(.3, dl - .3); hb = b; head = false; } }
+    if (mpOn()) for (const rp of N.players.values()) { if (!rp.alive || !foe(rp) || !rp.unit || !rp.unit.o.visible) continue; const dl = near(rp); if (dl && dl < best) { best = Math.max(.3, dl - .3); hr = rp; hb = null; head = false; } }
   }
   for (const b of L.bots) if (!b.dead && b.pos.distanceTo(P.pos) < 5 && b.state === 'patrol') { b.state = 'hunt'; b.react = L.def.diff.react; b.lastSeen.copy(P.pos); b.lastSeenT = L.time; }
   if (hb) {
@@ -3238,7 +3248,7 @@ const ICON = {
   flash: 'M43 11h14v19H43zM46 6h8v5h-8zM57 12l7-4 1 2-7 4z',
   ext: 'M44 11q0-5 6-5t6 5v19H44zM48 2h6v4h-6zM54 3l10 3-1 2-9-3z'
 };
-const GUN_ICON = { ak: 'rifle', glock: 'pistol', knife: 'knife', shotgun: 'shotgun', sawedoff: 'shotgun', double: 'shotgun', pump590: 'shotgun', autoshot: 'shotgun', sniper: 'sniper', smg: 'smg', smg2: 'smg', mp5: 'smg', revolver: 'revolver' };
+const GUN_ICON = { ak: 'rifle', glock: 'pistol', knife: 'knife', shotgun: 'shotgun', sawedoff: 'shotgun', double: 'shotgun', pump590: 'shotgun', autoshot: 'shotgun', sniper: 'sniper', smg: 'smg', smg2: 'smg', mp5: 'smg', revolver: 'revolver', lmg: 'rifle' };
 const icon = (k) => `<svg viewBox="0 0 100 32" aria-hidden="true"><path d="${ICON[k] || ICON.rifle}"/></svg>`;
 const wIcon = (w) => icon(w.melee ? 'knife' : GUN_ICON[w.id] || (w.cls === 's' ? 'pistol' : 'rifle'));
 let slotsT = 0;
@@ -3457,16 +3467,16 @@ function arsThumb(key) {
   const R = Math.max(sz.x, sz.y * 1.78) * .5; cam.position.set(0, 0, R / Math.tan(11 * Math.PI / 180) * .8); cam.lookAt(0, 0, 0);
   sc.add(g); r.render(sc, cam); sc.remove(g); return (ARS_IMG[key] = r.domElement.toDataURL());
 }
-const ARS_TYPE = { rifle: 'Автомат', pistol: 'Пістолет', revolver: 'Револьвер', smg: 'Пістолет-кулемет', shotgun: 'Дробовик', sniper: 'Снайперська гвинтівка', knife: 'Ближній бій' };
+const ARS_TYPE = { rifle: 'Автомат', pistol: 'Пістолет', revolver: 'Револьвер', smg: 'Пістолет-кулемет', shotgun: 'Дробовик', sniper: 'Снайперська гвинтівка', knife: 'Ближній бій', lmg: 'Ручний кулемет' };
 function arsenalScreen(back) {
   const keys = ['ak', 'glock', 'knife', ...LOOT], data = (k) => k === 'knife' ? Object.assign({ id: 'knife' }, WEAPONS[2]) : GUNS[k];
   showOv(`<div class="eyebrow">Арсенал · ${keys.length} видів зброї</div><h2>Зброя Mgroup Strike</h2><p class="small">Автомат, пістолет і ніж видають на старті. Решту можна підібрати на карті або купити в режимі «Підрив».</p>
-  <div class="ars">${keys.map((k) => `<button class="ac" data-k="${k}"><img alt="" src="${arsThumb(k)}"><b>${esc(data(k).name)}</b><span>${ARS_TYPE[GUN_ICON[k]] || ''}</span></button>`).join('')}</div>
+  <div class="ars">${keys.map((k) => `<button class="ac" data-k="${k}"><img alt="" src="${arsThumb(k)}"><b>${esc(data(k).name)}</b><span>${ARS_TYPE[k] || ARS_TYPE[GUN_ICON[k]] || ''}</span></button>`).join('')}</div>
   <div id="arsInfo" class="stat" style="min-height:120px"></div>
   <div class="row"><button class="btn" id="bArsBack">Назад</button></div>`);
   const info = (k) => { const w = data(k), dmg = w.dmg * (w.pellets || 1), rpm = Math.round(60 / w.rate), acc = w.melee ? 1 : clamp(1 - (w.spread || 0) * 9, .05, 1);
     const bar = (lab, v, max, txt) => `<span>${lab}</span><i><u style="width:${clamp(v / max, .03, 1) * 100}%"></u></i><em>${txt}</em>`;
-    $('#arsInfo').innerHTML = `<div style="font-weight:800;margin-bottom:8px">${esc(w.name)} <span class="small">${ARS_TYPE[GUN_ICON[k]] || ''}${PRICE[k] ? ' · $' + PRICE[k] : ''}</span></div><div class="astat">
+    $('#arsInfo').innerHTML = `<div style="font-weight:800;margin-bottom:8px">${esc(w.name)} <span class="small">${ARS_TYPE[k] || ARS_TYPE[GUN_ICON[k]] || ''}${PRICE[k] ? ' · $' + PRICE[k] : ''}</span></div><div class="astat">
       ${bar('Шкода за постріл', dmg, 130, w.melee ? '55 / 65' : dmg)}${bar('Темп, пострілів/хв', rpm, 1000, rpm)}${bar('Точність', acc, 1, Math.round(acc * 100) + '%')}${w.melee ? bar('Дальність', 2.1, 30, '2 м') : bar('Магазин', w.mag, 40, w.mag)}${w.zoom ? bar('Приціл', w.zoom, 20, '×' + Math.round(w.zoom / 5)) : ''}</div>`;
     ovBox.querySelectorAll('.ac').forEach((b) => b.classList.toggle('sel', b.dataset.k === k)); };
   ovBox.querySelectorAll('.ac').forEach((b) => { b.onclick = () => info(b.dataset.k); }); info('ak');
@@ -3624,7 +3634,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261216j'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261216k'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -3634,8 +3644,8 @@ const bombOn = () => mpOn() && N.mode === 'bomb' && !!N.round && N.round.phase !
 const SITE = { r: 2.6 }, PLANT_S = 3, DEFUSE_S = 6, KIT_S = 3.5;
 const BUY_LIST = [
   ['Пістолети', ['revolver']], ['Пістолети-кулемети', ['smg2', 'smg', 'mp5']], ['Дробовики', ['sawedoff', 'double', 'shotgun', 'pump590', 'autoshot']],
-  ['Гвинтівки', ['ak', 'sniper']], ['Спорядження', ['armor', 'helmet', 'kit', 'frag', 'flash', 'smoke']]];
-const PRICE = { revolver: 600, smg2: 1050, smg: 1250, mp5: 1500, sawedoff: 1100, double: 1050, shotgun: 1200, pump590: 1300, autoshot: 2000, ak: 2700, sniper: 4750, armor: 650, helmet: 1000, frag: 300, flash: 200, smoke: 300, kit: 400 };
+  ['Гвинтівки', ['ak', 'lmg', 'sniper']], ['Спорядження', ['armor', 'helmet', 'kit', 'frag', 'flash', 'smoke']]];
+const PRICE = { revolver: 600, smg2: 1050, smg: 1250, mp5: 1500, sawedoff: 1100, double: 1050, shotgun: 1200, pump590: 1300, autoshot: 2000, ak: 2700, lmg: 5200, sniper: 4750, armor: 650, helmet: 1000, frag: 300, flash: 200, smoke: 300, kit: 400 };
 const GEAR = { armor: 'Бронежилет', helmet: 'Бронежилет і шолом', kit: 'Набір сапера', frag: 'Осколкова граната', flash: 'Світлошумова', smoke: 'Димова' };
 const NADE_MAX = { frag: 1, flash: 2, smoke: 1 };
 const BUY = { open: false };
@@ -4345,7 +4355,7 @@ window.__strike = {
   show(kind, anim, dist, yaw, wcode) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
     if (window.__shown) levelGroup.remove(window.__shown.o); const u = makeUnit(kind); if (wcode != null) setUnitWeapon(u, wcode); const d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
     levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
-  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, KP, KSW, KN, KNS, get NB() { return NB; }, get vm() { return vm; }, get cam() { return camera; }, get scene() { return scene; }, get RV() { return { RIFLE_VM, PISTOL_VM, KNIFE_VM }; }
+  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, KP, KSW, KN, KNS, meleeAttack, get NB() { return NB; }, get vm() { return vm; }, get cam() { return camera; }, get scene() { return scene; }, get RV() { return { RIFLE_VM, PISTOL_VM, KNIFE_VM }; }
 };
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),
