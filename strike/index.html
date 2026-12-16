@@ -180,6 +180,50 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 #rotate{position:fixed;inset:0;z-index:10;display:none;place-items:center;text-align:center;padding:24px;background:var(--deep);font-weight:700}
 @media (orientation:portrait) and (pointer:coarse){#rotate.need{display:grid}}
 @media (max-width:760px){#pObj{max-width:calc(100% - 200px);top:10px}#radar{width:110px;height:110px}#pHp,#pAmmo{min-width:120px;padding:6px 10px}.val{font-size:19px}#pAmmo{bottom:auto;top:130px;right:16px}#pHp{bottom:auto;top:130px;left:16px}#feed{top:180px}}
+
+/* p41: loading screen */
+#loading{background:#070b1a;overflow:hidden}
+#loading::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(64,208,255,.05) 1px,transparent 1px) 0 0/42px 42px,linear-gradient(90deg,rgba(64,208,255,.05) 1px,transparent 1px) 0 0/42px 42px;mask:radial-gradient(ellipse at 50% 45%,#000 30%,transparent 75%)}
+#loading::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 120%,rgba(90,88,226,.35),transparent 60%)}
+.ldbox{position:relative;z-index:1;width:min(560px,88vw)}
+.ldbrand{display:flex;align-items:center;gap:16px;margin-bottom:26px}.ldbrand img{height:34px;width:auto}
+.ldbrand b{font-weight:900;font-size:30px;letter-spacing:.28em;color:#e9fbff;border-left:2px solid rgba(64,208,255,.5);padding-left:16px}
+.ldsub{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--cyan);margin:-14px 0 22px}
+.ldbar{height:10px;border-radius:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 14px,transparent 14px 17px)}
+.ldbar i{background:repeating-linear-gradient(90deg,var(--cyan) 0 14px,transparent 14px 17px);box-shadow:0 0 12px rgba(64,208,255,.5)}
+.ldtip{margin-top:22px;padding:12px 14px;border-left:3px solid var(--cyan);background:rgba(64,208,255,.06);font-size:14px;line-height:1.45;min-height:44px}
+.ldtip b{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);margin-bottom:3px}
+/* p41: genre HUD, numbers without panels */
+#pHp,#pAmmo{background:none;border:0;backdrop-filter:none;padding:0}
+#pHp{left:22px;bottom:18px}#pAmmo{right:22px;bottom:18px}
+.hrow{display:flex;align-items:flex-end;gap:26px}
+.hn{display:flex;align-items:center;gap:9px;color:var(--hudc,#40d0ff);text-shadow:0 0 8px rgba(0,0,0,.9),0 2px 2px #000;opacity:.92}
+.hn svg{width:30px;height:30px;fill:currentColor;filter:drop-shadow(0 1px 2px #000)}
+.hn b{font-weight:800;font-size:40px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+#pHp #hpBar{width:150px;height:4px;margin-top:8px;background:rgba(255,255,255,.14)}
+#pHp.low .hn.hp{color:var(--red)}#pHp.low .hn.hp b{animation:hpPulse .8s infinite}
+@keyframes hpPulse{50%{opacity:.45}}
+#arHud.none{opacity:.35}
+#pAmmo .lab{text-shadow:0 1px 3px #000;color:#cfe9f5}
+#pAmmo #ammoVal{display:flex;align-items:center;justify-content:flex-end;gap:9px;color:var(--hudc,#40d0ff);text-shadow:0 0 8px rgba(0,0,0,.9),0 2px 2px #000;font-size:40px;font-weight:800;line-height:1.05}
+#pAmmo #ammoVal small{font-size:24px;color:inherit;opacity:.75;font-weight:700}
+#pAmmo #ammoVal i{width:2px;height:30px;background:currentColor;opacity:.55;display:inline-block}
+#pAmmo #ammoVal svg{width:16px;height:30px;fill:currentColor}
+#pAmmo.empty #ammoVal{color:var(--red)}
+#moneyHud{display:none;justify-content:flex-end;align-items:center;gap:6px;color:#7dffb0;font-weight:800;font-size:30px;text-shadow:0 0 8px rgba(0,0,0,.9),0 2px 2px #000;margin-bottom:6px}
+#moneyHud.on{display:flex}#moneyHud.up{animation:mUp .5s}@keyframes mUp{0%{transform:translateY(-6px);color:#fff}}
+#timer{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:34px;color:var(--hudc,#40d0ff);text-shadow:0 0 8px rgba(0,0,0,.9),0 2px 2px #000;white-space:nowrap}
+#timer:empty{display:none}
+#timer::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm-1 2v6l5 3 1-1.6-4-2.4V7z'/%3E%3C/svg%3E") center/contain no-repeat}
+#timer.urgent{color:var(--red)}
+#hudLogo{position:absolute;left:50%;top:auto;bottom:62px;transform:translateX(-50%);height:13px;opacity:.38;filter:drop-shadow(0 1px 2px #000)}
+/* p41: kill feed rows: killer, weapon icon, victim */
+#feed div.kf{display:flex;align-items:center;gap:8px;background:rgba(10,14,28,.72);border:1px solid rgba(255,255,255,.08);border-radius:4px;padding:3px 10px;font-weight:700;animation:fd 6s forwards}
+#feed div.kf.me{border-color:rgba(255,80,80,.85);background:rgba(60,12,16,.7)}
+#feed .kf svg{width:56px;height:18px;fill:#e9fbff}
+#feed .kf .hs{width:18px;height:18px}
+#feed .kf .q{color:#40d0ff}#feed .kf .n{color:#ff9a6b}
+@media (max-width:760px){.hn b,#pAmmo #ammoVal{font-size:26px}#timer{font-size:22px;bottom:auto;top:52px}.hn svg{width:20px;height:20px}#hudLogo{display:none}#moneyHud{font-size:20px}}
 </style>
 <meta name="claude:search" content="Browser first person tactical shooter in Three.js. A hacker crew of armed mercenaries (Null Crew) took over the Mgroup office and took the staff's intern hostage. Eight stages with different objectives: clear the open space, clear the glass lobby, defuse a logic bomb in the server room, rescue the intern Mia from meeting rooms, hold the rooftop antenna point against waves, clear a warehouse with pallet racking, defuse a charge in an underground car park, and a final data centre level with two bombs and a boss. Enemy mercenaries and suited operators patrol, crouch behind desks, hide in cover, peek and shoot. Online team mode: QA vs Null Crew, up to 10 players per room, Cloudflare Durable Objects server. WASD and mouse with pointer lock, touch controls on phones. Uses CC-BY 3.0 soldier and weapon models (KolosStudios, J-Toastie, AdamKokrito) and CC0 models and textures from Quaternius and Poly Haven.">
 </head>
@@ -188,7 +232,9 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 
 <div id="hud" aria-hidden="true">
   <canvas id="radar" width="150" height="150"></canvas>
-  <div class="pan" id="pObj"><div class="lab" id="objTitle">Етап</div><div class="val" id="objText"></div><div id="timer"></div></div>
+  <div class="pan" id="pObj"><div class="lab" id="objTitle">Етап</div><div class="val" id="objText"></div></div>
+  <div id="timer"></div>
+  <img id="hudLogo" src="assets/img/mgroup-logo-white.svg" alt="">
   <div id="feed"></div>
   <div class="xh" id="xh"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
   <div class="hit" id="hitm"></div>
@@ -197,9 +243,9 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
   <div id="scope" aria-hidden="true"></div>
   <div id="prog"><div class="lab" id="progLab">Знешкодження</div><div class="bar"><i id="progBar"></i></div></div>
   <div id="toast"></div>
-  <div class="pan" id="pHp"><div class="lab">Здоров'я</div><div class="val" id="hpVal">100</div><div id="hpBar"><i id="hpFill"></i></div><div class="lab" id="cashHud"></div></div>
+  <div class="pan" id="pHp"><div class="hrow"><span class="hn hp"><svg viewBox="0 0 24 24"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/></svg><b id="hpVal">100</b></span><span class="hn none" id="arHud"><svg viewBox="0 0 24 24"><path d="M12 1l9 4v6c0 6-4 10.5-9 12-5-1.5-9-6-9-12V5zm0 3L6 6.6V11c0 4.2 2.6 7.6 6 9 3.4-1.4 6-4.8 6-9V6.6z"/></svg><b id="arVal">0</b></span></div><div id="hpBar"><i id="hpFill"></i></div><div class="lab" id="cashHud"></div></div>
   <div id="buyMenu" role="dialog" aria-label="Закупівля"></div>
-  <div class="pan" id="pAmmo"><div class="lab" id="wName">АКМ</div><div class="val" id="ammoVal">30 <small>/ 90</small></div><div class="lab" id="grenHud"></div></div>
+  <div class="pan" id="pAmmo"><div id="moneyHud"></div><div class="lab" id="wName">АКМ</div><div class="val" id="ammoVal">30 <small>/ 90</small></div><div class="lab" id="grenHud"></div></div>
   <div class="pan" id="board"></div>
   <div id="slots"></div>
   <div id="fps"></div>
@@ -222,7 +268,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 
 <div class="ov" id="ov" hidden><div class="box" id="ovBox"></div></div>
 <div id="rotate">Поверни телефон горизонтально, щоб грати</div>
-<div id="loading"><div class="ldbox"><div class="ldlogo">MGROUP STRIKE</div><div class="ldbar"><i id="ldFill"></i></div><div class="ldrow"><span id="ldNow">Підготовка...</span><b id="ldPct">0%</b></div><ul id="ldGroups"></ul></div></div>
+<div id="loading"><div class="ldbox"><div class="ldbrand"><img src="assets/img/mgroup-logo-white.svg" alt="Mgroup"><b>STRIKE</b></div><div class="ldsub">QA проти Null Crew</div><div class="ldbar"><i id="ldFill"></i></div><div class="ldrow"><span id="ldNow">Підготовка...</span><b id="ldPct">0%</b></div><ul id="ldGroups"></ul><div class="ldtip" id="ldTip"></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -898,13 +944,27 @@ function surfMat(name, color, rep, extra) { // PBR surface: colour, normal and r
 const LD = { tasks: [], groups: {}, order: ['tex', 'ppl', 'gun', 'prop', 'snd'] }, LD_G = { tex: 'Текстури поверхонь', ppl: 'Бійці та персонажі', gun: 'Зброя', prop: 'Меблі та предмети', snd: 'Звуки та озвучка' };
 const LD_NAME = { smooth_concrete_floor: 'бетонна підлога', interior_tiles: 'плитка', plastered_wall: 'штукатурка', metal_plate: 'металеві плити', corrugated_iron: 'профнастил', asphalt_02: 'асфальт', dirty_carpet: 'ковролін',
   rb_mil01: 'боєць Null Crew', rb_mil04: 'Kernel Panic', rb_pol01: 'боєць QA', rb_biz01: 'оператор Null Crew', rb_bizf01: 'Мія', suit: 'оператор у костюмі', woman: 'Мія (запасна модель)', fighter: 'боєць (запасна модель)',
-  glock: 'пістолет', ak47: 'автомат', fps_akm: 'руки з автоматом', fps_glock: 'руки з пістолетом', lamp_fluo: 'лампи', lamp_pend: 'світильники', plant_big: 'велика рослина', plant_small: 'мала рослина', sofa: 'диван', cabinet: 'шафа', crate: 'ящики', barrel: 'бочки', ccar: 'машини на паркінгу', desk: 'столи', logo: 'логотипи на стінах' };
-function ldGroup(key) { return /^(rb_|suit|woman|fighter)/.test(key) ? 'ppl' : /^(glock|ak47|fps_|w_)/.test(key) ? 'gun' : 'prop'; }
+  glock: 'пістолет', ak47: 'автомат', fps_akm: 'руки з автоматом', sf_m4: 'руки з M4A1', sf_knife: 'ніж Ka-Bar', sf_frag: 'граната M67', sf_flash: 'світлошумова', sf_smoke: 'димова M18', fps_glock: 'руки з пістолетом', lamp_fluo: 'лампи', lamp_pend: 'світильники', plant_big: 'велика рослина', plant_small: 'мала рослина', sofa: 'диван', cabinet: 'шафа', crate: 'ящики', barrel: 'бочки', ccar: 'машини на паркінгу', desk: 'столи', logo: 'логотипи на стінах' };
+function ldGroup(key) { return /^(rb_|suit|woman|fighter)/.test(key) ? 'ppl' : /^(glock|ak47|fps_|sf_|w_)/.test(key) ? 'gun' : 'prop'; }
 function ldTask(group, label, start) { // start(t) -> promise; t.f = 0..1 for byte progress
   const t = { group, label, f: 0 }; LD.tasks.push(t); const g = LD.groups[group] || (LD.groups[group] = { n: 0, d: 0 }); g.n++;
   const fin = (v) => { t.f = 1; t.done = true; g.d++; ldRender(); return v; };
   return start(t).then(fin, (e) => { fin(); throw e; });
 }
+const LD_TIPS = [
+  'Перший постріл з місця найточніший. Стріляй короткими чергами по 2-3 патрони.',
+  'У русі й у стрибку куля летить куди завгодно. Зупинись перед пострілом.',
+  'Кожен автомат має свою віддачу: спочатку вгору, потім убік. Тягни мишу вниз.',
+  'Присід зменшує розкид і робить тебе меншою ціллю.',
+  'Крок (Shift) беззвучний. Бігом тебе чути через стіну.',
+  'Влучання в голову знешкоджує з одного-двох пострілів.',
+  'Ніж у руках дає найвищу швидкість бігу.',
+  'Броня з шоломом рятує від хедшоту з пістолета.',
+  'Сапер із набором знешкоджує бомбу вдвічі швидше.',
+  'Tab показує таблицю рахунку, B відкриває закупівлю.'];
+let ldTipI = Math.floor(Math.random() * LD_TIPS.length);
+function ldTipShow() { const el = document.getElementById('ldTip'); if (!el) return; el.innerHTML = '<b>Порада</b>' + LD_TIPS[ldTipI++ % LD_TIPS.length]; setTimeout(ldTipShow, 4200); }
+setTimeout(ldTipShow, 0);
 let ldRaf = 0;
 function ldRender() {
   if (ldRaf) return; ldRaf = requestAnimationFrame(() => {
@@ -1328,7 +1388,8 @@ const QUAT = {
 const RB = { faceY: 0, gunR: [-.15, 1.4, .3], gunLow: .55, gripR: .40, gripL: .70, glockFlip: 1 };
 // third person weapons, in unit space (unit faces +Z, its right hand side is -X): rifle at the shoulder, pistol at arm's length, knife low in the right hand
 const RB_WEP = [{ pos: [-.15, 1.4, .3] }, { pos: [-.04, 1.4, .46] }, { pos: [-.24, 1.08, .34], rx: -.35 }];
-function knifeMesh() { // tactical knife, blade along +Z from the guard (origin = middle of the handle)
+function knifeMesh() { if (MODELS.sf_knife) { const g = new THREE.Group(), m = MODELS.sf_knife.scene.clone(); m.rotation.y = Math.PI / 2; m.position.z = .075; m.scale.setScalar(1.12); m.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.add(m); return g; } return knifeMeshBox(); }
+function knifeMeshBox() { // tactical knife, blade along +Z from the guard (origin = middle of the handle)
   const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xb4bbc6, roughness: .3, metalness: .45, emissive: 0x1c2027 }), dark = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: .7 });
   const sh = new THREE.Shape(); sh.moveTo(0, -.016); sh.lineTo(.19, -.017); sh.quadraticCurveTo(.25, -.015, .27, .006); sh.lineTo(.2, .016); sh.lineTo(0, .016); sh.lineTo(0, -.016); // long hunting blade: clip point and belly
   const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .004, bevelEnabled: true, bevelThickness: .0015, bevelSize: .0015, bevelSegments: 1 }), steel);
@@ -1557,6 +1618,23 @@ function buildFpsVM(key, eye, tipWorld, tipBone, flashSize, swap) {
   g.userData = { muzzle, base: new V3(0, 0, 0), mixer, actions, flash: flashSize };
   return g;
 }
+function buildSfVM(key, flashSize) { // Sketchfab FPS pack: one timeline cut into clips, camera joint = our eye
+  const src = MODELS[key], o = src.scene, g = new THREE.Group(), h = new THREE.Group(); h.add(o); g.add(h);
+  o.traverse((m) => { if (m.isMesh) { m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false; if (m.material.name === 'Hand_D') { m.material.color.setHex(0x22343c).convertSRGBToLinear(); m.material.shininess = 4; if (m.material.specular) m.material.specular.setScalar(.04); } } }); // bare forearm -> QA uniform sleeve
+  const clips = {}; src.animations.forEach((c) => { let a = 1e9, b = 0; c.tracks.forEach((t) => { a = Math.min(a, t.times[0]); b = Math.max(b, t.times[t.times.length - 1]); }); c.tracks.forEach((t) => t.shift(-a)); c.duration = b - a; clips[c.name] = c; });
+  const mixer = new THREE.AnimationMixer(o), actions = {}, once = (n, c) => { if (!c) return; const a = mixer.clipAction(c); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; actions[n] = a; };
+  const idle = clips.Reload.clone(); idle.name = 'Idle'; actions.Idle = mixer.clipAction(idle); actions.Idle.timeScale = 0;
+  once('Shoot', clips.Fire); once('Reload', clips.Reload); once('ReloadEmpty', clips.Reload_Empty); once('Draw', clips.Draw);
+  actions.Idle.play(); mixer.update(0); h.updateMatrixWorld(true);
+  const cam = o.getObjectByName('FPS_Camera_j_01'), p = new V3().setFromMatrixPosition(cam.matrixWorld);
+  h.rotation.y = Math.PI; h.position.set(p.x, -p.y, p.z); g.updateMatrixWorld(true);
+  const main = o.getObjectByName('Main_j_049'), body = o.getObjectByName('Main'), bb = new THREE.Box3(); body.traverse((m) => { if (m.isMesh) bb.expandByObject(m); });
+  const gInv = new THREE.Matrix4().copy(g.matrixWorld).invert(), tip = new V3(), mesh = []; body.traverse((m) => { if (m.isMesh) mesh.push(m); });
+  let best = 1e9; mesh.forEach((m) => { const pos = m.geometry.attributes.position, v = new V3(); for (let i = 0; i < pos.count; i += 3) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(gInv); if (v.z < best) { best = v.z; tip.copy(v); } } });
+  const muzzle = new THREE.Object3D(); muzzle.position.copy(main.worldToLocal(tip.applyMatrix4(g.matrixWorld))); main.add(muzzle);
+  g.userData = { muzzle, base: new V3(.035, -.03, 0), mixer, actions, flash: flashSize, sf: true };
+  return g;
+}
 function vmPlay(g, name, dur) {
   const u = g.userData, a = u.actions[name]; if (!a) return;
   if (dur) a.timeScale = a.getClip().duration / dur;
@@ -1597,7 +1675,7 @@ function knifePose(g, dt) {
 }
 const KNIFE = { model: 'knife', axis: '+z', len: .35, grip: .17, inHand: { roll: -.5, yaw: .15, pitch: .02, off: [0, .01, 0] } };
 function buildViewModels() {
-  RIFLE_VM = buildFpsVM('fps_akm', [-11, 5.4, -2.9], [12.4, 1.41, 1.72], 'Root', .11);
+  RIFLE_VM = MODELS.sf_m4 ? buildSfVM('sf_m4', .11) : buildFpsVM('fps_akm', [-11, 5.4, -2.9], [12.4, 1.41, 1.72], 'Root', .11);
   PISTOL_VM = buildFpsVM('fps_glock', [-9.5, 3.9, .6], [5.52, 1.75, 3.66], 'Root', .08);
   [RIFLE_VM, PISTOL_VM].forEach((g) => { vm.add(g); g.visible = false; });
   MODELS.knife = { scene: (() => { const k = new THREE.Group(); k.add(knifeMesh()); return k; })(), animations: [] };
@@ -1614,7 +1692,7 @@ function gunVM(key) { // first person model for a catalogue weapon, built on fir
 }
 
 const WEAPONS = [
-  { id: 'rifle', name: 'АКМ', vm: null, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 28, head: 3, auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
+  { id: 'rifle', name: 'M4A1', vm: null, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 28, head: 3, auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
   { id: 'pistol', name: 'Glock 19', vm: null, mag: 12, reserveStart: Infinity, reserveMax: Infinity, rate: .17, dmg: 36, head: 2.6, auto: false, spread: .004, moveSpread: .02, bloom: .01, recoil: .02, reload: 1.3, sfx: 'pistol' },
   { id: 'knife', name: 'Ніж', vm: null, melee: true, mag: Infinity, reserveStart: Infinity, reserveMax: Infinity, rate: .42, dmg: 55, head: 1.6, auto: true, spread: 0, moveSpread: 0, bloom: 0, recoil: 0, reload: 1, sfx: 'knife' }
 ];
@@ -1622,7 +1700,7 @@ const WEAPONS = [
 // weapons found on the map: primary slot ('p') or pistol slot ('s'). axis = where the muzzle of the source model points
 // models: Quaternius (CC0), J-Toastie and AdamKokrito (CC-BY 3.0), see assets/CREDITS.md
 const GUNS = {
-  ak: { name: 'АКМ', cls: 'p', model: 'ak47', axis: '-x', len: .88, grip: .36, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 28, head: 3, auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
+  ak: { name: 'M4A1', cls: 'p', model: 'ak47', axis: '-x', len: .88, grip: .36, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 28, head: 3, auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
   glock: { name: 'Glock 19', cls: 's', model: 'glock', axis: '+x', len: .19, grip: .25, mag: 12, reserveStart: Infinity, reserveMax: Infinity, rate: .17, dmg: 36, head: 2.6, auto: false, spread: .004, moveSpread: .02, bloom: .01, recoil: .02, reload: 1.3, sfx: 'pistol' },
   shotgun: { name: 'Помповий дробовик', cls: 'p', model: 'w_shotgun', axis: '-x', len: 1.0, grip: .3, top: .01, pellets: 8, range: 14, mag: 6, reserveStart: 24, reserveMax: 48, rate: .85, dmg: 15, head: 1.6, auto: false, spread: .055, moveSpread: .02, bloom: 0, recoil: .05, reload: 2.6, sfx: 'shotgun' },
   sawedoff: { name: 'Обріз', cls: 'p', model: 'w_sawedoff', axis: '+x', len: .62, grip: .3, pellets: 10, range: 9, mag: 2, reserveStart: 20, reserveMax: 40, rate: .3, dmg: 14, head: 1.5, auto: false, spread: .095, moveSpread: .02, bloom: 0, recoil: .07, reload: 1.9, sfx: 'shotgun' },
@@ -2139,7 +2217,7 @@ function buildLevel(idx) {
     L.hostage = { r, following: false, path: null, pathT: 0, rescued: false, pos: r.o.position };
   }
   // player
-  P.hp = 100; P.alive = true; P.crouch = false; P.nextFire = 0; P.triggerUsed = false; P.shake = 0; input.fire = false; input.use = false; L.defusing = false; AP.path = null; AP.goalKey = ''; P.eye = 1.62; P.vy = 0; P.onGround = true; P.land = 0; P.pitch = 0; P.bloom = 0; P.kick = 0; P.reloading = 0; P.switching = 0;
+  P.hp = 100; P.alive = true; P.crouch = false; P.nextFire = 0; P.triggerUsed = false; P.shake = 0; input.fire = false; input.use = false; L.defusing = false; AP.path = null; AP.goalKey = ''; P.eye = 1.62; P.vy = 0; P.onGround = true; P.hv = { x: 0, z: 0 }; P.land = 0; P.pitch = 0; P.bloom = 0; P.kick = 0; P.reloading = 0; P.switching = 0;
   resetLoadout();
   // face toward map center
   P.yaw = Math.atan2(-(0 - P.pos.x), -(0 - P.pos.z));
@@ -2159,14 +2237,14 @@ function spawnBot(x, z, boss) {
 /* ================= WEAPONS ================= */
 function setWeapon(i, instant) {
   if (P.w !== i) P.lastW = P.w; P.w = i; WEAPONS.forEach((w, k) => { w.vm.visible = k === i; });
-  const u = WEAPONS[i].vm.userData; Object.values(u.actions).forEach((a) => a.stop()); u.actions.Idle.play();
+  const u = WEAPONS[i].vm.userData; Object.values(u.actions).forEach((a) => a.stop()); u.actions.Idle.play(); if (u.actions.Draw && !instant) vmPlay(WEAPONS[i].vm, 'Draw', .55);
   const muzzle = WEAPONS[i].vm.userData.muzzle; muzzle.add(flash);
   P.switching = instant ? 0 : .35; P.reloading = 0; input.tzoom = false; updateAmmoHud(); if (!instant) showSlots();
 }
 function switchWeapon(i) { if (i === P.w || !P.alive) return; setWeapon(i); }
 function startReload() {
   const w = WEAPONS[P.w]; if (P.reloading > 0 || P.switching > 0 || P.ammo[P.w] >= w.mag || P.reserve[P.w] <= 0) return;
-  P.reloading = w.reload; SFX.reload(); vmPlay(w.vm, 'Reload', w.reload);
+  P.reloading = w.reload; SFX.reload(); vmPlay(w.vm, P.ammo[P.w] === 0 && w.vm.userData.actions.ReloadEmpty ? 'ReloadEmpty' : 'Reload', w.reload);
 }
 function finishReload() {
   const w = WEAPONS[P.w], need = w.mag - P.ammo[P.w], take = Math.min(need, P.reserve[P.w]);
@@ -2243,7 +2321,7 @@ function fireWeapon() {
   if (mpOn()) mpSend({ t: 'f', a: [P.pos.x, P.pos.y + P.eye - .25, P.pos.z], b: [firstHit.x, firstHit.y, firstHit.z], w: wCode() });
   // recoil
   addRecoil(w); P.kick = 1;
-  vmPlay(w.vm, 'Shoot'); flash.visible = true; flash.scale.setScalar(w.vm.userData.flash); flash.material.rotation = Math.random() * 6; flashT = .045; gunLight.intensity = 2.2;
+  vmPlay(w.vm, 'Shoot', w.vm.userData.sf ? Math.max(.18, Math.min(.5, w.rate * 2.2)) : 0); flash.visible = true; flash.scale.setScalar(w.vm.userData.flash); flash.material.rotation = Math.random() * 6; flashT = .045; gunLight.intensity = 2.2;
   // alert bots by sound
   for (const b of L.bots) if (!b.dead && b.pos.distanceTo(P.pos) < 17) { if (b.state === 'patrol') { b.state = 'hunt'; b.react = L.def.diff.react; } b.lastSeen.copy(P.pos); b.lastSeenT = L.time; }
   if (hitsB.size || hitsR.size) L.hits++;
@@ -2303,6 +2381,17 @@ function sprayExt(a, b, mine) { // a white cloud along the jet; blinds whoever i
   if (L.bots) for (const bt of L.bots) if (!bt.dead && inJet(bt.pos.x, bt.pos.z)) { bt.blindT = 3; bt.sees = false; }
   for (const nb of NB.values()) if (nb.alive && inJet(nb.pos.x, nb.pos.z)) { nb.tgt = null; nb.scanT = 2.5; }
 }
+const NADE_MODEL = { frag: ['sf_frag', .1], flash: ['sf_flash', .13], smoke: ['sf_smoke', .14] }, nadeCache = {};
+function nadeModel(t) { // real grenade model scaled to size, centred; second copies in a pack ("...001") are dropped
+  const d = NADE_MODEL[t], src = d && MODELS[d[0]]; if (!src) return null;
+  if (!nadeCache[t]) {
+    const inner = src.scene.clone(), wrap = new THREE.Group(); inner.traverse((o) => { if (o.isMesh && /001|blinn1/.test(o.name)) o.visible = false; });
+    wrap.add(inner); wrap.updateMatrixWorld(true); const bb = new THREE.Box3(); inner.traverse((o) => { if (o.isMesh && o.visible) bb.expandByObject(o); });
+    const sz = bb.getSize(new V3()), k = d[1] / Math.max(sz.x, sz.y, sz.z), c = bb.getCenter(new V3()); inner.scale.multiplyScalar(k); inner.position.sub(c.multiplyScalar(k));
+    inner.traverse((o) => { if (o.isMesh) o.castShadow = true; }); nadeCache[t] = wrap;
+  }
+  return nadeCache[t].clone();
+}
 const nadeGeo = new THREE.CylinderGeometry(.045, .05, .12, 10), boomLight = new THREE.PointLight(0xffc070, 0, 14, 2); scene.add(boomLight);
 function selectNade(t) { if (!t || !P.gren) return; P.gsel = t; updateAmmoHud(); toast(`${NADES[t].name}: ${P.gren[t]}`, .9); }
 function throwNade() {
@@ -2319,7 +2408,7 @@ function throwNade() {
   camera.getWorldDirection(tmpV2); eyeP.set(P.pos.x, P.pos.y + P.eye, P.pos.z);
   const pos = eyeP.clone().setY(eyeP.y - .12); if (rayWorld(pos, tmpV2, .55, true).t >= .55) pos.addScaledVector(tmpV2, .4);
   const vel = tmpV2.clone().multiplyScalar(13.5).add(new V3(0, 2.8, 0));
-  const m = new THREE.Mesh(nadeGeo, new THREE.MeshStandardMaterial({ color: NADES[t].color, roughness: .55, metalness: .3 })); m.position.copy(pos); levelGroup.add(m);
+  const m = nadeModel(t) || new THREE.Mesh(nadeGeo, new THREE.MeshStandardMaterial({ color: NADES[t].color, roughness: .55, metalness: .3 })); m.position.copy(pos); levelGroup.add(m);
   L.nades.push({ type: t, pos, vel, t: NADES[t].fuse, mesh: m });
 }
 const nadeN = new V3(), nadeD = new V3(), nadeT = new V3();
@@ -2406,7 +2495,7 @@ function killBot(b, head) {
   b.dead = true; b.deadT = 0; b.state = 'dead'; L.kills++; if (head) L.heads++;
   playAnim(b.r, 'Death', .1); deathFrom(b.r, P.pos.x, P.pos.z); if (b.r.gun && !b.r.human) b.r.gun.visible = false; SFX.kill();
   L.streak = L.time - (L.lastKillT || -9) < 4 ? (L.streak || 1) + 1 : 1; L.lastKillT = L.time; if (L.streak === 2) voice('multi_kill');
-  feed(b.boss ? 'Kernel Panic знешкоджено!' : `${b.r.quat ? 'Оперативника' : 'Найманця'} Null Crew #${b.id} знешкоджено${head ? ' (у голову)' : ''}`);
+  feedKill(PNAME(), 'q', WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || (P.w === 1 ? 'pistol' : 'rifle'), b.name || 'Null Crew', 'n', head, true);
   if (b.boss) toast('Kernel Panic знешкоджено', 1.8);
 }
 
@@ -2456,7 +2545,7 @@ function hurtPlayer(dmg, b) {
   $('#vig').style.opacity = String(clamp(.35 + dmg / 25, 0, 1)); setTimeout(() => { $('#vig').style.opacity = '0'; }, 120);
   const a = Math.atan2(-(b.pos.x - P.pos.x), -(b.pos.z - P.pos.z)); const rel = angDiff(P.yaw, a);
   const arc = $('#dmgArc'); arc.parentElement.style.transform = `rotate(${-rel}rad)`; arc.style.transition = 'none'; arc.style.opacity = '1'; requestAnimationFrame(() => { arc.style.transition = 'opacity .8s'; arc.style.opacity = '0'; });
-  if (P.hp <= 0) { P.hp = 0; P.alive = false; if (b) b.k = (b.k || 0) + 1; fail('Тебе вивели з бою', 'Нападники виявились швидшими. Спробуй частіше ховатися за укриттям і присідати під час стрільби.'); }
+  if (P.hp <= 0) { P.hp = 0; P.alive = false; if (b) { b.k = (b.k || 0) + 1; feedKill(b.name || 'Null Crew', 'n', b.r && b.r.wcls === 's' ? 'pistol' : 'rifle', PNAME(), 'q', false, true); } fail('Тебе вивели з бою', 'Нападники виявились швидшими. Спробуй частіше ховатися за укриттям і присідати під час стрільби.'); }
   updateHpHud();
 }
 function updateBot(b, dt) {
@@ -2675,16 +2764,27 @@ function updatePlayer(dt) {
   }
   const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
   const walk = keys[KB.walk] || (KB.walk === 'ShiftLeft' && keys.ShiftRight);
-  const sp = !P.alive ? 0 : L.defusing || (bombOn() && (N.round.phase === 'buy' || N.act)) ? 0 : P.crouch ? 2.2 : walk ? 2.6 : (P.w === 1 ? 5 : 4.6);
-  const air = P.onGround ? 1 : .85; // a little less control in the air
-  P.pos.x += mx * sp * air * dt; P.pos.z += mz * sp * air * dt; bodyBlock(P.pos, P.pos.y); pushOut(P.pos, .34, P.pos.y);
+  const sp = !P.alive ? 0 : L.defusing || (bombOn() && (N.round.phase === 'buy' || N.act)) ? 0 : P.crouch ? 2.2 : walk ? 2.6 : P.zoom > .5 ? 2.5 : WEAPONS[P.w].melee ? 5.4 : P.w === 1 ? 5 : WEAPONS[P.w].id === 'sniper' || WEAPONS[P.w].zoom ? 4.2 : 4.6;
+  // ground friction + acceleration and air strafing (GoldSrc-style): speed builds up and bleeds off instead of snapping
+  const hv = P.hv || (P.hv = { x: 0, z: 0 }), ml = Math.hypot(mx, mz), wx = ml ? mx / ml : 0, wz = ml ? mz / ml : 0;
+  let wsp = sp * Math.min(1, ml);
+  if (P.onGround) {
+    const v0 = Math.hypot(hv.x, hv.z); if (v0 > 0) { const drop = Math.max(v0, 2.4) * 5.2 * dt, k = Math.max(0, v0 - drop) / v0; hv.x *= k; hv.z *= k; }
+    const add = wsp - (hv.x * wx + hv.z * wz); if (add > 0) { const a = Math.min(add, 11 * wsp * dt); hv.x += a * wx; hv.z += a * wz; }
+  } else {
+    const cap = Math.min(wsp, .9), add = cap - (hv.x * wx + hv.z * wz); if (add > 0) { const a = Math.min(add, 14 * wsp * dt); hv.x += a * wx; hv.z += a * wz; }
+  }
+  if (!P.alive) { hv.x = 0; hv.z = 0; }
+  const ox = P.pos.x, oz = P.pos.z, tx = ox + hv.x * dt, tz = oz + hv.z * dt; P.pos.x = tx; P.pos.z = tz;
+  bodyBlock(P.pos, P.pos.y); pushOut(P.pos, .34, P.pos.y);
+  if (dt > 0) { if (Math.abs(P.pos.x - tx) > 1e-4) hv.x = (P.pos.x - ox) / dt; if (Math.abs(P.pos.z - tz) > 1e-4) hv.z = (P.pos.z - oz) / dt; }
   // vertical: gravity, landing on props, head against the ceiling
   const prevY = P.pos.y; P.vy -= GRAVITY * dt; P.pos.y += P.vy * dt;
   const gH = groundUnder(P.pos.x, P.pos.z, .3, prevY);
   if (P.pos.y <= gH) { if (!P.onGround && P.vy < -3) { P.land = Math.min(1, -P.vy / 9); SFX.land(); } P.pos.y = gH; P.vy = 0; P.onGround = true; } else P.onGround = false;
   if (L.theme.ceil && P.pos.y + P.eye + .12 > L.theme.wallH) { P.pos.y = L.theme.wallH - P.eye - .12; if (P.vy > 0) P.vy = 0; }
   P.land = Math.max(0, P.land - dt * 5);
-  P.speed = Math.hypot(mx, mz) * sp;
+  P.speed = Math.hypot(P.hv.x, P.hv.z);
   const targetEye = P.alive ? (P.crouch ? 1.05 : 1.62) : .35;
   P.eye += (targetEye - P.eye) * Math.min(1, dt * 10);
   P.bob += P.speed * dt * 2.2;
@@ -2756,7 +2856,7 @@ function spBoardHtml() { // campaign scoreboard: you against Null Crew, kills / 
 function updateAmmoHud() {
   const w = WEAPONS[P.w];
   $('#wName').textContent = w.name + (P.reloading > 0 ? ' · перезарядка' : '');
-  $('#ammoVal').innerHTML = w.melee ? '<small>ближній бій</small>' : `${P.ammo[P.w]} <small>/ ${P.reserve[P.w] === Infinity ? '∞' : P.reserve[P.w]}</small>`;
+  $('#ammoVal').innerHTML = w.melee ? '<small>ближній бій</small>' : `${P.ammo[P.w]}<i></i><small>${P.reserve[P.w] === Infinity ? '∞' : P.reserve[P.w]}</small><svg viewBox="0 0 8 24"><path d="M4 0q4 3 4 8v14H0V8q0-5 4-8z"/></svg>`;
   if (P.gren) $('#grenHud').innerHTML = NADE_ORDER.map((k) => `<span class="${P.gsel === k ? 'sel' : ''}">${NADES[k].short} <b>${P.gren[k]}</b></span>`).join(' · ');
   $('#pAmmo').classList.toggle('empty', P.ammo[P.w] === 0);
 }
@@ -2764,6 +2864,13 @@ function updateHpHud() {
   $('#hpVal').textContent = Math.ceil(P.hp); $('#hpFill').style.width = P.hp + '%'; $('#pHp').classList.toggle('low', P.hp <= 30);
 }
 function hitMarker(head) { const h = $('#hitm'); h.classList.toggle('hs', !!head); h.classList.add('on'); clearTimeout(h._t); h._t = setTimeout(() => h.classList.remove('on'), 90); }
+const PNAME = () => (mpOn() && N.name) || save.nick || 'Ти';
+const HS_SVG = '<svg class="hs" viewBox="0 0 24 24"><path d="M12 2C7 2 4 5.5 4 10c0 2.6 1.2 4.4 3 5.6V20h3v-2h1v2h2v-2h1v2h3v-4.4c1.8-1.2 3-3 3-5.6 0-4.5-3-8-8-8zM8.5 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>';
+function feedKill(k, kt, gun, v, vt, head, me) { // killer, killer team (q/n), weapon icon key, victim, victim team
+  const f = $('#feed'), d = document.createElement('div'); d.className = 'kf' + (me ? ' me' : '');
+  d.innerHTML = `<span class="${kt}">${esc(k)}</span>${icon(gun)}${head ? HS_SVG : ''}<span class="${vt}">${esc(v)}</span>`;
+  f.prepend(d); setTimeout(() => d.remove(), 6000); while (f.children.length > 5) f.lastChild.remove();
+}
 function feed(t) { const f = $('#feed'), d = document.createElement('div'); d.textContent = t; f.prepend(d); setTimeout(() => d.remove(), 4000); while (f.children.length > 5) f.lastChild.remove(); }
 let toastTimer = 0; function toast(t, s) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), (s || 1.6) * 1000); }
 const fmt = (t) => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
@@ -2784,7 +2891,9 @@ function updateHud(dt) {
   $('#objText').textContent = objectiveText();
   const bd = $('#board'), showB = mpOn() ? (keys[KB.board] || !P.alive || N.phase !== 'play') : !!keys[KB.board]; bd.classList.toggle('on', showB); if (showB) bd.innerHTML = mpOn() ? mpBoardHtml() : spBoardHtml();
   if (slotsT > 0) { slotsT -= .1; if (slotsT <= 0) $('#slots').classList.remove('on'); } if (keys[KB.board] && slotsT < .2) showSlots(.3);
-  const ch = $('#cashHud'); if (bombOn()) ch.innerHTML = `<b>$${N.money}</b>${N.armor > 0 ? ` · броня ${N.armor}${N.helmet ? ' + шолом' : ''}` : ''}${N.kit ? ' · набір сапера' : ''}`; else if (ch.innerHTML) ch.innerHTML = '';
+  const ch = $('#cashHud'), mh = $('#moneyHud'), ar = mpOn() ? (N.armor || 0) : (P.armor || 0), hel = mpOn() ? N.helmet : P.helmet;
+  if (bombOn()) { ch.innerHTML = N.kit ? 'набір сапера' : ''; if (mh._v !== N.money) { if (mh._v != null && N.money > mh._v) { mh.classList.remove('up'); void mh.offsetWidth; mh.classList.add('up'); } mh._v = N.money; mh.textContent = '$ ' + N.money; } mh.classList.add('on'); } else { if (ch.innerHTML) ch.innerHTML = ''; mh.classList.remove('on'); }
+  $('#arVal').textContent = ar; $('#arHud').classList.toggle('none', !ar); $('#arHud').title = hel ? 'броня + шолом' : 'броня';
   const tm = $('#timer'); if (bombOn()) { const left = (N.round.endsAt - serverNow()) / 1000; tm.textContent = (N.round.phase === 'buy' ? 'закупівля ' : '') + fmt(left) + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.toggle('urgent', N.round.phase === 'planted' || (N.round.phase === 'live' && left < 20)); }
   else if (mpOn() && N.mode === 'bomb') { tm.textContent = 'розминка' + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.remove('urgent'); }
   else if (mpOn()) { const left = (N.endsAt - serverNow()) / 1000; tm.textContent = fmt(left) + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.toggle('urgent', left < 30); }
@@ -2967,7 +3076,7 @@ function menu() {
     : `<div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип</div><div><kbd>ПКМ</kbd> приціл снайперки, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div>`}
   <div class="row"><button class="btn" id="bPlay">${save.unlocked > 1 ? 'Продовжити: етап ' + save.unlocked : 'Почати гру'}</button><button class="btn ghost" id="bOnline">Бій онлайн</button>
 <button class="btn ghost" id="bArsenal">Арсенал</button><button class="btn ghost" id="bSettings">Налаштування</button></div>
-  <p class="small" style="margin-top:14px">Моделі: KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
+  <p class="small" style="margin-top:14px">Моделі: BarcodeGames, Harri Snellman, FJH, Sean Thomas, Hitansh 3D (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
   $('#bPlay').onclick = () => briefing(Math.min(save.unlocked, LEVELS.length) - 1);
   $('#bOnline').onclick = () => mpScreen('');
   ovBox.querySelectorAll('.lv').forEach((b) => { b.onclick = () => briefing(+b.dataset.lv); });
@@ -3091,7 +3200,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = Null Crew (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'QA', n: 'Null Crew' };
-const CLIENT_VER = '20261216a'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261216b'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -3543,7 +3652,7 @@ function mpSpawnMe(sp, team, keep) {
   P.alive = false; const s = mpSpawnPoint(N.team, sp, N.id), s0 = s.base;
   P.pos.set(s.x, 0, s.z); P.yaw = mpFixed() ? Math.atan2(s0.x, s0.z) : s0.z < 0 ? Math.PI : 0; P.pitch = 0; // look out of the base, toward the middle row
   if (N.mode !== 'bomb') { toast('Захист після появи: 2,5 с (зникає, щойно стріляєш)', 1.6); }
-  P.hp = 100; P.alive = true; P.crouch = false; P.reloading = 0; P.nextFire = 0; P.eye = 1.62; P.vy = 0; P.onGround = true;
+  P.hp = 100; P.alive = true; P.crouch = false; P.reloading = 0; P.nextFire = 0; P.eye = 1.62; P.vy = 0; P.onGround = true; P.hv = { x: 0, z: 0 };
   if (keep) { P.punchP = 0; P.punchY = 0; P.sprayN = 0; P.blind = 0; setWeapon(P.hasPrim === false ? 1 : 0, true); }
   else { resetLoadout(); setWeapon(0, true); }
   updateHpHud(); updateAmmoHud(); N.sendT = 0;
@@ -3591,7 +3700,9 @@ function mpMsg(m) {
       N.score = m.score;
       const kn = m.by === N.id ? 'Ти' : m.by === 0 ? 'Бомба' : (N.players.get(m.by) || {}).name || '?', vn = m.id === N.id ? 'тебе' : (rp || {}).name || '?';
       const killer = N.players.get(m.by); if (killer) killer.k = m.k;
-      feed(`${kn} ▸ ${vn}${m.head ? ' (у голову)' : ''}`);
+      { const kp2 = N.players.get(m.by), vp2 = N.players.get(m.id), tq = (p, mine) => (mine ? N.team : p && p.team) === 'n' ? 'n' : 'q';
+        const gk = m.by === N.id ? (WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || 'rifle') : m.by === 0 ? 'frag' : kp2 && kp2.w != null ? GUN_ICON[GUN_CODES[kp2.w]] || 'rifle' : 'rifle';
+        feedKill(m.by === N.id ? PNAME() : kn, tq(kp2, m.by === N.id), gk, m.id === N.id ? PNAME() : vn, tq(vp2, m.id === N.id), m.head, m.by === N.id || m.id === N.id); }
       if (m.by === N.id) { N.k = m.k; L.kills++; if (m.head) L.heads++; SFX.kill(); N.streak = L.time - (N.lastKillT || -9) < 4 ? (N.streak || 1) + 1 : 1; N.lastKillT = L.time; if (N.streak === 2) voice('multi_kill'); }
       if (m.id === N.id) { N.d = m.d; P.alive = false; P.hp = 0; input.fire = false; N.armor = 0; N.helmet = false; N.kit = false; P.hasPrim = false; if (BUY.open) buyToggle(false); updateHpHud(); toast(bombOn() ? `${m.by === 0 ? 'Тебе накрило вибухом' : 'Тебе знешкодив ' + kn}. Чекай наступного раунду` : `Тебе знешкодив ${kn}. Відродження через 3 с`, 2.6); }
       else if (rp) { rp.alive = false; rp.d = m.d; rp.deadT = L.time; playAnim(rp.unit, 'Death', .1); const kp = m.by === N.id ? P.pos : killer && killer.pos; if (rp.unit.o) deathFrom(rp.unit, kp ? kp.x : null, kp ? kp.z : null); }
@@ -3802,7 +3913,7 @@ window.__strike = {
   show(kind, anim, dist, yaw) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
     const u = makeUnit(kind), d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
     levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
-  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, KP, KSW, get NB() { return NB; }
+  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, KP, KSW, get NB() { return NB; }, get vm() { return vm; }, get cam() { return camera; }, get scene() { return scene; }, get RV() { return { RIFLE_VM, PISTOL_VM, KNIFE_VM }; }
 };
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),
@@ -3822,6 +3933,9 @@ Promise.all([
   ...LOOT.map((k) => loadModel(GUNS[k].model, `assets/models/${GUNS[k].model}.glb`, GUNS[k].name.toLowerCase())),
   ...(AUTOTEST ? [] : SND_KEYS.map((k) => ldTask('snd', k.startsWith('v_') ? 'голос: ' + k.slice(2).replace(/_/g, ' ') : k.startsWith('st_') ? 'кроки: ' + k.split('_')[1] : k.startsWith('boom') ? 'вибух' : 'постріл: ' + (GUNS[k] ? GUNS[k].name.toLowerCase() : k), () => fetch('assets/sfx/' + k + '.m4a').then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null).then((b) => { SNDRAW[k] = b; })))),
   loadModel('fps_akm', 'assets/models/fps_akm.glb'),
+  loadModel('sf_m4', 'assets/models/sf/m4_fps.glb'),
+  loadModel('sf_knife', 'assets/models/sf/K1.glb'),
+  loadModel('sf_frag', 'assets/models/sf/G6.glb'), loadModel('sf_flash', 'assets/models/sf/G7.glb'), loadModel('sf_smoke', 'assets/models/sf/G8.glb'),
   loadModel('fps_glock', 'assets/models/fps_glock.glb'),
   loadModel('crate', 'assets/models/wooden_crate_01/wooden_crate_01.gltf'),
   loadModel('barrel', 'assets/models/barrel_03/barrel_03.gltf'),

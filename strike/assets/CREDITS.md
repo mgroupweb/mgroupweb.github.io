@@ -51,6 +51,11 @@ CC-BY files are credited below and in the game menu. Textures were downscaled to
 | `sfx/st_gravel_*` (footsteps on asphalt and gravel) | same pack (gravel set, derived from "Gravel Footsteps" by Ali_6868) | congusbongus, Ali_6868 | CC0 1.0 |
 | `sfx/boom_big.m4a`, `sfx/boom_frag.m4a` (bomb and frag grenade; explosion_crunch_004 and _002) | https://opengameart.org/node/195932 ("150 Combat Sound Effects", compiled by untamedpixels; source s04 = Kenney Sci-fi Sounds) | Kenney (kenney.nl) | CC0 1.0 |
 | `sfx/v_*.m4a` (announcer lines: round 1-5, final round, fight, prepare yourself, winner, you win, you lose, tie, multi kill, game over; converted from OGG to mono AAC) | https://opengameart.org/content/voiceover-pack-fighter-40-taunts (Voiceover Pack: Fighter) | Kenney (kenney.nl) | CC0 1.0 |
+| `models/sf/m4_fps.glb` (first person arms with M4A1: draw, fire, reload, empty reload, holster; textures re-encoded to 1024 px JPEG, one timeline cut into clips in code) | https://sketchfab.com/3d-models/662fc74dda2646cfb48fc610705768ef ("M4 - FPS Weapon Animations Pack (v.1)") | BarcodeGames | CC-BY 4.0 |
+| `models/sf/K1.glb` (knife in hand, on bots and in the Arsenal) | https://sketchfab.com/3d-models/69f722f8ffe7458a82a38ea99b349343 ("Ka-Bar 1220 US Army Fighting Knife") | Harri Snellman (rivetech) | CC-BY 4.0 |
+| `models/sf/G6.glb` (thrown frag grenade) | https://sketchfab.com/3d-models/26eda181849f4d188f69105302fd7b65 ("M67 Fragmentation Grenade") | FJH | CC-BY 4.0 |
+| `models/sf/G7.glb` (thrown flashbang; only one of the three colour variants is shown) | https://sketchfab.com/3d-models/624484cc711c421490ddfbf1e7b31774 ("Flashbang") | Sean Thomas (foon.) | CC-BY 4.0 |
+| `models/sf/G8.glb` (thrown smoke grenade) | https://sketchfab.com/3d-models/7e7bbd1eb478426dbd9b4f2f5820f7e8 ("M18 Smoke Grenade Green") | Hitansh 3D (Hitansh_3DArtist) | CC-BY 4.0 |
 
 Library: three.js r128 and GLTFLoader (MIT), loaded from cdnjs / jsDelivr.
 
