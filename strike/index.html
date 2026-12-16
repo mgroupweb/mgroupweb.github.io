@@ -1314,11 +1314,14 @@ const RB = { faceY: 0, gunR: [-.15, 1.4, .3], gunLow: .55, gripR: .40, gripL: .7
 const RB_WEP = [{ pos: [-.15, 1.4, .3] }, { pos: [-.04, 1.4, .46] }, { pos: [-.24, 1.08, .34], rx: -.35 }];
 function knifeMesh() { // tactical knife, blade along +Z from the guard (origin = middle of the handle)
   const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xd9dee6, roughness: .32, metalness: .35, emissive: 0x2a2e36 }), dark = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: .7 });
-  const sh = new THREE.Shape(); sh.moveTo(0, -.014); sh.lineTo(.15, -.012); sh.quadraticCurveTo(.185, -.006, .2, .012); sh.lineTo(.12, .016); sh.lineTo(0, .016); sh.lineTo(0, -.014);
+  const sh = new THREE.Shape(); sh.moveTo(0, -.016); sh.lineTo(.1, -.017); sh.quadraticCurveTo(.158, -.016, .178, .007); sh.lineTo(.128, .017); sh.lineTo(0, .017); sh.lineTo(0, -.016); // combat blade: straight spine, clip point, belly
   const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .004, bevelEnabled: true, bevelThickness: .0015, bevelSize: .0015, bevelSegments: 1 }), steel);
   blade.rotation.y = -Math.PI / 2; blade.position.set(-.002, 0, .06); g.add(blade);
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(.012, .05, .012), dark); guard.position.z = .055; g.add(guard);
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.014, .016, .11, 10), dark); handle.rotation.x = Math.PI / 2; g.add(handle);
+  const fuller = new THREE.Mesh(new THREE.BoxGeometry(.0075, .005, .085), new THREE.MeshStandardMaterial({ color: 0x8a919c, roughness: .4, metalness: .5 })); fuller.position.set(-.0005, .006, .115); g.add(fuller);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(.016, .058, .01), dark); guard.position.z = .055; g.add(guard);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.0145, .0165, .11, 12), dark); handle.rotation.x = Math.PI / 2; handle.scale.set(1, 1, .8); g.add(handle);
+  for (const z of [-.03, -.005, .02]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.0158, .0022, 5, 12), dark); r.position.z = z; g.add(r); } // grip rings
+  const pom = new THREE.Mesh(new THREE.CylinderGeometry(.012, .017, .014, 10), steel); pom.rotation.x = Math.PI / 2; pom.position.z = -.062; g.add(pom);
   return g;
 }
 function fitAlongZ(src, len, flip) { // wrap a weapon model so that its longest axis runs along +Z, centred, given length
@@ -1529,7 +1532,7 @@ function buildFpsVM(key, eye, tipWorld, tipBone, flashSize, swap) {
       tipWorld = new V3(len * (1 - swap.grip), 0, 0).applyMatrix4(piv.matrixWorld).toArray();
       const wrap = new THREE.Group(); wrap.add(piv); bone.updateMatrixWorld(true); wrap.applyMatrix4(new THREE.Matrix4().copy(bone.matrixWorld).invert()); bone.add(wrap);
       muzzle.position.copy(bone.worldToLocal(new V3().fromArray(tipWorld).applyMatrix4(o.parent ? new THREE.Matrix4() : new THREE.Matrix4()))); bone.add(muzzle);
-      g.userData = { muzzle, base: new V3(0, 0, 0), mixer, actions, flash: flashSize }; return g;
+      g.userData = { muzzle, base: new V3(0, 0, 0), mixer, actions, flash: flashSize, kpiv: piv }; return g;
     }
     gm.updateMatrix(); bone.updateMatrixWorld(true); gm.matrix.premultiply(new THREE.Matrix4().copy(bone.matrixWorld).invert()); gm.matrix.decompose(gm.position, gm.quaternion, gm.scale); bone.add(gm);
   }
@@ -1543,7 +1546,38 @@ function vmPlay(g, name, dur) {
   u.actions.Idle.stop(); a.reset().play(); u.cur = a;
 }
 let RIFLE_VM = null, PISTOL_VM = null, KNIFE_VM = null;
-const KNIFE = { model: 'knife', axis: '+z', len: .26, grip: .17, inHand: { roll: -.5, yaw: .15, pitch: .02, off: [0, .01, 0] } };
+// knife in first person: arm bent, fist low on the right seen from the knuckles, blade forward, up and a little left (arm IK + fist aim every frame)
+const KP = { hand: [.06, -.052, -.098], pole: [.25, -.3, .02], ltip: [.25, 1, 0], lspine: [1, -.25, 0], tip: [-.25, .45, -1], spine: [.5, 1, .35] };
+// swing keys: [time, hand offset, blade direction]; slash A right to left, slash B backhand left to right, stab = pull back and thrust
+const KSW = {
+  a: [[0, [0, 0, 0], null], [.18, [.012, .012, .006], [.3, .75, -1]], [.52, [-.032, -.014, -.026], [-1, -.12, -.55]], [1, [0, 0, 0], null]],
+  b: [[0, [0, 0, 0], null], [.18, [-.022, .01, 0], [-.85, .6, -.7]], [.52, [.008, -.016, -.022], [.42, -.05, -1]], [1, [0, 0, 0], null]],
+  s: [[0, [0, 0, 0], null], [.28, [.006, -.006, .022], [-.15, .3, -1]], [.5, [-.012, .004, -.05], [-.08, .12, -1]], [1, [0, 0, 0], null]]
+};
+const kpV = new V3(), kpP = new V3(), kpQ = new THREE.Quaternion(), kpQ2 = new THREE.Quaternion(), kpQ3 = new THREE.Quaternion(), kpQ4 = new THREE.Quaternion(), kpX = new V3(), kpY = new V3(), kpZ = new V3(), kpM = new THREE.Matrix4(), kpT = new V3(), kpH = new V3(), kpA = new V3(), kpB = new V3();
+const kpBasis = (tip, spine) => { kpX.copy(tip).normalize(); kpY.fromArray(spine); kpZ.crossVectors(kpX, kpY).normalize(); kpY.crossVectors(kpZ, kpX); return kpM.makeBasis(kpX, kpY, kpZ); };
+function kpSwing(keys, t) { // hand offset -> kpH, blade direction -> kpT (smooth between keys)
+  kpH.set(0, 0, 0); kpT.fromArray(KP.tip).normalize();
+  for (let i = 0; i < keys.length - 1; i++) { const [t0, h0, d0] = keys[i], [t1, h1, d1] = keys[i + 1]; if (t < t0 || t > t1) continue;
+    let k = (t - t0) / (t1 - t0); k = k * k * (3 - 2 * k);
+    kpH.fromArray(h0).lerp(kpA.fromArray(h1), k);
+    kpA.fromArray(d0 || KP.tip).normalize(); kpB.fromArray(d1 || KP.tip).normalize(); kpT.copy(kpA).lerp(kpB, k).normalize(); break; }
+}
+function knifePose(g, dt) {
+  const u = g.userData; if (!u.kb) u.kb = { up: g.getObjectByName('UpperArmR001'), lo: g.getObjectByName('LowerArmR001'), hand: g.getObjectByName('HandR001') };
+  const b = u.kb, tt = L ? L.time : 0; g.updateMatrixWorld(true);
+  if (P.stabT > 0) kpSwing(KSW.s, 1 - P.stabT / .55); else if (P.slashT > 0) kpSwing(P.slashB ? KSW.b : KSW.a, 1 - P.slashT / .3); else { kpH.set(0, 0, 0); kpT.fromArray(KP.tip).normalize(); }
+  kpH.x += Math.sin(tt * 1.3) * .0012; kpH.y += Math.sin(tt * 2.1) * .0009; // breathing
+  kpV.fromArray(KP.hand).add(kpH); kpP.fromArray(KP.pole); camera.localToWorld(kpV); camera.localToWorld(kpP);
+  ik2(b.up, b.lo, b.hand, kpV, kpP);
+  if (!u.kpiv) return;
+  u.kpiv.quaternion.setFromRotationMatrix(kpBasis(kpA.fromArray(KP.ltip), KP.lspine)); g.updateMatrixWorld(true); // the knife runs through the fist like a pistol grip
+  kpQ.setFromRotationMatrix(kpBasis(kpT, KP.spine)).premultiply(camera.getWorldQuaternion(kpQ2)); // where the blade should point
+  u.kpiv.getWorldQuaternion(kpQ3); kpQ.multiply(kpQ3.invert()); // turn the whole fist by that much
+  b.hand.getWorldQuaternion(kpQ3); b.hand.parent.getWorldQuaternion(kpQ4);
+  b.hand.quaternion.copy(kpQ4.invert().multiply(kpQ.multiply(kpQ3)));
+}
+const KNIFE = { model: 'knife', axis: '+z', len: .27, grip: .22, inHand: { roll: -.5, yaw: .15, pitch: .02, off: [0, .01, 0] } };
 function buildViewModels() {
   RIFLE_VM = buildFpsVM('fps_akm', [-11, 5.4, -2.9], [12.4, 1.41, 1.72], 'Root', .11);
   PISTOL_VM = buildFpsVM('fps_glock', [-9.5, 3.9, .6], [5.52, 1.75, 3.66], 'Root', .08);
@@ -1665,7 +1699,7 @@ canvas.addEventListener('mousedown', (e) => {
   audio();
   if (!locked) { requestLock(); }
   if (e.button === 0) { input.fire = true; if (L) fireWeapon(); }
-  if (e.button === 2) input.tzoom = !input.tzoom;
+  if (e.button === 2) { const w = L && WEAPONS[P.w]; if (w && w.melee) { if (L.time >= P.nextFire && P.alive && P.switching <= 0) meleeAttack(w, true); } else input.tzoom = !input.tzoom; }
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; });
@@ -2199,10 +2233,11 @@ function fireWeapon() {
   hitsR.forEach((e, rp) => { hitMarker(e.head); e.head ? SFX.head() : SFX.hit(); mpSend({ t: 'h', to: rp.id, dmg: Math.min(110, Math.round(e.d)), head: e.head, w: wCode() }); });
 }
 const UPV = new V3(0, 1, 0), meleeD = new V3();
-function meleeAttack(w) {
-  P.nextFire = L.time + w.rate; P.triggerUsed = true; P.slashT = .3; SFX.knife();
+function meleeAttack(w, stab) { // slash (LMB, alternating sides) or heavy stab (RMB: slower, shorter, harder)
+  if (stab) { P.nextFire = L.time + 1; P.stabT = .55; P.slashT = 0; } else { P.nextFire = L.time + w.rate; P.slashT = .3; P.slashB = !P.slashB; }
+  P.triggerUsed = true; SFX.knife();
   camera.getWorldPosition(shotO); camera.getWorldDirection(shotD);
-  const reach = 2.1; let best = reach, hb = null, hr = null, head = false;
+  const reach = stab ? 1.8 : 2.1, dmgMul = stab ? 65 / 55 : 1; let best = reach, hb = null, hr = null, head = false;
   for (const off of [0, -.25, .25]) {
     meleeD.copy(shotD).applyAxisAngle(UPV, off);
     for (const b of L.bots) { if (b.dead) continue; const h = rayBot(shotO, meleeD, b, best); if (h) { best = h.t; hb = b; hr = null; head = h.head; } }
@@ -2213,11 +2248,11 @@ function meleeAttack(w) {
     const back = Math.abs(angDiff(hb.yaw, Math.atan2(P.pos.x - hb.pos.x, P.pos.z - hb.pos.z))) > 2.1 && !hb.sees;
     SFX.stab(); hitP.copy(shotO).addScaledVector(shotD, best); spark(hitP, .3, 0xff6070);
     if (back) feed('Тихий удар у спину');
-    damageBot(hb, back ? 999 : w.dmg * (head ? w.head : 1), head);
+    damageBot(hb, back ? 999 : w.dmg * dmgMul * (head ? w.head : 1), head);
   } else if (hr) {
     const back = Math.abs(angDiff(hr.unit.o.rotation.y, Math.atan2(P.pos.x - hr.pos.x, P.pos.z - hr.pos.z))) > 2.1;
     SFX.stab(); hitMarker(head); hitP.copy(shotO).addScaledVector(shotD, best); spark(hitP, .3, 0xff6070);
-    mpSend({ t: 'h', to: hr.id, dmg: back ? 110 : Math.round(w.dmg * (head ? w.head : 1)), head, w: 2 });
+    mpSend({ t: 'h', to: hr.id, dmg: back ? 110 : Math.round(w.dmg * dmgMul * (head ? w.head : 1)), head, w: 2 });
   } else { const wr = rayWorld(shotO, shotD, reach); if (wr.hit) { hitP.copy(shotO).addScaledVector(shotD, wr.t); spark(hitP, .14); SFX.clink(); } }
 }
 
@@ -2652,11 +2687,12 @@ function updatePlayer(dt) {
   const w = WEAPONS[P.w], g = w.vm, base = g.userData.base;
   P.kick = Math.max(0, P.kick - dt * 12);
   const swd = P.switching / .35, df = L.defusing ? 1 : 0, u = g.userData;
-  u.mixer.update(dt); if (u.hideL) u.hideL.scale.setScalar(1e-4); if (u.cur && !u.cur.isRunning() && (u.cur.time >= u.cur.getClip().duration - .001 || P.reloading <= 0 && u.cur.getClip().name.includes('Reload'))) { u.cur.stop(); u.cur = null; u.actions.Idle.reset().play(); }
+  u.mixer.update(dt); if (u.hideL) u.hideL.scale.setScalar(1e-4); if (u.knife) knifePose(g, dt); if (u.cur && !u.cur.isRunning() && (u.cur.time >= u.cur.getClip().duration - .001 || P.reloading <= 0 && u.cur.getClip().name.includes('Reload'))) { u.cur.stop(); u.cur = null; u.actions.Idle.reset().play(); }
   camera.getWorldDirection(tmpV2); const near = rayWorld(eyeP, tmpV2, .9).t; P.wallK += (clamp((.75 - near) / .5, 0, 1) - P.wallK) * Math.min(1, dt * 12);
   g.position.set(base.x + Math.sin(P.bob) * .004, base.y + Math.abs(Math.cos(P.bob)) * .003 - swd * .1 - df * .08 - P.wallK * .02, base.z + P.kick * .012 + P.wallK * .03);
   g.rotation.set(P.kick * .03 - swd * .8 - P.wallK * .55 + (u.rx || 0), P.wallK * .25 + (u.ry || 0), u.rz || 0);
-  if (P.slashT > 0) { P.slashT -= dt; const k = Math.sin((1 - P.slashT / .3) * Math.PI); g.position.x -= k * .06; g.position.z -= k * .1; g.rotation.z += k * .7; g.rotation.y += k * .35; }
+  if (P.stabT > 0) P.stabT -= dt;
+  if (P.slashT > 0) { P.slashT -= dt; if (!u.knife) { const k = Math.sin((1 - P.slashT / .3) * Math.PI); g.position.x -= k * .06; g.position.z -= k * .1; g.rotation.z += k * .7; g.rotation.y += k * .35; } }
   g.visible = P.alive;
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) { flash.visible = false; gunLight.intensity = 0; } }
 }
@@ -2833,7 +2869,7 @@ function menu() {
   <p>Хакерське угруповання Null Crew захопило офіс Mgroup: озброєні найманці і оперативники в костюмах. Ти в загоні QA-спецпризначення: відвойовуй офіс етап за етапом або збери команду і грай онлайн, QA проти Null Crew.</p>
   <div class="lvls">${lv}</div>
   ${IS_TOUCH ? `<p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p>`
-    : `<div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип</div><div><kbd>ПКМ</kbd> приціл снайперки</div><div><kbd>Esc</kbd> пауза</div></div>`}
+    : `<div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип</div><div><kbd>ПКМ</kbd> приціл снайперки, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div>`}
   <div class="row"><button class="btn" id="bPlay">${save.unlocked > 1 ? 'Продовжити: етап ' + save.unlocked : 'Почати гру'}</button><button class="btn ghost" id="bOnline">Бій онлайн</button>
 <button class="btn ghost" id="bSettings">Налаштування</button></div>
   <p class="small" style="margin-top:14px">Моделі: KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
@@ -2959,7 +2995,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = Null Crew (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'QA', n: 'Null Crew' };
-const CLIENT_VER = '20261215m'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261215n'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -3668,7 +3704,7 @@ window.__strike = {
   show(kind, anim, dist, yaw) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
     const u = makeUnit(kind), d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
     levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
-  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, get NB() { return NB; }
+  }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, KP, KSW, get NB() { return NB; }
 };
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),
