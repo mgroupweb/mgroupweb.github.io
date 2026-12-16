@@ -113,6 +113,33 @@ h2{font-size:clamp(24px,4vw,34px)}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn:focus-visible,.lv:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 16px;font-size:14px;color:#c9d2ec;margin:10px 0}
+/* main menu: command console (left rail, stage dossier, stage strip) */
+.ov.cmd{display:block;padding:0;background:linear-gradient(90deg,rgba(7,9,20,.96) 0,rgba(9,12,28,.9) 300px,rgba(9,12,28,.55) 62%,rgba(9,12,28,.78) 100%)}
+.ov.cmd .box{width:auto;max-width:none;min-height:100%;background:none;border:0;border-radius:0;box-shadow:none;padding:0;display:grid;grid-template-columns:clamp(220px,22vw,290px) 1fr;grid-template-rows:1fr auto}
+.cmdL{grid-row:1/3;display:flex;flex-direction:column;gap:6px;padding:28px 22px;border-right:1px solid var(--line);background:linear-gradient(180deg,rgba(31,37,68,.55),rgba(13,17,36,.2))}
+.cmdBrand{display:flex;align-items:center;gap:10px;margin-bottom:26px}.cmdBrand img{height:22px}.cmdBrand b{font-size:22px;letter-spacing:.32em;color:var(--cyan);font-weight:900}
+.cmdNav{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:14px;border-radius:12px;font-weight:800;font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);cursor:pointer;position:relative;transition:background .15s,color .15s}
+.cmdNav i{flex:none;width:8px;height:8px;border-radius:2px;background:currentColor;opacity:.5;transform:rotate(45deg)}
+.cmdNav:hover,.cmdNav:focus-visible{color:var(--ink);background:rgba(64,208,255,.08)}
+.cmdNav.on{color:var(--ink);background:linear-gradient(90deg,rgba(64,208,255,.18),rgba(64,208,255,0))}.cmdNav.on::before{content:'';position:absolute;left:-22px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--cyan)}.cmdNav.on i{opacity:1;color:var(--cyan)}
+.cmdNav small{margin-left:auto;font-size:11px;letter-spacing:.08em;color:var(--cyan);font-weight:700}
+.cmdFoot{margin-top:auto;font-size:11px;line-height:1.45;color:#7c87a8}
+.cmdR{padding:clamp(20px,4vh,44px) clamp(20px,4vw,56px) 12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,40%);gap:clamp(18px,3vw,44px);align-content:center}
+.cmdR h1{font-size:clamp(40px,6.4vw,84px);letter-spacing:-.03em;margin:6px 0 12px;text-transform:uppercase}
+.cmdR p{max-width:560px;color:#c9d2ec;line-height:1.55}
+.cmdMeta{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 22px}.cmdMeta>span{padding:6px 11px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--ink);background:rgba(13,17,36,.5)}.cmdMeta b{color:var(--cyan);font-weight:800;margin-right:6px}.cmdMeta s{opacity:.25;text-decoration:none}
+.cmdGo{min-height:58px;padding:0 34px;font-size:18px;letter-spacing:.08em;text-transform:uppercase;border-radius:14px}
+.cmdPlan{align-self:center;position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#0b1020;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.cmdPlan img{display:block;width:100%;aspect-ratio:16/11;object-fit:cover;image-rendering:pixelated;opacity:.92}
+.cmdPlan::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 60%,rgba(13,17,36,.85));pointer-events:none}
+.cmdPlan em{position:absolute;left:16px;bottom:12px;z-index:1;font-style:normal;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.cmdPlan em b{color:var(--amber);letter-spacing:0;font-size:16px;margin-left:6px}
+.cmdStrip{grid-column:2;display:grid;grid-template-columns:repeat(8,minmax(86px,1fr));gap:10px;padding:14px clamp(20px,4vw,56px) 22px;overflow-x:auto;border-top:1px solid rgba(64,208,255,.12)}
+.cmdStrip .lv{padding:8px;border-radius:12px}.cmdStrip .lv img{margin-bottom:6px}.cmdStrip .lv.sel{border-color:var(--cyan);background:rgba(64,208,255,.14);box-shadow:0 0 0 1px var(--cyan) inset}
+.cmdKeys{margin-top:18px}.cmdKeys summary{cursor:pointer;color:var(--muted);font-size:13px;letter-spacing:.08em;text-transform:uppercase}.cmdKeys .keys{margin-top:10px}
+@media (max-width:860px){.ov.cmd .box{grid-template-columns:1fr}.cmdL{grid-row:auto;flex-direction:row;flex-wrap:wrap;padding:12px;border-right:0;border-bottom:1px solid var(--line)}.cmdBrand{margin:0 12px 0 0}.cmdNav{width:auto;padding:10px 12px;font-size:13px}.cmdNav.on::before{display:none}.cmdFoot{display:none}.cmdR{grid-template-columns:1fr}.cmdPlan{display:none}.cmdStrip{grid-column:1;grid-template-columns:repeat(8,104px)}}
+@media (max-height:520px){.cmdL{padding:8px 12px}.cmdBrand img{height:16px}.cmdBrand b{font-size:16px}.cmdNav{padding:7px 10px;font-size:12px}.cmdR{padding:10px 16px 6px;gap:10px}.cmdR h1{font-size:30px;margin:2px 0 6px}.cmdR p{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.cmdMeta{margin:8px 0 10px}.cmdMeta>span{font-size:12px;padding:4px 8px}.cmdGo{min-height:44px;font-size:15px}.cmdKeys{display:none}.cmdStrip{padding:8px 16px 10px;grid-template-columns:repeat(8,96px)}.cmdStrip .lv img{display:none}}
+
 kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.06);font:600 12px/1.6 ui-monospace,monospace;text-align:center;color:var(--ink)}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:14px 0}
 .stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
@@ -1207,7 +1234,8 @@ function groundUnder(x, z, r, feet) {
 const JUMP_V = 6, GRAVITY = 17;
 function jump() {
   if (state !== 'play' || !P.alive || !P.onGround || L.defusing || (bombOn() && N.round.phase === 'buy')) return;
-  P.vy = JUMP_V * (P.crouch ? .9 : 1); P.onGround = false; SFX.jump();
+  const tired = clamp(1 - (P.jumpTired || 0) * .3, .55, 1); // jumps chained back to back get lower (stamina), a short rest restores them
+  P.vy = JUMP_V * (P.crouch ? .9 : 1) * Math.sqrt(tired); P.onGround = false; P.jumpTired = (P.jumpTired || 0) + 1; SFX.jump();
 }
 const losDir = new V3();
 function hasLOS(a, b) {
@@ -2366,8 +2394,8 @@ function addRecoil(w) {
   const k = P.crouch ? .75 : 1, [dp, dy] = sprayStep(w, P.sprayN | 0);
   P.punchP = Math.min(P.punchP + dp * k, .32); P.punchY = clamp(P.punchY + dy * k, -.14, .14); P.sprayN++; P.lastShotT = L.time;
 }
-function curSpread(w) { // inaccuracy: still and first shot is precise, moving scales with speed, airborne is wild, crouch helps
-  const mv = clamp(P.speed / 4.6, 0, 1), air = P.onGround ? 0 : 1, first = P.sprayN < .5 && mv < .1 && !air;
+function curSpread(w) { // inaccuracy: under ~1.3 m/s you are accurate (stop or counter-strafe before shooting), first shot is precise, moving scales with speed, airborne is wild, crouch helps
+  const mv = clamp((P.speed - 1.3) / 3.3, 0, 1), air = P.onGround ? 0 : 1, first = P.sprayN < .5 && mv < .1 && !air;
   let s = w.spread * (first && !w.pellets ? .35 : 1) + mv * w.moveSpread + air * Math.max(.06, w.moveSpread * 2.5) + P.bloom;
   return s * (P.crouch && P.onGround ? .7 : 1);
 }
@@ -2633,7 +2661,7 @@ function botShoot(b, dist) {
 }
 function hurtPlayer(dmg, b) {
   if (GOD || !P.alive || L.done) return;
-  P.hp -= dmg; P.shake = .25; SFX.hurt();
+  P.hp -= dmg; P.shake = .25; P.tag = Math.max(P.tag || 0, clamp(dmg / 40, .25, .6)); SFX.hurt(); // tagging: a hit slows you down for a moment
   $('#vig').style.opacity = String(clamp(.35 + dmg / 25, 0, 1)); setTimeout(() => { $('#vig').style.opacity = '0'; }, 120);
   const a = Math.atan2(-(b.pos.x - P.pos.x), -(b.pos.z - P.pos.z)); const rel = angDiff(P.yaw, a);
   const arc = $('#dmgArc'); arc.parentElement.style.transform = `rotate(${-rel}rad)`; arc.style.transition = 'none'; arc.style.opacity = '1'; requestAnimationFrame(() => { arc.style.transition = 'opacity .8s'; arc.style.opacity = '0'; });
@@ -2845,6 +2873,10 @@ function bodyBlock(p, feet) { // other bodies are solid cylinders (0.62 m apart)
   if (L.hostage && !L.hostage.rescued) push(L.hostage.pos);
   if (N.players) N.players.forEach((rp) => { if (rp.alive !== false && rp.pos) push(rp.pos); });
 }
+function weaponSpeed(w) { // run speed by what you carry: knife and pistols fastest, SMGs next, rifles, shotguns, the sniper rifle slowest
+  if (w.melee) return 5.4; if (w.spd) return w.spd; const g = GUNS[w.id] || w;
+  return g.zoom ? 4.2 : g.pellets ? 4.4 : g.cls === 's' || w.id === 'pistol' ? 5 : g.rate < .09 && (g.mag || 0) <= 32 && (g.dmg || 0) < 24 ? 4.85 : 4.6;
+}
 function updatePlayer(dt) {
   let mx = 0, mz = 0;
   if (input.auto) { mx = input.auto.x; mz = input.auto.z; }
@@ -2856,7 +2888,7 @@ function updatePlayer(dt) {
   }
   const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
   const walk = keys[KB.walk] || (KB.walk === 'ShiftLeft' && keys.ShiftRight);
-  const sp = !P.alive ? 0 : L.defusing || (bombOn() && (N.round.phase === 'buy' || N.act)) ? 0 : P.crouch ? 2.2 : walk ? 2.6 : P.zoom > .5 ? 2.5 : WEAPONS[P.w].melee ? 5.4 : P.w === 1 ? 5 : WEAPONS[P.w].id === 'sniper' || WEAPONS[P.w].zoom ? 4.2 : 4.6;
+  const sp = !P.alive ? 0 : L.defusing || (bombOn() && (N.round.phase === 'buy' || N.act)) ? 0 : (P.crouch ? 2.2 : walk ? 2.6 : P.zoom > .5 ? 2.5 : weaponSpeed(WEAPONS[P.w])) * (1 - (P.tag || 0)) * (1 - (P.landSlow || 0));
   // ground friction + acceleration and air strafing (GoldSrc-style): speed builds up and bleeds off instead of snapping
   const hv = P.hv || (P.hv = { x: 0, z: 0 }), ml = Math.hypot(mx, mz), wx = ml ? mx / ml : 0, wz = ml ? mz / ml : 0;
   let wsp = sp * Math.min(1, ml);
@@ -2873,7 +2905,8 @@ function updatePlayer(dt) {
   // vertical: gravity, landing on props, head against the ceiling
   const prevY = P.pos.y; P.vy -= GRAVITY * dt; P.pos.y += P.vy * dt;
   const gH = groundUnder(P.pos.x, P.pos.z, .3, prevY);
-  if (P.pos.y <= gH) { if (!P.onGround && P.vy < -3) { P.land = Math.min(1, -P.vy / 9); SFX.land(); } P.pos.y = gH; P.vy = 0; P.onGround = true; } else P.onGround = false;
+  if (P.pos.y <= gH) { if (!P.onGround && P.vy < -3) { P.land = Math.min(1, -P.vy / 9); P.landSlow = Math.max(P.landSlow || 0, clamp((-P.vy - 3) / 12, .1, .45)); SFX.land(); } P.pos.y = gH; P.vy = 0; P.onGround = true; } else P.onGround = false;
+  P.tag = Math.max(0, (P.tag || 0) - dt * 1.6); P.landSlow = Math.max(0, (P.landSlow || 0) - dt * 1.4); if (P.onGround) P.jumpTired = Math.max(0, (P.jumpTired || 0) - dt * 1.2);
   if (L.theme.ceil && P.pos.y + P.eye + .12 > L.theme.wallH) { P.pos.y = L.theme.wallH - P.eye - .12; if (P.vy > 0) P.vy = 0; }
   P.land = Math.max(0, P.land - dt * 5);
   P.speed = Math.hypot(P.hv.x, P.hv.z);
@@ -3029,7 +3062,7 @@ function drawRadar() {
 /* ================= SCREENS ================= */
 let state = 'loading';
 const ov = $('#ov'), ovBox = $('#ovBox');
-function showOv(html) { ovBox.innerHTML = html; ov.hidden = false; $('#hud').classList.remove('on'); touchUI.classList.remove('on'); const b = ovBox.querySelector('.btn'); if (b && !IS_TOUCH) b.focus({ preventScroll: true }); }
+function showOv(html) { ov.classList.remove('cmd'); ovBox.innerHTML = html; ov.hidden = false; $('#hud').classList.remove('on'); touchUI.classList.remove('on'); const b = ovBox.querySelector('.btn'); if (b && !IS_TOUCH) b.focus({ preventScroll: true }); }
 function hideOv() { ov.hidden = true; $('#hud').classList.add('on'); touchUI.classList.toggle('on', IS_TOUCH); }
 function starsHtml(n) { return '★'.repeat(n) + '<s>' + '★'.repeat(3 - n) + '</s>'; }
 let setTab = 'ctl';
@@ -3160,19 +3193,35 @@ function arsenalScreen(back) {
 function menu() {
   mpClose();
   state = 'menu'; if (document.pointerLockElement) document.exitPointerLock();
+  const MODE = { elim: 'Зачистка', defuse: 'Знешкодження бомби', rescue: 'Порятунок', hold: 'Утримання точки', final: 'Фінал' };
+  let sel = Math.min(save.unlocked, LEVELS.length) - 1;
   const lv = LEVELS.map((l, i) => `<button class="lv" data-lv="${i}" ${i + 1 > save.unlocked ? 'disabled' : ''}><img alt="" src="${mapPlan('lv' + i, l.map, l.theme)}"><b>Етап ${i + 1}</b><span>${l.name}</span><em>${save.stars[i] ? starsHtml(save.stars[i]) : (i + 1 > save.unlocked ? 'закрито' : '')}</em></button>`).join('');
-  showOv(`<div class="eyebrow">Тактичний шутер · Mgroup</div>
-  <h1>Mgroup <b>Strike</b>: Bot Breach</h1>
-  <p>Хакерське угруповання MGROUP Terrorist захопило офіс Mgroup: озброєні найманці і оперативники в костюмах. Ти в загоні MGROUP SWAT: відвойовуй офіс етап за етапом або збери команду і грай онлайн, MGROUP SWAT проти MGROUP Terrorist.</p>
-  <div class="lvls">${lv}</div>
-  ${IS_TOUCH ? `<p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p>`
-    : `<div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип</div><div><kbd>ПКМ</kbd> приціл снайперки, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div>`}
-  <div class="row"><button class="btn" id="bPlay">${save.unlocked > 1 ? 'Продовжити: етап ' + save.unlocked : 'Почати гру'}</button><button class="btn ghost" id="bOnline">Бій онлайн</button>
-<button class="btn ghost" id="bArsenal">Арсенал</button><button class="btn ghost" id="bSettings">Налаштування</button></div>
-  <p class="small" style="margin-top:14px">Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Harri Snellman, FJH, Sean Thomas, Hitansh 3D (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
-  $('#bPlay').onclick = () => briefing(Math.min(save.unlocked, LEVELS.length) - 1);
+  const done = Object.keys(save.stars).length, starsAll = Object.values(save.stars).reduce((a, b) => a + b, 0);
+  showOv(`<nav class="cmdL" aria-label="Меню">
+    <div class="cmdBrand"><img src="assets/img/mgroup-logo-white.svg" alt="Mgroup"><b>STRIKE</b></div>
+    <button class="cmdNav on" id="bPlay"><i></i>Кампанія<small>${done}/${LEVELS.length}</small></button>
+    <button class="cmdNav" id="bOnline"><i></i>Бій онлайн</button>
+    <button class="cmdNav" id="bArsenal"><i></i>Арсенал</button>
+    <button class="cmdNav" id="bSettings"><i></i>Налаштування</button>
+    <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Harri Snellman, FJH, Sean Thomas, Hitansh 3D (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>
+  </nav>
+  <section class="cmdR" aria-live="polite"><div><div class="eyebrow" id="cmdEy"></div><h1 id="cmdName"></h1><p id="cmdBrief"></p><div class="cmdMeta" id="cmdMeta"></div>
+    <button class="btn cmdGo" id="cmdGo">У бій</button>
+    ${IS_TOUCH ? `<p class="small"><p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p></p>` : `<details class="cmdKeys"><summary>Керування</summary><div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип</div><div><kbd>ПКМ</kbd> приціл снайперки, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div></details>`}</div>
+    <div class="cmdPlan"><img id="cmdImg" alt=""><em id="cmdStars"></em></div></section>
+  <div class="cmdStrip">${lv}</div>`);
+  ov.classList.add('cmd');
+  const pick = (i) => { sel = i; const l = LEVELS[i];
+    $('#cmdEy').textContent = `Етап ${i + 1} з ${LEVELS.length} · ${MODE[l.mode]}`; $('#cmdName').textContent = l.name; $('#cmdBrief').textContent = l.brief;
+    $('#cmdMeta').innerHTML = `<span><b>Завдання</b>${l.goal}</span>${l.par ? `<span><b>На три зірки</b>до ${fmt(l.par)}</span>` : ''}${l.timer ? `<span><b>Таймер</b>${fmt(l.timer)}</span>` : ''}<span><b>Складність</b>${'▮'.repeat(i + 1)}<s>${'▮'.repeat(LEVELS.length - i - 1)}</s></span>`;
+    $('#cmdImg').src = mapPlan('lv' + i, l.map, l.theme); $('#cmdStars').innerHTML = `Найкраще<b>${save.stars[i] ? starsHtml(save.stars[i]) : 'ще не пройдено'}</b>`;
+    ovBox.querySelectorAll('.cmdStrip .lv').forEach((b) => b.classList.toggle('sel', +b.dataset.lv === i)); };
+  pick(sel);
+  $('#cmdGo').onclick = () => briefing(sel);
+  if (!IS_TOUCH) $('#cmdGo').focus({ preventScroll: true });
+  $('#bPlay').onclick = () => briefing(sel);
   $('#bOnline').onclick = () => mpScreen('');
-  ovBox.querySelectorAll('.lv').forEach((b) => { b.onclick = () => briefing(+b.dataset.lv); });
+  ovBox.querySelectorAll('.cmdStrip .lv').forEach((b) => { b.onclick = () => pick(+b.dataset.lv); b.ondblclick = () => briefing(+b.dataset.lv); });
   $('#bSettings').onclick = () => settingsScreen(() => menu());
   $('#bArsenal').onclick = () => arsenalScreen(() => menu());
 }
@@ -3293,7 +3342,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261216d'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261216e'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -3731,7 +3780,7 @@ function nbUpdate(dt) {
 function mpHurt(hp, by) {
   const dmg = P.hp - hp; P.hp = hp; updateHpHud();
   if (dmg <= 0) return;
-  P.shake = .25; SFX.hurt();
+  P.shake = .25; P.tag = Math.max(P.tag || 0, clamp(dmg / 40, .25, .6)); SFX.hurt();
   $('#vig').style.opacity = String(clamp(.35 + dmg / 25, 0, 1)); setTimeout(() => { $('#vig').style.opacity = '0'; }, 120);
   const rp = N.players.get(by);
   if (rp) {
