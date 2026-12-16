@@ -943,7 +943,7 @@ function surfMat(name, color, rep, extra) { // PBR surface: colour, normal and r
 }
 const LD = { tasks: [], groups: {}, order: ['tex', 'ppl', 'gun', 'prop', 'snd'] }, LD_G = { tex: 'Текстури поверхонь', ppl: 'Бійці та персонажі', gun: 'Зброя', prop: 'Меблі та предмети', snd: 'Звуки та озвучка' };
 const LD_NAME = { smooth_concrete_floor: 'бетонна підлога', interior_tiles: 'плитка', plastered_wall: 'штукатурка', metal_plate: 'металеві плити', corrugated_iron: 'профнастил', asphalt_02: 'асфальт', dirty_carpet: 'ковролін',
-  rb_mil01: 'боєць Null Crew', rb_mil04: 'Kernel Panic', rb_pol01: 'боєць QA', rb_biz01: 'оператор Null Crew', rb_bizf01: 'Мія', suit: 'оператор у костюмі', woman: 'Мія (запасна модель)', fighter: 'боєць (запасна модель)',
+  rb_ncop: 'боєць Null Crew', rb_swat: 'боєць QA', rb_mil01: 'боєць Null Crew', rb_mil04: 'Kernel Panic', rb_pol01: 'боєць QA', rb_biz01: 'оператор Null Crew', rb_bizf01: 'Мія', suit: 'оператор у костюмі', woman: 'Мія (запасна модель)', fighter: 'боєць (запасна модель)',
   glock: 'пістолет', ak47: 'автомат', fps_akm: 'руки з автоматом', sf_m4: 'руки з M4A1', sf_knife: 'ніж Ka-Bar', sf_frag: 'граната M67', sf_flash: 'світлошумова', sf_smoke: 'димова M18', fps_glock: 'руки з пістолетом', lamp_fluo: 'лампи', lamp_pend: 'світильники', plant_big: 'велика рослина', plant_small: 'мала рослина', sofa: 'диван', cabinet: 'шафа', crate: 'ящики', barrel: 'бочки', ccar: 'машини на паркінгу', desk: 'столи', logo: 'логотипи на стінах' };
 function ldGroup(key) { return /^(rb_|suit|woman|fighter)/.test(key) ? 'ppl' : /^(glock|ak47|fps_|sf_|w_)/.test(key) ? 'gun' : 'prop'; }
 function ldTask(group, label, start) { // start(t) -> promise; t.f = 0..1 for byte progress
@@ -1371,8 +1371,8 @@ function syncGun() {}
 const AK_ALIGN = new THREE.Matrix4();
 let rbN = 0;
 function makeUnit(kind) {
-  if (kind === 'merc' || kind === 'mpn') return makeRB(rbN++ % 2 ? 'rb_mil04' : 'rb_mil01', 'n');
-  if (kind === 'swat') return makeRB('rb_pol01', 'q');
+  if (kind === 'merc' || kind === 'mpn') return makeRB(MODELS.rb_ncop ? 'rb_ncop' : rbN++ % 2 ? 'rb_mil04' : 'rb_mil01', 'n');
+  if (kind === 'swat') return makeRB(MODELS.rb_swat ? 'rb_swat' : 'rb_pol01', 'q');
   if (kind === 'boss') { const r = makeRB('rb_mil04', 'n'); r.o.scale.setScalar(1.12); r.scale = 1.12; return r; }
   if (kind === 'hostage') return makeRB('rb_bizf01', 'c');
   return makeRB('rb_biz01', 'n');
@@ -2843,6 +2843,7 @@ function showSlots(t) { slotsT = t || 2.6; const el = $('#slots'); if (!el || !L
   if (P.gren) NADE_ORDER.forEach((k, i) => { if (P.gren[k] > 0) h += row(i < 3 ? i + 4 : 'G', icon(k), false, '', P.gren[k] > 1 ? P.gren[k] : 0); });
   el.innerHTML = h;
 }
+const MG_TEAM = ['Anzhela B.', 'Bohdan P.', 'Dmitriy R.', 'Iryna M.', 'Oleh S.', 'Oleksandr N.', 'Olha L.', 'Roman K.', 'Tetiana S.', 'Vita R.', 'Vitalii M.', 'Vladyslav H.', 'Yevhenii K.']; // Mgroup team: online bots carry their names
 const NC_NAMES = ['Kernel', 'Patch', 'Cache', 'Daemon', 'Glitch', 'Proxy', 'Spoof', 'Hash', 'Byte', 'Script', 'Packet', 'Latch', 'Socket', 'Cookie', 'Buffer', 'Thread'];
 function spBoardHtml() { // campaign scoreboard: you against Null Crew, kills / deaths / K/D and what each one carries
   const kd = (k, d) => (d ? k / d : k).toFixed(1), alive = L.bots.filter((b) => !b.dead).length;
@@ -3076,7 +3077,7 @@ function menu() {
     : `<div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип</div><div><kbd>ПКМ</kbd> приціл снайперки, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div>`}
   <div class="row"><button class="btn" id="bPlay">${save.unlocked > 1 ? 'Продовжити: етап ' + save.unlocked : 'Почати гру'}</button><button class="btn ghost" id="bOnline">Бій онлайн</button>
 <button class="btn ghost" id="bArsenal">Арсенал</button><button class="btn ghost" id="bSettings">Налаштування</button></div>
-  <p class="small" style="margin-top:14px">Моделі: BarcodeGames, Harri Snellman, FJH, Sean Thomas, Hitansh 3D (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
+  <p class="small" style="margin-top:14px">Моделі: Mateusz Woliński, BarcodeGames, Harri Snellman, FJH, Sean Thomas, Hitansh 3D (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
   $('#bPlay').onclick = () => briefing(Math.min(save.unlocked, LEVELS.length) - 1);
   $('#bOnline').onclick = () => mpScreen('');
   ovBox.querySelectorAll('.lv').forEach((b) => { b.onclick = () => briefing(+b.dataset.lv); });
@@ -3200,7 +3201,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = Null Crew (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'QA', n: 'Null Crew' };
-const CLIENT_VER = '20261216b'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261216c'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -3352,6 +3353,7 @@ function mpAdd(info) {
   if (info.id === N.id) { N.k = info.k; N.d = info.d; return null; }
   let rp = N.players.get(info.id);
   if (!rp) { rp = { id: info.id, buf: [], seenT: -99, firedT: -99, deadT: 0 }; N.players.set(info.id, rp); }
+  if (info.bot) info.name = MG_TEAM[info.id % MG_TEAM.length];
   Object.assign(rp, { name: info.name, team: info.team, hp: info.hp, alive: info.alive, k: info.k, d: info.d, ver: info.ver || '', bot: !!info.bot });
   if (!rp.bot && rp.ver !== CLIENT_VER && !N.verWarned) {
     N.verWarned = true; const older = !rp.ver || rp.ver < CLIENT_VER;
@@ -3917,7 +3919,7 @@ window.__strike = {
 };
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),
-  ...['rb_mil01', 'rb_mil04', 'rb_pol01', 'rb_biz01', 'rb_bizf01'].map((k) => loadModel(k, 'assets/models/' + k + '.glb')),
+  ...['rb_ncop', 'rb_swat', 'rb_mil04', 'rb_biz01', 'rb_bizf01'].map((k) => loadModel(k, 'assets/models/' + k + '.glb')),
   loadModel('suit', 'assets/models/suit.glb'),
   loadModel('woman', 'assets/models/woman.glb'),
   loadModel('glock', 'assets/models/glock.glb'),
