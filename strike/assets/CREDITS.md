@@ -58,6 +58,18 @@ CC-BY files are credited below and in the game menu. Textures were downscaled to
 | `models/sf/G8.glb` (thrown smoke grenade) | https://sketchfab.com/3d-models/7e7bbd1eb478426dbd9b4f2f5820f7e8 ("M18 Smoke Grenade Green") | Hitansh 3D (Hitansh_3DArtist) | CC-BY 4.0 |
 | `models/rb_swat.glb` (QA fighters; body moved onto the Rocketbox Police_Male_01 skeleton and clips in Blender, eyelashes and the model's own rifle removed, decimated to 16k triangles, textures 512 px) | https://sketchfab.com/3d-models/swat-operator-4k-followers-special-remaster-f6923917c8014578b1c1cb2b4c249268 ("S.W.A.T. Operator- 4k Followers Special Remaster") | Mateusz Woliński (jeandiz) | CC-BY 4.0 |
 | `models/rb_ncop.glb` (Null Crew fighters; body moved onto the Rocketbox Military_Male_01 skeleton and clips, rifle, magazines and insignia patch removed, gear darkened, decimated to 16k triangles, textures 512 px) | https://sketchfab.com/3d-models/fsb-operator-43a561e941704eefb1ab0614be4f0049 ("FSB Operator") | Mateusz Woliński (jeandiz) | CC-BY 4.0 |
+| `models/g3/g_m4.glb` (M4A1 held by bots and players in third person, in the Arsenal and lying on the map; cut out of `models/sf/m4_fps.glb` without the arms, aligned, decimated to 3.5k triangles) | https://sketchfab.com/3d-models/662fc74dda2646cfb48fc610705768ef | BarcodeGames | CC-BY 4.0 |
+| `models/g3/g_smg2.glb` (PP «Shershen», third person; weapon cut out of "Kriss Vector Animated (Free)") | https://sketchfab.com/3d-models/54530c888cfd4ae7aab3c3852b229c7e | BarcodeGames | CC-BY 4.0 |
+| `models/g3/g_glock.glb` (Glock 19, third person; from "FPS pistol animations") | https://sketchfab.com/3d-models/0d7a343dcb6f401197a73c91aee93f6d | Cransh (ccransh) | CC-BY 4.0 |
+| `models/g3/g_shotgun.glb` (pump shotgun, third person; from "FPS Arms remington") | https://sketchfab.com/3d-models/e68ef617fe8a48cca8610d016ffd5881 | Cransh (ccransh) | CC-BY 4.0 |
+| `models/g3/g_autoshot.glb` (automatic shotgun, third person; from "FPS Benelli M4 Animations") | https://sketchfab.com/3d-models/225a62190f6043ca975eaa2798ab7e2c | Cransh (ccransh) | CC-BY 4.0 |
+| `models/g3/g_sniper.glb` (sniper rifle, third person; from "FPS animations sniper rifle") | https://sketchfab.com/3d-models/c15ae8393d824f5b929e3f69691cdd31 | Cransh (ccransh) | CC-BY 4.0 |
+| `models/g3/g_smg.glb` (PP «Osa», third person; from "SMG FPS Animations") | https://sketchfab.com/3d-models/ca37ea9148dc4fcc9cc632175d311b23 | Cransh (ccransh) | CC-BY 4.0 |
+| `models/g3/g_mp5.glb` (MP5, third person; from "FPS Animations LowPoly MP5") | https://sketchfab.com/3d-models/568f00dd76944baaa5eae1a1cc871423 | Cransh (ccransh) | CC-BY 4.0 |
+| `models/g3/g_sawed.glb` (sawed-off, third person; one of the two guns of "sawnoffs Animated") | https://sketchfab.com/3d-models/001bec4277414a62bb8ad9b2a1a7abcb | DJMaesen (bumstrum) | CC-BY 4.0 |
+| `models/g3/g_revolver.glb` (.357 revolver, third person; from "revolver animated") | https://sketchfab.com/3d-models/a34b6d0ddc774744bc3567d6afc0878f | DJMaesen (bumstrum) | CC-BY 4.0 |
+| `models/sfw/W_*.glb` (animated first person arms for Glock 19, pump and automatic shotguns, sawed-off, sniper rifle, PP «Osa», PP «Shershen», MP5 and revolver: the same packs as the `models/g3` rows above, textures cut to 512 px, unused clips removed, keyframes resampled; arm materials recoloured to match the M4A1 arms) | see the `models/g3` rows | Cransh (ccransh), BarcodeGames, DJMaesen (bumstrum) | CC-BY 4.0 |
+| `img/team/*.jpg` (portraits on the office walls), `img/logo-full-black.svg`, `img/logo_ind.svg` (logo and emblem on the walls) | https://mgroupweb.com/about-us/ | Mgroup (own photos and brand) | own |
 
 Library: three.js r128 and GLTFLoader (MIT), loaded from cdnjs / jsDelivr.
 

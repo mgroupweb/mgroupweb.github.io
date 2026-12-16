@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0d1124">
 <link rel="icon" href="/favicon.ico">
 <title>Mgroup Strike: Bot Breach</title>
-<meta name="description" content="Тактичний 3D шутер від першої особи у браузері: найманці Null Crew захопили офіс Mgroup. Вісім етапів: open space, лобі, бомба в серверній, заручник, утримання даху, склад, паркінг і фінальний бос.">
+<meta name="description" content="Тактичний 3D шутер від першої особи у браузері: найманці MGROUP Terrorist захопили офіс Mgroup. Вісім етапів: open space, лобі, бомба в серверній, заручник, утримання даху, склад, паркінг і фінальний бос.">
 <style>
 /* VOICE: tactical, short commands, light office humour
    IDEA: a QA strike team takes the Mgroup office back from the Null Crew mercenaries and the helper bots they hacked; online team battles QA vs Null Crew
@@ -268,7 +268,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 
 <div class="ov" id="ov" hidden><div class="box" id="ovBox"></div></div>
 <div id="rotate">Поверни телефон горизонтально, щоб грати</div>
-<div id="loading"><div class="ldbox"><div class="ldbrand"><img src="assets/img/mgroup-logo-white.svg" alt="Mgroup"><b>STRIKE</b></div><div class="ldsub">QA проти Null Crew</div><div class="ldbar"><i id="ldFill"></i></div><div class="ldrow"><span id="ldNow">Підготовка...</span><b id="ldPct">0%</b></div><ul id="ldGroups"></ul><div class="ldtip" id="ldTip"></div></div></div>
+<div id="loading"><div class="ldbox"><div class="ldbrand"><img src="assets/img/mgroup-logo-white.svg" alt="Mgroup"><b>STRIKE</b></div><div class="ldsub">MGROUP SWAT проти MGROUP Terrorist</div><div class="ldbar"><i id="ldFill"></i></div><div class="ldrow"><span id="ldNow">Підготовка...</span><b id="ldPct">0%</b></div><ul id="ldGroups"></ul><div class="ldtip" id="ldTip"></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -320,7 +320,7 @@ const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save
 const LEVELS = [
 {
   name: 'Open space', theme: 'office', mode: 'elim', par: 150,
-  brief: 'Хакерське угруповання Null Crew проникло в офіс Mgroup. Почнемо з open space: знайди і знешкодь усіх найманців і оперативників на поверсі. Вони ховаються за столами, тож будь уважним.',
+  brief: 'Хакерське угруповання MGROUP Terrorist проникло в офіс Mgroup. Почнемо з open space: знайди і знешкодь усіх найманців і оперативників на поверсі. Вони ховаються за столами, тож будь уважним.',
   goal: 'Знешкодь усіх нападників',
   diff: { hp: 80, acc: .30, dmg: 7, react: .95, cd: [1.1, 1.9], burst: 2, view: 26 },
   map: [
@@ -349,7 +349,7 @@ const LEVELS = [
 },
 {
   name: 'Лобі', theme: 'lobby', mode: 'elim', par: 130,
-  brief: 'Підкріплення Null Crew зайшло через головний вхід і тримає лобі першого поверху: ресепшн, зону очікування і переговорки за склом. Зачисти лобі, щоб відкрити шлях до серверної. Скло не зупиняє кулі.',
+  brief: 'Підкріплення MGROUP Terrorist зайшло через головний вхід і тримає лобі першого поверху: ресепшн, зону очікування і переговорки за склом. Зачисти лобі, щоб відкрити шлях до серверної. Скло не зупиняє кулі.',
   goal: 'Зачисти лобі',
   diff: { hp: 90, acc: .33, dmg: 8, react: .88, cd: [1, 1.8], burst: 2, view: 28 },
   map: [
@@ -378,7 +378,7 @@ const LEVELS = [
 },
 {
   name: 'Серверна', theme: 'server', mode: 'defuse', par: 100, timer: 120,
-  brief: 'Null Crew заклали логічну бомбу в серверній. Якщо вона спрацює, ми втратимо всі бекапи клієнтів. Пробийся до бомби і утримуй E 5 секунд, щоб знешкодити.',
+  brief: 'MGROUP Terrorist заклали логічну бомбу в серверній. Якщо вона спрацює, ми втратимо всі бекапи клієнтів. Пробийся до бомби і утримуй E 5 секунд, щоб знешкодити.',
   goal: 'Знешкодь логічну бомбу',
   diff: { hp: 100, acc: .36, dmg: 8, react: .8, cd: [.95, 1.7], burst: 3, view: 28 },
   map: [
@@ -411,7 +411,7 @@ const LEVELS = [
 },
 {
   name: 'Переговорки', theme: 'office', mode: 'rescue', par: 150,
-  brief: 'Стажерка Mia досі на нашому боці, але найманці Null Crew замкнули її в дальній переговорці. Знайди Mia, натисни E, щоб вона пішла за тобою, і доведи її до зони евакуації біля входу.',
+  brief: 'Стажерка Mia досі на нашому боці, але найманці MGROUP Terrorist замкнули її в дальній переговорці. Знайди Mia, натисни E, щоб вона пішла за тобою, і доведи її до зони евакуації біля входу.',
   goal: 'Врятуй Mia і доведи до евакуації',
   diff: { hp: 100, acc: .40, dmg: 9, react: .7, cd: [.85, 1.5], burst: 3, view: 28 },
   map: [
@@ -474,7 +474,7 @@ const LEVELS = [
 },
 {
   name: 'Склад', theme: 'warehouse', mode: 'elim', par: 150,
-  brief: 'Null Crew відступили на логістичний склад біля офісу. Між високими стелажами легко потрапити в засідку, тож кидай гранати за ріг і перевіряй кожен прохід. На складі можна знайти іншу зброю. Знешкодь усіх нападників.',
+  brief: 'MGROUP Terrorist відступили на логістичний склад біля офісу. Між високими стелажами легко потрапити в засідку, тож кидай гранати за ріг і перевіряй кожен прохід. На складі можна знайти іншу зброю. Знешкодь усіх нападників.',
   goal: 'Зачисти склад',
   diff: { hp: 110, acc: .4, dmg: 9, react: .62, cd: [.8, 1.45], burst: 3, view: 30 },
   map: [
@@ -538,7 +538,7 @@ const LEVELS = [
 },
 {
   name: 'Дата-центр', theme: 'dc', mode: 'final', par: 170, timer: 180,
-  brief: 'Фінал. Ватажок Null Crew на прізвисько Kernel Panic прийшов особисто, а його люди заклали дві бомби, A і B, у дата-центрі. Знешкодь обидві і знешкодь Kernel Panic, поки не вийшов час. Він міцний: цілься в голову.',
+  brief: 'Фінал. Ватажок MGROUP Terrorist на прізвисько Kernel Panic прийшов особисто, а його люди заклали дві бомби, A і B, у дата-центрі. Знешкодь обидві і знешкодь Kernel Panic, поки не вийшов час. Він міцний: цілься в голову.',
   goal: 'Знешкодь бомби A і B та Kernel Panic',
   diff: { hp: 115, acc: .40, dmg: 9, react: .55, cd: [.8, 1.4], burst: 3, view: 28 },
   map: [
@@ -943,7 +943,7 @@ function surfMat(name, color, rep, extra) { // PBR surface: colour, normal and r
 }
 const LD = { tasks: [], groups: {}, order: ['tex', 'ppl', 'gun', 'prop', 'snd'] }, LD_G = { tex: 'Текстури поверхонь', ppl: 'Бійці та персонажі', gun: 'Зброя', prop: 'Меблі та предмети', snd: 'Звуки та озвучка' };
 const LD_NAME = { smooth_concrete_floor: 'бетонна підлога', interior_tiles: 'плитка', plastered_wall: 'штукатурка', metal_plate: 'металеві плити', corrugated_iron: 'профнастил', asphalt_02: 'асфальт', dirty_carpet: 'ковролін',
-  rb_ncop: 'боєць Null Crew', rb_swat: 'боєць QA', rb_mil01: 'боєць Null Crew', rb_mil04: 'Kernel Panic', rb_pol01: 'боєць QA', rb_biz01: 'оператор Null Crew', rb_bizf01: 'Мія', suit: 'оператор у костюмі', woman: 'Мія (запасна модель)', fighter: 'боєць (запасна модель)',
+  sfw_W_glock: 'Glock 19 у руках', rb_ncop: 'боєць MGROUP Terrorist', rb_swat: 'боєць MGROUP SWAT', rb_mil01: 'боєць MGROUP Terrorist', rb_mil04: 'Kernel Panic', rb_pol01: 'боєць MGROUP SWAT', rb_biz01: 'оператор MGROUP Terrorist', rb_bizf01: 'Мія', suit: 'оператор у костюмі', woman: 'Мія (запасна модель)', fighter: 'боєць (запасна модель)',
   glock: 'пістолет', ak47: 'автомат', fps_akm: 'руки з автоматом', sf_m4: 'руки з M4A1', sf_knife: 'ніж Ka-Bar', sf_frag: 'граната M67', sf_flash: 'світлошумова', sf_smoke: 'димова M18', fps_glock: 'руки з пістолетом', lamp_fluo: 'лампи', lamp_pend: 'світильники', plant_big: 'велика рослина', plant_small: 'мала рослина', sofa: 'диван', cabinet: 'шафа', crate: 'ящики', barrel: 'бочки', ccar: 'машини на паркінгу', desk: 'столи', logo: 'логотипи на стінах' };
 function ldGroup(key) { return /^(rb_|suit|woman|fighter)/.test(key) ? 'ppl' : /^(glock|ak47|fps_|sf_|w_)/.test(key) ? 'gun' : 'prop'; }
 function ldTask(group, label, start) { // start(t) -> promise; t.f = 0..1 for byte progress
@@ -1451,14 +1451,15 @@ function makeRB(key, team) {
 }
 function unitWeapon(code) { // third person weapon in unit space: barrel along +Z, hand targets gR / gL, muzzle
   const key = GUN_CODES[code] || 'ak', g = new THREE.Group(), e = { g, gR: new THREE.Object3D(), gL: null, muzzle: new THREE.Object3D(), cls: 'p' };
-  if (key === 'knife') { g.add(knifeMesh()); e.gR.position.set(0, 0, -.02); e.muzzle.position.set(0, 0, .25); e.cls = 'k'; }
+  if (key === 'knife') { g.add(knifeMesh()); e.gR.position.set(0, 0, -.02); e.muzzle.position.set(0, 0, .25); e.cls = 'k'; e.gL = new THREE.Object3D(); e.gL.position.set(.3, .1, -.12); g.add(e.gL); } // free hand up in front of the chest as a guard
   else {
     const c = GUNS[key], len = c.len, m = gunModel(c, len); m.rotation.y = -Math.PI / 2; m.position.set(0, m.userData.h * .45, -len / 2); g.add(m);
     const zAt = (t) => (t - .5) * len; e.cls = c.cls;
     e.gR.position.set(0, -.07, zAt(c.grip));
     if (c.cls === 'p') { e.gL = new THREE.Object3D(); e.gL.position.set(0, -.04, zAt(Math.min(.9, c.grip + (len > .8 ? .34 : .4)))); g.add(e.gL); }
     else { e.gL = new THREE.Object3D(); e.gL.position.set(.035, -.07, zAt(c.grip) + .01); g.add(e.gL); }
-    e.muzzle.position.set(0, .02, len / 2);
+    e.muzzle.position.set(0, .02, len / 2); e.h = m.userData.h; e.len = len;
+    e.gR.position.y = -m.userData.h * .3; if (c.cls === 'p') e.gL.position.y = m.userData.h * .45 - .075; // fist on the pistol grip, support hand under the handguard
   }
   g.add(e.gR); g.add(e.muzzle); return e;
 }
@@ -1466,9 +1467,9 @@ function setUnitWeapon(r, code) {
   if (!r.armed || r.wi === code) return;
   if (!r.weps[code]) { const e = unitWeapon(code); e.g.visible = false; r.o.add(e.g); r.weps[code] = e; }
   r.weps.forEach((e, k) => { if (e) e.g.visible = k === code; }); const e = r.weps[code];
-  r.wi = code; r.gun = e.g; r.gR = e.gR; r.gL = e.gL; r.muzzle = e.muzzle; r.wcls = e.cls;
+  r.wi = code; r.gun = e.g; r.gR = e.gR; r.gL = e.gL; r.muzzle = e.muzzle; r.wcls = e.cls; r.gh = e.h || 0; r.glen = e.len || 0;
 }
-const rbPole = new V3(), rbT = new V3();
+const rbPole = new V3(), rbT = new V3(), rbSh = new V3(), rbHd = new V3(), rbRear = new V3(), rbOff = new V3(), rbEu = new THREE.Euler();
 function rbTick(r, dt, play, actions) {
   r.t += dt; r.animT += dt; const a = r.cur, dead = a === 'Death', k = Math.min(1, dt * 8);
   r.aim += ((a === 'Shoot' || a === 'Walking' || a === 'Idle' ? 1 : 0) - r.aim) * k; r.run += ((a === 'Running' ? 1 : 0) - r.run) * k; // armed people keep the weapon up; only running lowers it r.hitK = Math.max(0, r.hitK - dt * 4);
@@ -1480,8 +1481,21 @@ function rbTick(r, dt, play, actions) {
   r.o.updateMatrixWorld(true);
   // weapon: up and following the look pitch, low ready only while running; follows the chest
   const wp = RB_WEP[r.wcls === 's' ? 1 : r.wcls === 'k' ? 2 : 0], low = dead ? 1 : Math.max(1 - r.aim, r.run) * RB.gunLow, cy = r.crouchK * -.55, pit = dead ? 0 : clamp(r.aimPitch || 0, -.7, .7) * (1 - low);
-  r.gun.position.set(wp.pos[0], wp.pos[1] + cy - low * .12 + Math.sin(pit) * .12, wp.pos[2] - low * .05);
-  r.gun.rotation.set(low * .6 - pit + (wp.rx || 0) * (1 - low) + r.hitK * .25 + Math.sin(r.t * 1.7) * .01, -low * .35, 0);
+  if (r.wcls === 'k') { // forward (hammer) grip: fist in front of the lower chest on the right, elbow bent, blade forward and a little up
+    r.bones.ua.getWorldPosition(rbSh); r.o.worldToLocal(rbSh);
+    r.gun.position.set(rbSh.x * .75, rbSh.y - .22 - low * .16, rbSh.z + .3 - low * .08);
+    r.gun.rotation.set(-.35 + low * .9 + r.hitK * .25 + Math.sin(r.t * 1.7) * .02, .18, -.2);
+  } else if (!r.glen) {
+    r.gun.position.set(wp.pos[0], wp.pos[1] + cy - low * .12 + Math.sin(pit) * .12, wp.pos[2] - low * .05);
+    r.gun.rotation.set(low * .6 - pit + (wp.rx || 0) * (1 - low) + r.hitK * .25 + Math.sin(r.t * 1.7) * .01, -low * .35, 0);
+  } else { // from the skeleton: rifle stock in the right shoulder pocket, sight line at the eye; pistol held out in both hands at eye level
+    r.bones.ua.getWorldPosition(rbSh); r.o.worldToLocal(rbSh); r.bones.head.getWorldPosition(rbHd); r.o.worldToLocal(rbHd);
+    const eyeY = rbHd.y + .06, rx = low * .6 - pit + r.hitK * .2 + Math.sin(r.t * 1.7) * .008, ry = -low * .35;
+    if (r.wcls === 's') rbRear.set(rbHd.x * .7 + rbSh.x * .3, eyeY - .07 - low * .2, rbHd.z + .3 - low * .12);
+    else rbRear.set(rbSh.x * .55 + rbHd.x * .45, eyeY - .035 - low * .16, rbSh.z + .03 - low * .04);
+    rbOff.set(0, -r.gh * .45, r.glen / 2).applyEuler(rbEu.set(rx, ry, 0));
+    r.gun.position.copy(rbRear).add(rbOff); r.gun.rotation.set(rx, ry, 0);
+  }
   r.gun.updateMatrixWorld(true);
   const yy = r.o.rotation.y;
   r.bones.sp.getWorldPosition(rbPole); rbPole.y -= 1; rbPole.x -= Math.cos(yy) * .7; rbPole.z += Math.sin(yy) * .7; r.gR.getWorldPosition(rbT); ik2(r.bones.ua, r.bones.fa, r.bones.ha, rbT, rbPole);
@@ -1575,7 +1589,7 @@ const VM_K = .013; // rig units -> metres, scaled down towards the eye (same pic
 // eye = where the camera sits in the rig's own space (rig looks along +X, +Z is to the right)
 function gunModel(cfg, len) { // weapon model turned so the muzzle points +X; rear at x = 0, top at y = 0, centred on z
   const outer = new THREE.Group(), inner = new THREE.Group(), m = THREE.SkeletonUtils.clone(MODELS[cfg.model].scene); inner.add(m); outer.add(inner);
-  inner.rotation.set(cfg.roll || 0, { '+x': 0, '-x': Math.PI, '+z': Math.PI / 2, '-z': -Math.PI / 2 }[cfg.axis] || 0, 0); // roll turns a model that lies on its side
+  inner.rotation.set(cfg.roll || 0, { '+x': 0, '-x': Math.PI, '+z': Math.PI / 2, '-z': -Math.PI / 2 }[cfg.axis] || 0, cfg.tilt || 0); // roll turns a model that lies on its side
   outer.updateMatrixWorld(true); const bb = new THREE.Box3(), v = new V3();
   m.traverse((o) => { // skinned parts: measure the posed vertices, not the bind geometry
     if (!o.isMesh) return; if (!o.isSkinnedMesh) { bb.expandByObject(o); return; }
@@ -1584,7 +1598,7 @@ function gunModel(cfg, len) { // weapon model turned so the muzzle points +X; re
   });
   const k = len / (bb.max.x - bb.min.x);
   inner.scale.setScalar(k); inner.position.set(-k * bb.min.x, -k * bb.max.y, -k * (bb.min.z + bb.max.z) / 2);
-  m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+  m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((x) => { if (x.metalness > .5) x.metalness = .5; }); } }); // packs exported fully metallic read black without a reflection map
   outer.userData.h = k * (bb.max.y - bb.min.y); return outer;
 }
 function buildFpsVM(key, eye, tipWorld, tipBone, flashSize, swap) {
@@ -1635,6 +1649,63 @@ function buildSfVM(key, flashSize) { // Sketchfab FPS pack: one timeline cut int
   g.userData = { muzzle, base: new V3(.035, -.03, 0), mixer, actions, flash: flashSize, sf: true };
   return g;
 }
+// animated first person packs (Sketchfab CC-BY, see CREDITS): clip names, or [from, to] seconds cut out of one timeline; cam = joint at the eye, else fitted by gun length
+const SFW_SLEEVE = 0x1f2526, SFW_GLOVE = 0x33312c; // the M4 arms: dark sleeve (Hand_D texture under 0x22343c) and dark olive gloves
+const SFW = {
+  glock: { f: 'W_glock', Idle: 'FPS_Pistol_Idle', Shoot: 'FPS_Pistol_Fire', Reload: 'FPS_Pistol_Reload_easy', ReloadEmpty: 'FPS_Pistol_Reload_full', cam: 'Head_Cam_014', off: [0, 0, 0], arms: /^arms$/i, flash: .08 },
+  shotgun: { f: 'W_shotgun', Idle: 'SG_FPS_Idle', Shoot: 'SG_FPS_Shot', Reload: 'SG_FPS_Reload', cam: 'Head_Cam_014', off: [.03, -.03, -.1], arms: /^material$/i, flash: .14, keepShot: true },
+  autoshot: { f: 'W_autoshot', Idle: ['M4_Fire', 0], Shoot: 'M4_Fire', Reload: 'M4_ReloadOne_type1', ReloadEmpty: 'M4_ReloadFull_type1', len: 1, at: [.09, -.02, .15], arms: /sleeve|glove/i, flash: .14 },
+  sawedoff: { f: 'W_sawed', Idle: [0, 0], Shoot: [0, .45], Reload: [1.0, 2.8], Draw: [3.0, 3.6], len: .55, at: [0, -.08, -.3], arms: /^arms$/i, flash: .14 },
+  double: { f: 'W_sawed', Idle: [0, 0], Shoot: [0, .45], Reload: [1.0, 2.8], Draw: [3.0, 3.6], len: .55, at: [0, -.08, -.3], arms: /^arms$/i, flash: .14 },
+  sniper: { f: 'W_sniper', Idle: 'SRifle_Idle', Shoot: 'SRifle_Shot_nosight', Reload: 'SRifle_Reload', ReloadEmpty: 'SRifle_Reload_Full', cam: 'Camera', off: [.03, -.03, -.05], arms: /^arms$/i, flash: .12, keepShot: true },
+  smg: { f: 'W_smg', Idle: 'KDW_DPose_Idle', Shoot: 'KDW_Shot', Reload: 'KDW_Reload_fast', ReloadEmpty: 'KDW_Reload_full', Draw: 'KDW_Draw', cam: 'Camera', s: .6, off: [.02, -.02, 0], arms: /^arms$/i, flash: .1 },
+  smg2: { f: 'W_smg2', Idle: ['Reload', 0], Shoot: 'Shoot', Reload: 'Reload', Draw: 'Draw', len: .75, at: [.09, -.035, .06], arms: /^Hand_D$|^Glove_D$/i, flash: .1, shift: true },
+  mp5: { f: 'W_mp5', Idle: 'Arms_Idle', Shoot: 'Arms_Fire', Reload: 'Arms_notfullreload', ReloadEmpty: 'Arms_fullreload', Draw: 'Arms_Draw', len: .8, at: [.08, -.03, 0], arms: /^lambert1$/i, flash: .1, shift: true },
+  revolver: { f: 'W_revolver', Idle: [0, 0], Shoot: [0, .35], Reload: [.75, 7.4], Draw: [9.7, 10.66], len: .4, at: [.06, -.035, -.2], arms: /^arms$/i, flash: .09 }
+};
+function sfwLoad(key) {
+  const c = SFW[key]; if (!c) return null; const mk = 'sfw_' + c.f;
+  if (!c.p) c.p = MODELS[mk] ? Promise.resolve(MODELS[mk]) : new Promise((res) => gltfLoader.load('assets/models/sfw/' + c.f + '.glb', (g) => { MODELS[mk] = g; res(g); }, null, () => res(null)));
+  c.p.then((g) => { if (!g) return; const nv = gunVM(key); WEAPONS.forEach((w) => { if (w.id === key && w.vm && w.vm !== nv) { const was = w.vm.visible; w.vm.visible = false; w.vm = nv; nv.visible = was; } }); });
+  return c.p;
+}
+function buildSfwVM(key) {
+  const c = SFW[key], src = MODELS['sfw_' + c.f], o = THREE.SkeletonUtils.clone(src.scene), g = new THREE.Group(), h = new THREE.Group(); h.add(o); g.add(h);
+  const isArm = (m) => (Array.isArray(m.material) ? m.material : [m.material]).some((x) => c.arms.test(x.name));
+  const mats = new Map(); o.traverse((m) => { if (!m.isMesh) return; m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false;
+    const one = (x) => { if (!mats.has(x)) { const y = x.clone(); if (y.metalness > .5) y.metalness = .5; if (x.name === 'Hand_D') y.color.setHex(0x22343c).convertSRGBToLinear(); else if (x.name !== 'Glove_D' && c.arms.test(x.name)) { y.map = null; y.color.setHex(/glove/i.test(x.name) ? SFW_GLOVE : SFW_SLEEVE).convertSRGBToLinear(); y.roughness = .85; y.metalness = 0; y.emissive && y.emissive.setHex(0); y.vertexColors = false; y.needsUpdate = true; } mats.set(x, y); } return mats.get(x); };
+    m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material); });
+  const clean = (n) => n.replace(/^.*\|/, ''), byName = {}; src.animations.forEach((a) => { byName[clean(a.name)] = a; });
+  const prep = (a) => { const n = a.clone(); if (c.shift) { let t0 = 1e9; n.tracks.forEach((t) => { t0 = Math.min(t0, t.times[0]); }); n.tracks.forEach((t) => t.shift(-t0)); n.resetDuration(); } return n; };
+  const cut = (a, t0, t1) => { const n = a.clone(); n.tracks = n.tracks.map((t) => t.clone().trim(t0, t1).shift(-t0)).filter((t) => t.times.length); n.duration = Math.max(.05, t1 - t0); return n; };
+  const whole = src.animations[0], mixer = new THREE.AnimationMixer(o), actions = {};
+  const clipFor = (name) => { const v = c[name]; if (v == null) return null; let a;
+    if (Array.isArray(v) && typeof v[0] === 'string') { const b = prep(byName[v[0]]); a = cut(b, v[1], v[1] + .001); }
+    else if (Array.isArray(v)) a = cut(whole, v[0], v[1] > v[0] ? v[1] : v[0] + .001);
+    else a = byName[v] && prep(byName[v]);
+    if (a) a.name = name; return a; };
+  ['Idle', 'Shoot', 'Reload', 'ReloadEmpty', 'Draw'].forEach((n) => { const a = clipFor(n); if (!a) return; const act = mixer.clipAction(a); if (n === 'Idle') { if (a.duration < .1) act.timeScale = 0; } else { act.setLoop(THREE.LoopOnce); act.clampWhenFinished = true; } actions[n] = act; });
+  actions.Idle.play(); mixer.update(0); if (c.rot) h.rotation.set(...c.rot); else h.rotation.y = Math.PI; h.scale.setScalar(c.s || 1); g.updateMatrixWorld(true);
+  // gun parts: every mesh that is not an arm; measured posed (skinned vertices)
+  const gun = []; o.traverse((m) => { if (m.isMesh && !isArm(m)) gun.push(m); });
+  const gInv = new THREE.Matrix4(), v = new V3(), meas = () => { g.updateMatrixWorld(true); gInv.copy(g.matrixWorld).invert(); const P = [];
+    gun.forEach((m) => { if (m.isSkinnedMesh) m.skeleton.update(); const pos = m.geometry.attributes.position, st = Math.max(1, (pos.count / 1500) | 0);
+      for (let i = 0; i < pos.count; i += st) { if (m.isSkinnedMesh) m.boneTransform(i, v); else v.fromBufferAttribute(pos, i); v.applyMatrix4(m.matrixWorld).applyMatrix4(gInv); if (isFinite(v.x + v.y + v.z)) P.push([v.x, v.y, v.z, m, i]); } });
+    const q = (ax, f) => { const a = P.map((p) => p[ax]).sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.max(0, Math.round(f * (a.length - 1))))]; }; // stray vertices (ejected shells, far helpers) do not count
+    const bb = new THREE.Box3(new V3(q(0, .02), q(1, .02), q(2, .02)), new V3(q(0, .98), q(1, .98), q(2, .98)));
+    let best = null; P.forEach((p) => { if (p[2] >= bb.min.z - .02 * (bb.max.z - bb.min.z) && Math.abs(p[0] - (bb.min.x + bb.max.x) / 2) < (bb.max.x - bb.min.x) && (!best || p[2] < best[2])) best = p; });
+    return { bb, tip: best && new V3(best[0], best[1], best[2]), tipM: best && best[3], tipI: best && best[4] }; };
+  if (c.cam) { const cam = o.getObjectByName(c.cam), p = new V3(); g.updateMatrixWorld(true); cam.getWorldPosition(p); g.worldToLocal(p); h.position.sub(p); }
+  else if (c.eye) { h.updateMatrix(); h.position.set(0, 0, 0); const e = new V3().fromArray(c.eye).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(h.rotation)).multiplyScalar(c.s || 1); h.position.copy(e).negate(); } // eye point of the pack (model units), the gun points away from it
+  else { let r = meas(); const k = c.len / Math.max(1e-6, r.bb.max.z - r.bb.min.z); h.scale.setScalar(k); h.position.set(0, 0, 0); r = meas();
+    h.position.set(c.at[0] - (r.bb.min.x + r.bb.max.x) / 2, c.at[1] - r.bb.max.y, c.at[2] - r.bb.max.z); }
+  h.position.add(new V3().fromArray(c.off || [0, 0, 0]));
+  const r = meas(), muzzle = new THREE.Object3D(); let host = r.tipM || g;
+  if (r.tipM && r.tipM.isSkinnedMesh) { const si = r.tipM.geometry.attributes.skinIndex, sw = r.tipM.geometry.attributes.skinWeight; let bi = 0, bw = -1; const gc = (a, i, j) => [a.getX, a.getY, a.getZ, a.getW][j].call(a, i); for (let j = 0; j < 4; j++) { const w = gc(sw, r.tipI, j); if (w > bw) { bw = w; bi = gc(si, r.tipI, j); } } host = r.tipM.skeleton.bones[bi]; }
+  host.updateMatrixWorld(true); muzzle.position.copy(host.worldToLocal(r.tip.clone().applyMatrix4(g.matrixWorld))); host.add(muzzle);
+  g.userData = { muzzle, base: new V3(0, 0, 0), mixer, actions, flash: c.flash, sf: true, sfw: key, keepShot: !!c.keepShot };
+  return g;
+}
 function vmPlay(g, name, dur) {
   const u = g.userData, a = u.actions[name]; if (!a) return;
   if (dur) a.timeScale = a.getClip().duration / dur;
@@ -1676,15 +1747,17 @@ function knifePose(g, dt) {
 const KNIFE = { model: 'knife', axis: '+z', len: .35, grip: .17, inHand: { roll: -.5, yaw: .15, pitch: .02, off: [0, .01, 0] } };
 function buildViewModels() {
   RIFLE_VM = MODELS.sf_m4 ? buildSfVM('sf_m4', .11) : buildFpsVM('fps_akm', [-11, 5.4, -2.9], [12.4, 1.41, 1.72], 'Root', .11);
-  PISTOL_VM = buildFpsVM('fps_glock', [-9.5, 3.9, .6], [5.52, 1.75, 3.66], 'Root', .08);
+  PISTOL_VM = MODELS.sfw_W_glock ? buildSfwVM('glock') : buildFpsVM('fps_glock', [-9.5, 3.9, .6], [5.52, 1.75, 3.66], 'Root', .08);
   [RIFLE_VM, PISTOL_VM].forEach((g) => { vm.add(g); g.visible = false; });
   MODELS.knife = { scene: (() => { const k = new THREE.Group(); k.add(knifeMesh()); return k; })(), animations: [] };
   KNIFE_VM = buildFpsVM('fps_glock', [-9.5, 3.9, .6], null, 'Root', .01, Object.assign({ refLen: .186, refGrip: .25 }, KNIFE)); vm.add(KNIFE_VM); KNIFE_VM.visible = false;
   KNIFE_VM.userData.knife = true; // right fist holds the knife, the free left hand hangs low on the left (both posed in knifePose)
-  WEAPONS[0].vm = RIFLE_VM; WEAPONS[1].vm = PISTOL_VM; WEAPONS[2].vm = KNIFE_VM; GUNS.ak.vm = RIFLE_VM; GUNS.glock.vm = PISTOL_VM;
+  WEAPONS[0].vm = RIFLE_VM; WEAPONS[1].vm = PISTOL_VM; WEAPONS[2].vm = KNIFE_VM; GUNS.ak.vm = RIFLE_VM; GUNS.glock.vm = PISTOL_VM; GUNS.glock.vmSf = PISTOL_VM; GUNS.ak.vmSf = RIFLE_VM;
 }
 function gunVM(key) { // first person model for a catalogue weapon, built on first use
-  const g = GUNS[key]; if (g.vm) return g.vm;
+  const g = GUNS[key]; if (g.vmSf) return g.vmSf;
+  if (SFW[key]) { if (MODELS['sfw_' + SFW[key].f]) { g.vmSf = buildSfwVM(key); vm.add(g.vmSf); g.vmSf.visible = false; return g.vmSf; } sfwLoad(key); } // animated pack loads in the background; old rig until then
+  if (g.vm) return g.vm;
   const pistol = g.cls === 's';
   g.vm = pistol ? buildFpsVM('fps_glock', [-9.5, 3.9, .6], null, 'Root', .09, Object.assign({ refLen: .186, refGrip: .25 }, g))
     : buildFpsVM('fps_akm', [-11, 5.4, -2.9], null, 'Root', g.pellets ? .14 : .11, Object.assign({ refLen: .88, refGrip: .36 }, g));
@@ -1700,18 +1773,18 @@ const WEAPONS = [
 // weapons found on the map: primary slot ('p') or pistol slot ('s'). axis = where the muzzle of the source model points
 // models: Quaternius (CC0), J-Toastie and AdamKokrito (CC-BY 3.0), see assets/CREDITS.md
 const GUNS = {
-  ak: { name: 'M4A1', cls: 'p', model: 'ak47', axis: '-x', len: .88, grip: .36, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 28, head: 3, auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
-  glock: { name: 'Glock 19', cls: 's', model: 'glock', axis: '+x', len: .19, grip: .25, mag: 12, reserveStart: Infinity, reserveMax: Infinity, rate: .17, dmg: 36, head: 2.6, auto: false, spread: .004, moveSpread: .02, bloom: .01, recoil: .02, reload: 1.3, sfx: 'pistol' },
-  shotgun: { name: 'Помповий дробовик', cls: 'p', model: 'w_shotgun', axis: '-x', len: 1.0, grip: .3, top: .01, pellets: 8, range: 14, mag: 6, reserveStart: 24, reserveMax: 48, rate: .85, dmg: 15, head: 1.6, auto: false, spread: .055, moveSpread: .02, bloom: 0, recoil: .05, reload: 2.6, sfx: 'shotgun' },
-  sawedoff: { name: 'Обріз', cls: 'p', model: 'w_sawedoff', axis: '+x', len: .62, grip: .3, pellets: 10, range: 9, mag: 2, reserveStart: 20, reserveMax: 40, rate: .3, dmg: 14, head: 1.5, auto: false, spread: .095, moveSpread: .02, bloom: 0, recoil: .07, reload: 1.9, sfx: 'shotgun' },
+  ak: { name: 'M4A1', cls: 'p', model: 'g3_m4', axis: '+z', len: .88, grip: .36, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 28, head: 3, auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
+  glock: { name: 'Glock 19', cls: 's', model: 'g3_glock', axis: '+z', len: .19, grip: .25, mag: 12, reserveStart: Infinity, reserveMax: Infinity, rate: .17, dmg: 36, head: 2.6, auto: false, spread: .004, moveSpread: .02, bloom: .01, recoil: .02, reload: 1.3, sfx: 'pistol' },
+  shotgun: { name: 'Помповий дробовик', cls: 'p', model: 'g3_shotgun', axis: '+z', len: 1.0, grip: .3, top: .01, pellets: 8, range: 14, mag: 6, reserveStart: 24, reserveMax: 48, rate: .85, dmg: 15, head: 1.6, auto: false, spread: .055, moveSpread: .02, bloom: 0, recoil: .05, reload: 2.6, sfx: 'shotgun' },
+  sawedoff: { name: 'Обріз', cls: 'p', model: 'g3_sawed', axis: '+z', len: .62, grip: .3, pellets: 10, range: 9, mag: 2, reserveStart: 20, reserveMax: 40, rate: .3, dmg: 14, head: 1.5, auto: false, spread: .095, moveSpread: .02, bloom: 0, recoil: .07, reload: 1.9, sfx: 'shotgun' },
   double: { name: 'Двостволка', cls: 'p', model: 'w_double', axis: '-z', roll: Math.PI / 2, len: 1.05, grip: .28, pellets: 9, range: 16, mag: 2, reserveStart: 20, reserveMax: 40, rate: .28, dmg: 16, head: 1.6, auto: false, spread: .06, moveSpread: .02, bloom: 0, recoil: .07, reload: 2.2, sfx: 'shotgun' },
   pump590: { name: 'Дробовик 590', cls: 'p', model: 'w_pump590', axis: '+x', len: 1.0, grip: .3, pellets: 8, range: 15, mag: 8, reserveStart: 32, reserveMax: 56, rate: .6, dmg: 13, head: 1.6, auto: false, spread: .05, moveSpread: .02, bloom: 0, recoil: .045, reload: 2.8, sfx: 'shotgun' },
-  autoshot: { name: 'Автоматичний дробовик', cls: 'p', model: 'w_shortstock', axis: '+x', len: .85, grip: .32, pellets: 6, range: 12, mag: 8, reserveStart: 32, reserveMax: 56, rate: .28, dmg: 11, head: 1.5, auto: true, spread: .065, moveSpread: .025, bloom: .006, recoil: .035, reload: 2.5, sfx: 'shotgun' },
-  sniper: { name: 'Снайперська гвинтівка', cls: 'p', model: 'w_sniper', axis: '+x', len: 1.15, grip: .32, zoom: 20, mag: 5, reserveStart: 20, reserveMax: 30, rate: 1.25, dmg: 92, head: 3, auto: false, spread: .0004, moveSpread: .06, bloom: .03, recoil: .06, reload: 2.9, sfx: 'sniper' },
-  smg: { name: 'ПП «Оса»', cls: 'p', model: 'w_smg', axis: '-x', len: .58, grip: .5, mag: 32, reserveStart: 128, reserveMax: 224, rate: .062, dmg: 17, head: 2.4, auto: true, spread: .012, moveSpread: .012, bloom: .003, recoil: .008, reload: 1.8, sfx: 'smg' },
-  smg2: { name: 'ПП «Шершень»', cls: 'p', model: 'w_smg2', axis: '+x', len: .62, grip: .45, mag: 30, reserveStart: 120, reserveMax: 210, rate: .075, dmg: 20, head: 2.5, auto: true, spread: .01, moveSpread: .014, bloom: .003, recoil: .009, reload: 1.9, sfx: 'smg' },
-  mp5: { name: 'MP5', cls: 'p', model: 'w_mp5', axis: '+x', len: .68, grip: .42, mag: 30, reserveStart: 120, reserveMax: 210, rate: .08, dmg: 22, head: 2.6, auto: true, spread: .008, moveSpread: .014, bloom: .0025, recoil: .009, reload: 2.0, sfx: 'smg' },
-  revolver: { name: 'Револьвер .357', cls: 's', model: 'w_revolver', axis: '+x', len: .3, grip: .18, top: .02, mag: 6, reserveStart: 36, reserveMax: 60, rate: .45, dmg: 62, head: 2.5, auto: false, spread: .003, moveSpread: .025, bloom: .02, recoil: .06, reload: 2.4, sfx: 'revolver' }
+  autoshot: { name: 'Автоматичний дробовик', cls: 'p', model: 'g3_autoshot', axis: '+z', len: .85, grip: .32, pellets: 6, range: 12, mag: 8, reserveStart: 32, reserveMax: 56, rate: .28, dmg: 11, head: 1.5, auto: true, spread: .065, moveSpread: .025, bloom: .006, recoil: .035, reload: 2.5, sfx: 'shotgun' },
+  sniper: { name: 'Снайперська гвинтівка', cls: 'p', model: 'g3_sniper', axis: '+z', len: 1.15, grip: .32, zoom: 20, mag: 5, reserveStart: 20, reserveMax: 30, rate: 1.25, dmg: 92, head: 3, auto: false, spread: .0004, moveSpread: .06, bloom: .03, recoil: .06, reload: 2.9, sfx: 'sniper' },
+  smg: { name: 'ПП «Оса»', cls: 'p', model: 'g3_smg', axis: '+z', len: .58, grip: .5, mag: 32, reserveStart: 128, reserveMax: 224, rate: .062, dmg: 17, head: 2.4, auto: true, spread: .012, moveSpread: .012, bloom: .003, recoil: .008, reload: 1.8, sfx: 'smg' },
+  smg2: { name: 'ПП «Шершень»', cls: 'p', model: 'g3_smg2', axis: '+z', len: .62, grip: .45, mag: 30, reserveStart: 120, reserveMax: 210, rate: .075, dmg: 20, head: 2.5, auto: true, spread: .01, moveSpread: .014, bloom: .003, recoil: .009, reload: 1.9, sfx: 'smg' },
+  mp5: { name: 'MP5', cls: 'p', model: 'g3_mp5', axis: '+z', len: .68, grip: .42, mag: 30, reserveStart: 120, reserveMax: 210, rate: .08, dmg: 22, head: 2.6, auto: true, spread: .008, moveSpread: .014, bloom: .0025, recoil: .009, reload: 2.0, sfx: 'smg' },
+  revolver: { name: 'Револьвер .357', cls: 's', model: 'g3_revolver', axis: '+z', len: .3, grip: .18, top: .02, mag: 6, reserveStart: 36, reserveMax: 60, rate: .45, dmg: 62, head: 2.5, auto: false, spread: .003, moveSpread: .025, bloom: .02, recoil: .06, reload: 2.4, sfx: 'revolver' }
 };
 const LOOT = ['shotgun', 'sawedoff', 'double', 'pump590', 'autoshot', 'sniper', 'smg', 'smg2', 'mp5', 'revolver'];
 const GUN_CODES = ['ak', 'glock', 'knife', ...LOOT]; // network weapon id (state v[6]); 2 = knife
@@ -1751,7 +1824,7 @@ function scatterLoot(map, W, H, seed) { // weapons lying around the level, same 
     picked.push({ x, z, type: 'gun', gun: LOOT[picked.length % LOOT.length] });
   }
   for (let i = picked.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = picked[i].gun; picked[i].gun = picked[j].gun; picked[j].gun = t; }
-  L.pickups.push(...picked);
+  L.pickups.push(...picked); picked.forEach((p) => sfwLoad(p.gun)); // animated arms for the guns on this map load in the background
 }
 
 /* ================= PLAYER & INPUT ================= */
@@ -1880,14 +1953,21 @@ function rects(map, ch) { // greedy rectangle merge for char
   return out;
 }
 // brand signage: the Mgroup logo painted on long office walls, every few metres, alternating with a navy acrylic sign
-let LOGO_TEX = null, LOGO_TEX_W = null;
+let LOGO_TEX = null, LOGO_TEX_W = null, LOGO_TEX_B = null, EMBLEM_TEX = null;
+// team portraits for the office walls (photos from mgroupweb.com/about-us/)
+const TEAM_PICS = [{ f: 'oleh-stupak', n: 'Oleh Stupak' }, { f: 'iryna-mosiiuk', n: 'Iryna Mosiiuk' }, { f: 'tetiana-shokhanova', n: 'Tetiana Shokhanova' }, { f: 'vita', n: 'Vita Romanenko' }, { f: 'vladyslav-hurskyi', n: 'Vladyslav Hurskyi' }];
+const nameTex = (n) => canvasTex(256, 48, (g, w, h) => { g.fillStyle = '#1f2544'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; g.fillText(n, w / 2, 22); g.fillStyle = '#40d0ff'; g.font = 'bold 12px sans-serif'; g.fillText('MGROUP', w / 2, 40); });
 function logoTexture(svg) {
   return new Promise((res) => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'); g.drawImage(img, 24, 6, 976, 236); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; res(t); }; img.onerror = () => res(null); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
 }
 function loadLogo() {
-  return fetch('assets/img/mgroup-logo.svg').then((r) => r.text()).then((svg) => Promise.all([logoTexture(svg), logoTexture(svg.replace(/fill="#5A58E2"/g, 'fill="#ffffff"'))])).then(([a, b]) => { LOGO_TEX = a; LOGO_TEX_W = b; }).catch(() => {});
+  const txl = new THREE.TextureLoader(), pic = (url) => new Promise((res) => txl.load(url, (t) => { t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; res(t); }, null, () => res(null)));
+  const emblem = fetch('assets/img/logo_ind.svg').then((r) => r.text()).then((svg) => new Promise((res) => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(img, 0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; res(t); }; img.onerror = () => res(null); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); })).then((t) => { EMBLEM_TEX = t; }).catch(() => {});
+  const dark = fetch('assets/img/logo-full-black.svg').then((r) => r.text()).then(logoTexture).then((t) => { LOGO_TEX_B = t; }).catch(() => {});
+  const team = Promise.all(TEAM_PICS.map((p) => pic('assets/img/team/' + p.f + '.jpg').then((t) => { p.tex = t; })));
+  return Promise.all([emblem, dark, team, fetch('assets/img/mgroup-logo.svg').then((r) => r.text()).then((svg) => Promise.all([logoTexture(svg), logoTexture(svg.replace(/fill="#5A58E2"/g, 'fill="#ffffff"'))])).then(([a, b]) => { LOGO_TEX = a; LOGO_TEX_W = b; }).catch(() => {})]);
 }
-function placeLogos(map, W, H, wx, wz, wallH) {
+function placeLogos(map, W, H, wx, wz, wallH, furnish, darkWalls, windows) {
   const wall = (r, c) => r >= 0 && r < H && c >= 0 && c < W && map[r][c] === '#', open = (r, c) => r >= 0 && r < H && c >= 0 && c < W && L.walk[r * W + c];
   const floorAt = (r, c) => open(r, c) && map[r][c] === '.';
   const spots = [], dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -1895,6 +1975,8 @@ function placeLogos(map, W, H, wx, wz, wallH) {
     if (!wall(r, c)) continue;
     for (const [dr, dc] of dirs) {
       const nr = r + Math.abs(dc), nc = c + Math.abs(dr); // next wall cell along the face
+      const isWin = (rr, cc) => windows && (rr === 0 || cc === 0 || rr === H - 1 || cc === W - 1); // outer walls carry the city windows (decorInterior), no room for a sign
+      if (isWin(r, c) || isWin(nr, nc)) continue;
       if (!wall(nr, nc) || !open(r + dr, c + dc) || !open(nr + dr, nc + dc) || !open(r + 2 * dr, c + 2 * dc) || !open(r + 3 * dr, c + 3 * dc) || !open(nr + 2 * dr, nc + 2 * dc) || !open(nr + 3 * dr, nc + 3 * dc)) continue;
       const x = (wx(c) + wx(nc)) / 2 + dc * .5, z = (wz(r) + wz(nr)) / 2 + dr * .5;
       if (spots.some((p) => Math.hypot(p.x - x, p.z - z) < 4.5)) continue;
@@ -1909,7 +1991,7 @@ function placeLogos(map, W, H, wx, wz, wallH) {
   };
   spots.forEach((sp, i) => {
     const kind = i % 3, rot = Math.atan2(sp.nx, sp.nz);
-    if (kind === 0 || !sp.free) { signs.push(sp); return; }
+    if (kind === 0 || !sp.free || !furnish) { signs.push(sp); return; }
     sp.cells.forEach(([r, c]) => { L.walk[r * W + c] = 0; });
     if (kind === 1) {
       const cx = sp.x + sp.nx * (sd.d / 2 + .04), cz = sp.z + sp.nz * (sd.d / 2 + .04);
@@ -1928,10 +2010,20 @@ function placeLogos(map, W, H, wx, wz, wallH) {
   const mWhite = new THREE.MeshBasicMaterial({ map: LOGO_TEX_W, transparent: true, polygonOffset: true, polygonOffsetFactor: -4 });
   const mPlate = new THREE.MeshStandardMaterial({ color: 0x1f2544, roughness: .35, metalness: .2 }), mEdge = new THREE.MeshBasicMaterial({ color: 0x40d0ff });
   const gLogo = new THREE.PlaneGeometry(1.9, .475), gPlate = new THREE.BoxGeometry(2.3, .78, .04), gEdge = new THREE.BoxGeometry(2.3, .03, .045);
+  const mDark = LOGO_TEX_B && new THREE.MeshStandardMaterial({ map: LOGO_TEX_B, transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2 });
+  const mEmb = EMBLEM_TEX && new THREE.MeshStandardMaterial({ map: EMBLEM_TEX, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 });
+  const mFrame = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: .5, metalness: .3 }), gFrame = new THREE.BoxGeometry(.62, .8, .035), gPhoto = new THREE.PlaneGeometry(.52, .52), gName = new THREE.PlaneGeometry(.52, .1);
+  const pics = TEAM_PICS.filter((t) => t.tex); let pn = 0;
+  const portrait = (g, x) => { const t = pics[pn++ % pics.length]; const f = new THREE.Mesh(gFrame, mFrame); f.position.set(x, 0, .018); g.add(f);
+    const ph = new THREE.Mesh(gPhoto, t.mat || (t.mat = new THREE.MeshStandardMaterial({ map: t.tex, roughness: .55 }))); ph.position.set(x, .08, .037); g.add(ph);
+    const nm = new THREE.Mesh(gName, t.nmat || (t.nmat = new THREE.MeshBasicMaterial({ map: nameTex(t.n) }))); nm.position.set(x, -.27, .037); g.add(nm); };
   signs.forEach((p, i) => {
     const g = new THREE.Group(); g.position.set(p.x + p.nx * .012, Math.min(2.15, wallH - .9), p.z + p.nz * .012); g.rotation.y = Math.atan2(p.nx, p.nz);
-    if (i % 2) { const pl = new THREE.Mesh(gPlate, mPlate); pl.position.z = .02; g.add(pl); const ed = new THREE.Mesh(gEdge, mEdge); ed.position.set(0, -.4, .02); g.add(ed); const lg = new THREE.Mesh(gLogo, mWhite); lg.scale.setScalar(.92); lg.position.z = .042; g.add(lg); }
-    else g.add(new THREE.Mesh(gLogo, mPaint));
+    const kind = i % 4;
+    if (kind === 1 && pics.length) { g.position.y = Math.min(1.75, wallH - 1.1); portrait(g, -.45); portrait(g, .45); } // two framed team portraits at eye level
+    else if (kind === 3 && mEmb) { const e = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), mEmb); e.position.z = .01; g.add(e); }
+    else if (kind === 2) { const pl = new THREE.Mesh(gPlate, mPlate); pl.position.z = .02; g.add(pl); const ed = new THREE.Mesh(gEdge, mEdge); ed.position.set(0, -.4, .02); g.add(ed); const lg = new THREE.Mesh(gLogo, mWhite); lg.scale.setScalar(.92); lg.position.z = .042; g.add(lg); }
+    else g.add(new THREE.Mesh(gLogo, darkWalls && mDark ? mDark : mPaint));
     levelGroup.add(g);
   });
 }
@@ -2165,7 +2257,7 @@ function buildLevel(idx) {
     else if (ch === 'a' || ch === 'm') L.pickups.push({ x, z, type: ch === 'a' ? 'ammo' : 'med' });
   }
   instances('crate', crates); instances('barrel', barrels); instances('desk', desks);
-  if ((def.theme === 'office' || def.theme === 'lobby') && LOGO_TEX) placeLogos(map, W, H, wx, wz, th.wallH);
+  if (LOGO_TEX) { const off = def.theme === 'office' || def.theme === 'lobby'; placeLogos(map, W, H, wx, wz, th.wallH, off, !off && def.theme !== 'server' && def.theme !== 'dc', !!th.windows); } // Mgroup branding and team portraits on every map; furniture only indoors
   // workstations on desks (office look): monitor on a stand with a live screen, keyboard, PC tower, a few plants
   if (def.theme === 'office' && desks.length) workstations(desks);
   // rooftop: skyline + antenna
@@ -2321,7 +2413,7 @@ function fireWeapon() {
   if (mpOn()) mpSend({ t: 'f', a: [P.pos.x, P.pos.y + P.eye - .25, P.pos.z], b: [firstHit.x, firstHit.y, firstHit.z], w: wCode() });
   // recoil
   addRecoil(w); P.kick = 1;
-  vmPlay(w.vm, 'Shoot', w.vm.userData.sf ? Math.max(.18, Math.min(.5, w.rate * 2.2)) : 0); flash.visible = true; flash.scale.setScalar(w.vm.userData.flash); flash.material.rotation = Math.random() * 6; flashT = .045; gunLight.intensity = 2.2;
+  vmPlay(w.vm, 'Shoot', w.vm.userData.sfw ? Math.min(w.vm.userData.actions.Shoot.getClip().duration, w.vm.userData.keepShot ? w.rate * .95 : Math.max(.08, w.rate * .95)) : w.vm.userData.sf ? Math.max(.18, Math.min(.5, w.rate * 2.2)) : 0); flash.visible = true; flash.scale.setScalar(w.vm.userData.flash); flash.material.rotation = Math.random() * 6; flashT = .045; gunLight.intensity = 2.2;
   // alert bots by sound
   for (const b of L.bots) if (!b.dead && b.pos.distanceTo(P.pos) < 17) { if (b.state === 'patrol') { b.state = 'hunt'; b.react = L.def.diff.react; } b.lastSeen.copy(P.pos); b.lastSeenT = L.time; }
   if (hitsB.size || hitsR.size) L.hits++;
@@ -2495,7 +2587,7 @@ function killBot(b, head) {
   b.dead = true; b.deadT = 0; b.state = 'dead'; L.kills++; if (head) L.heads++;
   playAnim(b.r, 'Death', .1); deathFrom(b.r, P.pos.x, P.pos.z); if (b.r.gun && !b.r.human) b.r.gun.visible = false; SFX.kill();
   L.streak = L.time - (L.lastKillT || -9) < 4 ? (L.streak || 1) + 1 : 1; L.lastKillT = L.time; if (L.streak === 2) voice('multi_kill');
-  feedKill(PNAME(), 'q', WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || (P.w === 1 ? 'pistol' : 'rifle'), b.name || 'Null Crew', 'n', head, true);
+  feedKill(PNAME(), 'q', WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || (P.w === 1 ? 'pistol' : 'rifle'), b.name || 'MGROUP Terrorist', 'n', head, true);
   if (b.boss) toast('Kernel Panic знешкоджено', 1.8);
 }
 
@@ -2545,7 +2637,7 @@ function hurtPlayer(dmg, b) {
   $('#vig').style.opacity = String(clamp(.35 + dmg / 25, 0, 1)); setTimeout(() => { $('#vig').style.opacity = '0'; }, 120);
   const a = Math.atan2(-(b.pos.x - P.pos.x), -(b.pos.z - P.pos.z)); const rel = angDiff(P.yaw, a);
   const arc = $('#dmgArc'); arc.parentElement.style.transform = `rotate(${-rel}rad)`; arc.style.transition = 'none'; arc.style.opacity = '1'; requestAnimationFrame(() => { arc.style.transition = 'opacity .8s'; arc.style.opacity = '0'; });
-  if (P.hp <= 0) { P.hp = 0; P.alive = false; if (b) { b.k = (b.k || 0) + 1; feedKill(b.name || 'Null Crew', 'n', b.r && b.r.wcls === 's' ? 'pistol' : 'rifle', PNAME(), 'q', false, true); } fail('Тебе вивели з бою', 'Нападники виявились швидшими. Спробуй частіше ховатися за укриттям і присідати під час стрільби.'); }
+  if (P.hp <= 0) { P.hp = 0; P.alive = false; if (b) { b.k = (b.k || 0) + 1; feedKill(b.name || 'MGROUP Terrorist', 'n', b.r && b.r.wcls === 's' ? 'pistol' : 'rifle', PNAME(), 'q', false, true); } fail('Тебе вивели з бою', 'Нападники виявились швидшими. Спробуй частіше ховатися за укриттям і присідати під час стрільби.'); }
   updateHpHud();
 }
 function updateBot(b, dt) {
@@ -2656,7 +2748,7 @@ function updateHostage(dt) {
 let promptTxt = '';
 function showPrompt(t) { promptTxt = KB.use === 'KeyE' ? t : t.replace(/\[E\]/g, '[' + keyLabel(KB.use) + ']'); }
 function objectiveText() {
-  if (L.def.mode === 'mp') { if (isFfa()) { const top = [...N.players.values()].reduce((a, r) => (r.k || 0) > a.k ? { k: r.k || 0, n: r.name } : a, { k: -1, n: '' }); return `Ти: ${N.k} · лідер: ${top.k > N.k ? esc(top.n) + ' ' + top.k : 'ти'} · до ${N.goal}`; } if (bombOn()) { const r = N.round, b = N.bomb || {}, ph = r.phase === 'buy' ? 'закупівля' : r.phase === 'planted' ? `бомба на ${b.site}` : r.phase === 'over' ? 'кінець раунду' : N.team === r.atk ? (b.carrier === N.id ? 'бомба в тебе' : 'атака') : 'захист A і B'; return `Раунд ${r.n} · QA ${r.wins.q} : ${r.wins.n} Null Crew · ${ph}`; } if (N.mode === 'bomb') return 'Розминка: чекаємо гравців в обох командах'; return `QA ${N.score.q} : ${N.score.n} Null Crew · до ${N.goal}`; }
+  if (L.def.mode === 'mp') { if (isFfa()) { const top = [...N.players.values()].reduce((a, r) => (r.k || 0) > a.k ? { k: r.k || 0, n: r.name } : a, { k: -1, n: '' }); return `Ти: ${N.k} · лідер: ${top.k > N.k ? esc(top.n) + ' ' + top.k : 'ти'} · до ${N.goal}`; } if (bombOn()) { const r = N.round, b = N.bomb || {}, ph = r.phase === 'buy' ? 'закупівля' : r.phase === 'planted' ? `бомба на ${b.site}` : r.phase === 'over' ? 'кінець раунду' : N.team === r.atk ? (b.carrier === N.id ? 'бомба в тебе' : 'атака') : 'захист A і B'; return `Раунд ${r.n} · MGROUP SWAT ${r.wins.q} : ${r.wins.n} MGROUP Terrorist · ${ph}`; } if (N.mode === 'bomb') return 'Розминка: чекаємо гравців в обох командах'; return `MGROUP SWAT ${N.score.q} : ${N.score.n} MGROUP Terrorist · до ${N.goal}`; }
   const m = L.def.mode, alive = L.bots.filter((b) => !b.dead).length;
   if (m === 'elim') return `${L.def.goal}: ${L.totalBots - alive} / ${L.totalBots}`;
   if (m === 'defuse') return L.bombs[0].done ? 'Бомбу знешкоджено' : `${L.def.goal} (позначка на радарі)`;
@@ -2849,10 +2941,10 @@ function spBoardHtml() { // campaign scoreboard: you against Null Crew, kills / 
   const kd = (k, d) => (d ? k / d : k).toFixed(1), alive = L.bots.filter((b) => !b.dead).length;
   const me = `<tr class="me"><td class="x"></td><td>${esc(save.nick || 'Ти')} (ти)</td><td class="eq">${P.hasPrim !== false ? wIcon(WEAPONS[0]) : ''}${wIcon(WEAPONS[1])}</td><td class="n">${L.kills}</td><td class="n">${P.alive ? 0 : 1}</td><td class="kd">${kd(L.kills, P.alive ? 0 : 1)}</td></tr>`;
   const bots = L.bots.slice().sort((a, b) => (a.dead - b.dead) || (b.k || 0) - (a.k || 0)).map((b) => { const d = b.dead ? 1 : 0, g = b.r.wi >= 0 ? GUN_CODES[b.r.wi] : (b.r.wcls === 's' ? 'glock' : 'ak');
-    return `<tr class="${b.dead ? 'dead' : ''}"><td class="x">${b.dead ? '✕' : ''}</td><td>${esc(b.name || 'Null Crew')}</td><td class="eq">${b.dead ? '' : icon(GUN_ICON[g] || 'rifle')}</td><td class="n">${b.k || 0}</td><td class="n">${d}</td><td class="kd">${kd(b.k || 0, d)}</td></tr>`; }).join('');
+    return `<tr class="${b.dead ? 'dead' : ''}"><td class="x">${b.dead ? '✕' : ''}</td><td>${esc(b.name || 'MGROUP Terrorist')}</td><td class="eq">${b.dead ? '' : icon(GUN_ICON[g] || 'rifle')}</td><td class="n">${b.k || 0}</td><td class="n">${d}</td><td class="kd">${kd(b.k || 0, d)}</td></tr>`; }).join('');
   const th = (t, cls) => `<tr><th></th><th class="${cls}">${t}</th><th>Спорядження</th><th class="n">Вбивства</th><th class="n">Смерті</th><th class="kd">K/D</th></tr>`;
   return `<div class="bhead"><div class="lab">Етап ${L.idx + 1} · ${esc(L.def.name)}</div><b>${L.timer > 0 ? fmt(L.timer) : fmt(L.time)}</b></div>
-  <table style="margin-top:8px">${th('QA · живих 1/1', 'tq')}${me}<tr><td colspan="6" style="height:10px"></td></tr>${th(`Null Crew · живих ${alive}/${L.bots.length}`, 'tn')}${bots}</table>`;
+  <table style="margin-top:8px">${th('MGROUP SWAT · живих 1/1', 'tq')}${me}<tr><td colspan="6" style="height:10px"></td></tr>${th(`MGROUP Terrorist · живих ${alive}/${L.bots.length}`, 'tn')}${bots}</table>`;
 }
 function updateAmmoHud() {
   const w = WEAPONS[P.w];
@@ -3071,13 +3163,13 @@ function menu() {
   const lv = LEVELS.map((l, i) => `<button class="lv" data-lv="${i}" ${i + 1 > save.unlocked ? 'disabled' : ''}><img alt="" src="${mapPlan('lv' + i, l.map, l.theme)}"><b>Етап ${i + 1}</b><span>${l.name}</span><em>${save.stars[i] ? starsHtml(save.stars[i]) : (i + 1 > save.unlocked ? 'закрито' : '')}</em></button>`).join('');
   showOv(`<div class="eyebrow">Тактичний шутер · Mgroup</div>
   <h1>Mgroup <b>Strike</b>: Bot Breach</h1>
-  <p>Хакерське угруповання Null Crew захопило офіс Mgroup: озброєні найманці і оперативники в костюмах. Ти в загоні QA-спецпризначення: відвойовуй офіс етап за етапом або збери команду і грай онлайн, QA проти Null Crew.</p>
+  <p>Хакерське угруповання MGROUP Terrorist захопило офіс Mgroup: озброєні найманці і оперативники в костюмах. Ти в загоні MGROUP SWAT: відвойовуй офіс етап за етапом або збери команду і грай онлайн, MGROUP SWAT проти MGROUP Terrorist.</p>
   <div class="lvls">${lv}</div>
   ${IS_TOUCH ? `<p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p>`
     : `<div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип</div><div><kbd>ПКМ</kbd> приціл снайперки, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div>`}
   <div class="row"><button class="btn" id="bPlay">${save.unlocked > 1 ? 'Продовжити: етап ' + save.unlocked : 'Почати гру'}</button><button class="btn ghost" id="bOnline">Бій онлайн</button>
 <button class="btn ghost" id="bArsenal">Арсенал</button><button class="btn ghost" id="bSettings">Налаштування</button></div>
-  <p class="small" style="margin-top:14px">Моделі: Mateusz Woliński, BarcodeGames, Harri Snellman, FJH, Sean Thomas, Hitansh 3D (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
+  <p class="small" style="margin-top:14px">Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Harri Snellman, FJH, Sean Thomas, Hitansh 3D (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
   $('#bPlay').onclick = () => briefing(Math.min(save.unlocked, LEVELS.length) - 1);
   $('#bOnline').onclick = () => mpScreen('');
   ovBox.querySelectorAll('.lv').forEach((b) => { b.onclick = () => briefing(+b.dataset.lv); });
@@ -3198,10 +3290,10 @@ function autopilot(dt) {
 
 /* ================= ONLINE TEAM MODE =================
    Server: worker/strike-worker.js (Cloudflare Durable Object per room). Clients own their movement;
-   the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = Null Crew (Soldier model). */
+   the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
-const TEAM_NAME = { q: 'QA', n: 'Null Crew' };
-const CLIENT_VER = '20261216c'; // bump on every release: players with another build get a refresh hint
+const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
+const CLIENT_VER = '20261216d'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -3322,7 +3414,7 @@ function roundMsg(m) {
   } else if (m.win) {
     const why = { elim: 'суперників знешкоджено', time: 'час вийшов', boom: 'бомба вибухнула', defuse: 'бомбу знешкоджено' }[m.why] || '';
     toast(`${m.win === N.team ? 'Раунд виграно' : 'Раунд програно'}: ${TEAM_NAME[m.win]}, ${why}`, 3.2);
-    feed(`QA ${r.wins.q} : ${r.wins.n} Null Crew`);
+    feed(`MGROUP SWAT ${r.wins.q} : ${r.wins.n} MGROUP Terrorist`);
     if (m.win === N.team) SFX.kill();
     voice(m.win === N.team ? 'winner' : 'you_lose');
   } else if (r.phase === 'live' && prev && prev.phase === 'buy') { toast('Вперед!', 1.2); voice('fight'); if (BUY.open) buyRender(); }
@@ -3786,9 +3878,9 @@ function mpBoardHtml() {
   }
   const tbl = (t) => rows.filter((r) => r.team === t).sort((a, b) => b.k - a.k || a.d - b.d).map((r) => tr(r)).join('') || '<tr><td></td><td class="small" colspan="5">нікого</td></tr>', alive = (t) => rows.filter((r) => r.team === t && !r.dead).length + '/' + rows.filter((r) => r.team === t).length;
   return `<div class="lab">Кімната ${esc(N.room)} · ${N.mode === 'bomb' ? `підрив · раунд ${N.round ? N.round.n : 0} · до 8 перемог` : `бій до ${N.goal} · ${fmt((N.endsAt - serverNow()) / 1000)}`}</div>
-  <div id="score"><span class="tq">QA ${N.score.q}</span> : <span class="tn">${N.score.n} Null Crew</span></div>
-  <table style="margin-top:8px">${hd(`QA · живих ${alive('q')}`, 'tq', '')}${tbl('q')}
-  ${hd(`Null Crew · живих ${alive('n')}`, 'tn', ' style="padding-top:12px"')}${tbl('n')}</table>`;
+  <div id="score"><span class="tq">MGROUP SWAT ${N.score.q}</span> : <span class="tn">${N.score.n} MGROUP Terrorist</span></div>
+  <table style="margin-top:8px">${hd(`MGROUP SWAT · живих ${alive('q')}`, 'tq', '')}${tbl('q')}
+  ${hd(`MGROUP Terrorist · живих ${alive('n')}`, 'tn', ' style="padding-top:12px"')}${tbl('n')}</table>`;
 }
 function mpEndScreen(winner) {
   voice(winner === 'draw' ? 'tie' : (isFfa() ? winner === N.id : winner === N.team) ? 'you_win' : 'you_lose');
@@ -3821,8 +3913,8 @@ function mpPause() {
 function mpRulesHtml() {
   return `<div class="eyebrow">Онлайн · Підрив</div><h2>Правила</h2><div class="rules">
   <h3>Команди й мета</h3><ul>
-  <li><b class="tn">Null Crew</b> атакують: несуть бомбу й закладають її на точці <b>A</b> або <b>B</b> (жовті кільця й літери в половині карти QA, позначені на радарі).</li>
-  <li><b class="tq">QA</b> захищають: не дають закласти бомбу або знешкоджують її.</li>
+  <li><b class="tn">MGROUP Terrorist</b> атакують: несуть бомбу й закладають її на точці <b>A</b> або <b>B</b> (жовті кільця й літери в половині карти MGROUP SWAT, позначені на радарі).</li>
+  <li><b class="tq">MGROUP SWAT</b> захищають: не дають закласти бомбу або знешкоджують її.</li>
   <li>Бомбу на старті раунду отримує випадковий атакувальник. Якщо його вбили, бомба падає, і її може підібрати інший атакувальник, просто підійшовши.</li></ul>
   <h3>Хто виграє раунд</h3><ul>
   <li>Атака: усіх захисників знешкоджено або бомба вибухнула (вибух ранить усіх у радіусі 14 м).</li>
@@ -3857,16 +3949,16 @@ function mpRules(back) {
 }
 function mpScreen(room) {
   mpClose(); state = 'mpmenu'; if (document.pointerLockElement) document.exitPointerLock();
-  const nm = save.nick || ('QA-' + (100 + Math.random() * 900 | 0));
+  const nm = save.nick || ('MG-' + (100 + Math.random() * 900 | 0));
   showOv(`<div class="eyebrow">Онлайн · до 10 гравців у кімнаті</div><h2>Бій онлайн</h2>
-  <p><b>Командний бій</b>: <b class="tq">QA</b> проти <b class="tn">Null Crew</b>, перемагає команда, яка першою набере 30 знешкоджень. <b>Кожен сам за себе</b>: усі проти всіх, перемагає той, хто першим набере 20. Бій триває до 8 хвилин, відродження через 3 секунди. <b>Підрив</b>: раунди без відродження, <b class="tn">Null Crew</b> закладають бомбу на точці A або B, <b class="tq">QA</b> захищають; за перемоги й знешкодження нараховуються гроші на закупівлю (клавіша B), після 7 раундів команди міняються сторонами, перемагає та, що першою виграє 8. Режим кімнати обирає той, хто її відкрив.</p>
+  <p><b>Командний бій</b>: <b class="tq">MGROUP SWAT</b> проти <b class="tn">MGROUP Terrorist</b>, перемагає команда, яка першою набере 30 знешкоджень. <b>Кожен сам за себе</b>: усі проти всіх, перемагає той, хто першим набере 20. Бій триває до 8 хвилин, відродження через 3 секунди. <b>Підрив</b>: раунди без відродження, <b class="tn">MGROUP Terrorist</b> закладають бомбу на точці A або B, <b class="tq">MGROUP SWAT</b> захищають; за перемоги й знешкодження нараховуються гроші на закупівлю (клавіша B), після 7 раундів команди міняються сторонами, перемагає та, що першою виграє 8. Режим кімнати обирає той, хто її відкрив.</p>
   <div class="grid2">
     <label class="fld">Зброя на карті<select id="mpLoot"><option value="1">Так, 10 видів</option><option value="0">Ні</option></select></label>
     <label class="fld" style="display:none">Карта<select id="mpMap"><optgroup label="Онлайн-карти">${MP_MAP_IDS.filter((k) => !MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup><optgroup label="Карти кампанії">${MP_MAP_IDS.filter((k) => MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup></select></label>
     <label class="fld">Боти<select id="mpBots"><option value="0">Вимкнено</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}">${n}</option>`).join('')}</select></label>
     <label class="fld">Режим<select id="mpMode"><option value="team">Командний бій</option><option value="ffa">Кожен сам за себе</option><option value="bomb">Підрив: раунди й закупівля</option></select></label>
     <label class="fld">Нікнейм<input id="mpName" maxlength="16" value="${esc(nm)}" autocomplete="nickname"></label>
-    <label class="fld">Команда<select id="mpTeam"><option value="auto">Автоматично, за балансом</option><option value="q">QA</option><option value="n">Null Crew</option></select></label>
+    <label class="fld">Команда<select id="mpTeam"><option value="auto">Автоматично, за балансом</option><option value="q">MGROUP SWAT</option><option value="n">MGROUP Terrorist</option></select></label>
     <label class="fld">Код кімнати<input id="mpRoom" maxlength="8" placeholder="наприклад MG42" value="${esc(room || '')}" autocapitalize="characters"></label>
   </div>
   <div class="lab">Карта</div><div class="maps" id="mapCards">${MP_MAP_IDS.map((k) => { const lv = mpLevel(k); return `<button class="mc" data-k="${k}"><img alt="" src="${mapPlan('mp' + k, lv.map, lv.theme)}"><b>${esc(MP_MAPS[k].name.replace(/ \(етап \d+\)/, ''))}</b><span>${MP_MAPS[k].fixed ? 'карта кампанії' : 'онлайн-карта'}</span></button>`; }).join('')}</div>
@@ -3912,8 +4004,14 @@ window.__strike = {
   get state() { return state; }, get level() { return L && L.idx + 1; },
   info() { return L && { state, level: L.idx + 1, hp: P.hp, time: +L.time.toFixed(1), timer: +L.timer.toFixed(1), alive: L.bots.filter((b) => !b.dead).length, bots: L.bots.length, kills: L.kills, hold: +L.holdT.toFixed(1), bombs: L.bombs.map((b) => b.done), hostage: L.hostage && { f: L.hostage.following, r: L.hostage.rescued }, fps: +fpsAvg.toFixed(0), pos: [+P.pos.x.toFixed(1), +P.pos.z.toFixed(1)] }; },
   go(i) { briefing(i); start(); }, log: window.__strikeLog, get N() { return N; }, get M() { return MODELS; }, get WEAPONS() { return WEAPONS; }, get THREE() { return THREE; }, setUnitWeapon, get solids() { return solids; }, get input() { return input; }, get GFX() { return GFX; }, setGfx, jump() { jump(); }, nade() { throwNade(); },
-  show(kind, anim, dist, yaw) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
-    const u = makeUnit(kind), d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
+  SFW, rebuildFp(key) { const G = GUNS[key]; if (G.vmSf) { vm.remove(G.vmSf); G.vmSf = null; } const nv = gunVM(key); WEAPONS.forEach((w) => { if (w.id === key) w.vm = nv; }); return !!nv.userData.sfw; },
+  resume() { state = 'play'; }, // QA helper: unpause without the pointer lock
+  async fp(key, clip, t) { // QA helper: first person view of a catalogue weapon (waits for its animated pack), optionally posed at time t of a clip
+    if (key && SFW[key]) await sfwLoad(key); const sl = key ? equipGun(key) : P.w; P.w = sl; updatePlayer(0); WEAPONS.forEach((w, i) => { if (w.vm) w.vm.visible = i === sl; }); vm.visible = true;
+    const g = WEAPONS[sl].vm, u = g.userData; if (clip && u.actions[clip]) { Object.values(u.actions).forEach((a) => a.stop()); const a = u.actions[clip]; a.reset().play(); u.mixer.update(t || 0); } else u.mixer.update(0);
+    g.position.copy(u.base); g.rotation.set(u.rx || 0, u.ry || 0, u.rz || 0); state = 'pause'; renderer.render(scene, camera); return { sfw: !!u.sfw, clips: Object.keys(u.actions) }; },
+  show(kind, anim, dist, yaw, wcode) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
+    if (window.__shown) levelGroup.remove(window.__shown.o); const u = makeUnit(kind); if (wcode != null) setUnitWeapon(u, wcode); const d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
     levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
   }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, KP, KSW, get NB() { return NB; }, get vm() { return vm; }, get cam() { return camera; }, get scene() { return scene; }, get RV() { return { RIFLE_VM, PISTOL_VM, KNIFE_VM }; }
 };
@@ -3932,10 +4030,11 @@ Promise.all([
   ldTask('prop', LD_NAME.logo, loadLogo),
   loadModel('fighter', 'assets/models/fighter.glb'),
   loadModel('ak47', 'assets/models/ak47.glb'),
-  ...LOOT.map((k) => loadModel(GUNS[k].model, `assets/models/${GUNS[k].model}.glb`, GUNS[k].name.toLowerCase())),
+  ...['ak', 'glock', ...LOOT].map((k) => loadModel(GUNS[k].model, GUNS[k].model.startsWith('g3_') ? `assets/models/g3/g_${GUNS[k].model.slice(3)}.glb` : `assets/models/${GUNS[k].model}.glb`, GUNS[k].name.toLowerCase())),
   ...(AUTOTEST ? [] : SND_KEYS.map((k) => ldTask('snd', k.startsWith('v_') ? 'голос: ' + k.slice(2).replace(/_/g, ' ') : k.startsWith('st_') ? 'кроки: ' + k.split('_')[1] : k.startsWith('boom') ? 'вибух' : 'постріл: ' + (GUNS[k] ? GUNS[k].name.toLowerCase() : k), () => fetch('assets/sfx/' + k + '.m4a').then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null).then((b) => { SNDRAW[k] = b; })))),
   loadModel('fps_akm', 'assets/models/fps_akm.glb'),
   loadModel('sf_m4', 'assets/models/sf/m4_fps.glb'),
+  loadModel('sfw_W_glock', 'assets/models/sfw/W_glock.glb'),
   loadModel('sf_knife', 'assets/models/sf/K1.glb'),
   loadModel('sf_frag', 'assets/models/sf/G6.glb'), loadModel('sf_flash', 'assets/models/sf/G7.glb'), loadModel('sf_smoke', 'assets/models/sf/G8.glb'),
   loadModel('fps_glock', 'assets/models/fps_glock.glb'),
