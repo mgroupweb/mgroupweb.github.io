@@ -95,6 +95,15 @@ h2{font-size:clamp(24px,4vw,34px)}
 .lvls{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:16px 0}
 .lv{border:1px solid var(--line);background:rgba(64,208,255,.06);color:var(--ink);border-radius:12px;padding:10px;text-align:left;cursor:pointer;font:inherit}
 .lv b{display:block;font-size:13px;color:var(--cyan)}
+.lv img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px;margin-bottom:8px;image-rendering:pixelated;background:#0b1020}
+.maps{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;margin:4px 0 6px}
+.mc{flex:0 0 150px;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#0d1124;cursor:pointer;padding:0;color:var(--ink);font:inherit;text-align:left}
+.mc img{display:block;width:100%;height:100px;object-fit:cover;image-rendering:pixelated}.mc b{display:block;padding:6px 8px 0;font-size:13px}.mc span{display:block;padding:0 8px 8px;font-size:11px;color:var(--muted)}
+.mc.sel{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(64,208,255,.25)}.mc:hover{border-color:var(--cyan)}
+.ars{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:14px 0;max-height:46vh;overflow:auto;padding:2px}
+.ac{border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,rgba(64,208,255,.09),rgba(255,255,255,.02));padding:8px;cursor:pointer;color:var(--ink);text-align:left;font:inherit}.ac:hover,.ac.sel{border-color:var(--cyan)}
+.ac img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain}.ac b{display:block;font-size:13px;margin-top:4px}.ac span{font-size:11px;color:var(--muted)}
+.astat{display:grid;grid-template-columns:120px 1fr 64px;gap:6px 10px;align-items:center;font-size:13px}.astat i{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.astat i u{display:block;height:100%;background:var(--cyan)}.astat em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
 .lv span{display:block;font-size:14px;font-weight:600;line-height:1.25}
 .lv em{font-style:normal;font-size:13px;color:var(--amber)}
 .lv:disabled{opacity:.4;cursor:not-allowed}
@@ -149,7 +158,13 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 #tJump{right:196px;bottom:112px;width:56px;height:56px}
 #tSwap{right:196px;bottom:40px;width:56px;height:56px}
 #tPause{right:16px;top:170px;width:44px;height:44px}
-#board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);display:none;padding:14px 18px}
+#board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,94vw);max-height:86vh;overflow:auto;display:none;padding:14px 18px}
+#board td.eq{white-space:nowrap;color:var(--ink)}#board td.eq svg{height:15px;width:46px;vertical-align:middle;fill:currentColor;opacity:.85}#board tr.dead td{opacity:.45}#board td.x{width:18px;color:var(--red);text-align:center}#board td.kd,#board th.kd{text-align:right;width:60px}
+#board .bhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}#board .bhead b{font-size:22px;font-variant-numeric:tabular-nums}
+#slots{position:absolute;right:16px;bottom:34vh;display:flex;flex-direction:column;align-items:flex-end;gap:6px;opacity:0;transition:opacity .5s;pointer-events:none}#slots.on{opacity:1;transition:opacity .12s}
+#slots .sl{display:flex;align-items:center;gap:10px;color:rgba(232,236,247,.55)}#slots .sl svg{height:26px;width:84px;fill:currentColor;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}#slots .sl i{font-style:normal;font:700 13px system-ui;min-width:10px;text-align:right}
+#slots .sl.cur{color:var(--cyan)}#slots .sl.cur svg{height:32px;width:104px}#slots .nm{font:700 13px system-ui;color:var(--ink);margin:-2px 22px 2px 0}#slots .cnt{font:600 11px system-ui;margin-left:-6px}
+@media (max-width:760px){#slots{display:none}}
 #board.on{display:block}
 #board table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 #board td,#board th,.box table td,.box table th{padding:4px 6px;text-align:left}.box table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.box td.n,.box th.n{text-align:right;width:90px}.box tr.me td{color:var(--amber)}.box th{color:var(--muted);font-weight:600;font-size:12px}#board th{color:var(--muted);font-weight:600;font-size:12px}
@@ -186,6 +201,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
   <div id="buyMenu" role="dialog" aria-label="Закупівля"></div>
   <div class="pan" id="pAmmo"><div class="lab" id="wName">АКМ</div><div class="val" id="ammoVal">30 <small>/ 90</small></div><div class="lab" id="grenHud"></div></div>
   <div class="pan" id="board"></div>
+  <div id="slots"></div>
   <div id="fps"></div>
   <div id="vig"></div>
   <div id="flashOv"></div>
@@ -1313,12 +1329,13 @@ const RB = { faceY: 0, gunR: [-.15, 1.4, .3], gunLow: .55, gripR: .40, gripL: .7
 // third person weapons, in unit space (unit faces +Z, its right hand side is -X): rifle at the shoulder, pistol at arm's length, knife low in the right hand
 const RB_WEP = [{ pos: [-.15, 1.4, .3] }, { pos: [-.04, 1.4, .46] }, { pos: [-.24, 1.08, .34], rx: -.35 }];
 function knifeMesh() { // tactical knife, blade along +Z from the guard (origin = middle of the handle)
-  const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xd9dee6, roughness: .32, metalness: .35, emissive: 0x2a2e36 }), dark = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: .7 });
-  const sh = new THREE.Shape(); sh.moveTo(0, -.016); sh.lineTo(.1, -.017); sh.quadraticCurveTo(.158, -.016, .178, .007); sh.lineTo(.128, .017); sh.lineTo(0, .017); sh.lineTo(0, -.016); // combat blade: straight spine, clip point, belly
+  const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xb4bbc6, roughness: .3, metalness: .45, emissive: 0x1c2027 }), dark = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: .7 });
+  const sh = new THREE.Shape(); sh.moveTo(0, -.016); sh.lineTo(.19, -.017); sh.quadraticCurveTo(.25, -.015, .27, .006); sh.lineTo(.2, .016); sh.lineTo(0, .016); sh.lineTo(0, -.016); // long hunting blade: clip point and belly
   const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .004, bevelEnabled: true, bevelThickness: .0015, bevelSize: .0015, bevelSegments: 1 }), steel);
   blade.rotation.y = -Math.PI / 2; blade.position.set(-.002, 0, .06); g.add(blade);
-  const fuller = new THREE.Mesh(new THREE.BoxGeometry(.0075, .005, .085), new THREE.MeshStandardMaterial({ color: 0x8a919c, roughness: .4, metalness: .5 })); fuller.position.set(-.0005, .006, .115); g.add(fuller);
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(.016, .058, .01), dark); guard.position.z = .055; g.add(guard);
+  const fuller = new THREE.Mesh(new THREE.BoxGeometry(.0075, .005, .14), new THREE.MeshStandardMaterial({ color: 0x8a919c, roughness: .4, metalness: .5 })); fuller.position.set(-.0005, .004, .145); g.add(fuller);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(.012, .05, .009), steel); guard.position.set(0, .004, .055); g.add(guard);
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(.011, .0026, 6, 14, Math.PI * 1.25), steel); loop.rotation.set(0, Math.PI / 2, Math.PI * .9); loop.position.set(0, -.026, .046); g.add(loop); // finger loop under the guard
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(.0145, .0165, .11, 12), dark); handle.rotation.x = Math.PI / 2; handle.scale.set(1, 1, .8); g.add(handle);
   for (const z of [-.03, -.005, .02]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.0158, .0022, 5, 12), dark); r.position.z = z; g.add(r); } // grip rings
   const pom = new THREE.Mesh(new THREE.CylinderGeometry(.012, .017, .014, 10), steel); pom.rotation.x = Math.PI / 2; pom.position.z = -.062; g.add(pom);
@@ -1547,7 +1564,7 @@ function vmPlay(g, name, dur) {
 }
 let RIFLE_VM = null, PISTOL_VM = null, KNIFE_VM = null;
 // knife in first person: arm bent, fist low on the right seen from the knuckles, blade forward, up and a little left (arm IK + fist aim every frame)
-const KP = { hand: [.06, -.052, -.098], pole: [.25, -.3, .02], ltip: [.25, 1, 0], lspine: [1, -.25, 0], tip: [-.25, .45, -1], spine: [.5, 1, .35] };
+const KP = { hand: [.072, -.058, -.1], pole: [.3, -.35, .05], lh: [-.058, -.064, -.1], lpole: [-.3, -.35, .05], ltip: [.25, 1, 0], lspine: [1, -.25, 0], tip: [-.82, .4, -.42], spine: [.5, 1, .35] };
 // swing keys: [time, hand offset, blade direction]; slash A right to left, slash B backhand left to right, stab = pull back and thrust
 const KSW = {
   a: [[0, [0, 0, 0], null], [.18, [.012, .012, .006], [.3, .75, -1]], [.52, [-.032, -.014, -.026], [-1, -.12, -.55]], [1, [0, 0, 0], null]],
@@ -1564,12 +1581,13 @@ function kpSwing(keys, t) { // hand offset -> kpH, blade direction -> kpT (smoot
     kpA.fromArray(d0 || KP.tip).normalize(); kpB.fromArray(d1 || KP.tip).normalize(); kpT.copy(kpA).lerp(kpB, k).normalize(); break; }
 }
 function knifePose(g, dt) {
-  const u = g.userData; if (!u.kb) u.kb = { up: g.getObjectByName('UpperArmR001'), lo: g.getObjectByName('LowerArmR001'), hand: g.getObjectByName('HandR001') };
+  const u = g.userData; if (!u.kb) u.kb = { up: g.getObjectByName('UpperArmR001'), lo: g.getObjectByName('LowerArmR001'), hand: g.getObjectByName('HandR001'), lup: g.getObjectByName('UpperArmL'), llo: g.getObjectByName('LowerArmL'), lhand: g.getObjectByName('HandL') };
   const b = u.kb, tt = L ? L.time : 0; g.updateMatrixWorld(true);
   if (P.stabT > 0) kpSwing(KSW.s, 1 - P.stabT / .55); else if (P.slashT > 0) kpSwing(P.slashB ? KSW.b : KSW.a, 1 - P.slashT / .3); else { kpH.set(0, 0, 0); kpT.fromArray(KP.tip).normalize(); }
   kpH.x += Math.sin(tt * 1.3) * .0012; kpH.y += Math.sin(tt * 2.1) * .0009; // breathing
   kpV.fromArray(KP.hand).add(kpH); kpP.fromArray(KP.pole); camera.localToWorld(kpV); camera.localToWorld(kpP);
   ik2(b.up, b.lo, b.hand, kpV, kpP);
+  if (b.lup) { kpV.fromArray(KP.lh); kpV.x -= kpH.x * .25; kpV.y += Math.sin(tt * 2.1 + 1) * .0008 - kpH.y * .2; kpP.fromArray(KP.lpole); camera.localToWorld(kpV); camera.localToWorld(kpP); ik2(b.lup, b.llo, b.lhand, kpV, kpP); } // free hand follows the swing a little
   if (!u.kpiv) return;
   u.kpiv.quaternion.setFromRotationMatrix(kpBasis(kpA.fromArray(KP.ltip), KP.lspine)); g.updateMatrixWorld(true); // the knife runs through the fist like a pistol grip
   kpQ.setFromRotationMatrix(kpBasis(kpT, KP.spine)).premultiply(camera.getWorldQuaternion(kpQ2)); // where the blade should point
@@ -1577,14 +1595,14 @@ function knifePose(g, dt) {
   b.hand.getWorldQuaternion(kpQ3); b.hand.parent.getWorldQuaternion(kpQ4);
   b.hand.quaternion.copy(kpQ4.invert().multiply(kpQ.multiply(kpQ3)));
 }
-const KNIFE = { model: 'knife', axis: '+z', len: .27, grip: .22, inHand: { roll: -.5, yaw: .15, pitch: .02, off: [0, .01, 0] } };
+const KNIFE = { model: 'knife', axis: '+z', len: .35, grip: .17, inHand: { roll: -.5, yaw: .15, pitch: .02, off: [0, .01, 0] } };
 function buildViewModels() {
   RIFLE_VM = buildFpsVM('fps_akm', [-11, 5.4, -2.9], [12.4, 1.41, 1.72], 'Root', .11);
   PISTOL_VM = buildFpsVM('fps_glock', [-9.5, 3.9, .6], [5.52, 1.75, 3.66], 'Root', .08);
   [RIFLE_VM, PISTOL_VM].forEach((g) => { vm.add(g); g.visible = false; });
   MODELS.knife = { scene: (() => { const k = new THREE.Group(); k.add(knifeMesh()); return k; })(), animations: [] };
   KNIFE_VM = buildFpsVM('fps_glock', [-9.5, 3.9, .6], null, 'Root', .01, Object.assign({ refLen: .186, refGrip: .25 }, KNIFE)); vm.add(KNIFE_VM); KNIFE_VM.visible = false;
-  { const u = KNIFE_VM.userData; KNIFE_VM.traverse((o) => { if (o.name === 'UpperArmL') u.hideL = o; }); u.knife = true; } // one-handed: left arm folded away
+  KNIFE_VM.userData.knife = true; // right fist holds the knife, the free left hand hangs low on the left (both posed in knifePose)
   WEAPONS[0].vm = RIFLE_VM; WEAPONS[1].vm = PISTOL_VM; WEAPONS[2].vm = KNIFE_VM; GUNS.ak.vm = RIFLE_VM; GUNS.glock.vm = PISTOL_VM;
 }
 function gunVM(key) { // first person model for a catalogue weapon, built on first use
@@ -2134,7 +2152,7 @@ function spawnBot(x, z, boss) {
   r.o.position.set(x, 0, z); r.o.rotation.y = Math.random() * Math.PI * 2; levelGroup.add(r.o);
   const bot = { r, pos: r.o.position, boss: !!boss, hp: boss ? 900 : d.hp, maxHp: boss ? 900 : d.hp, state: 'patrol', home: new V3(x, 0, z), path: null, pathI: 0, pathT: 0, goal: null,
     yaw: r.o.rotation.y, seeT: 0, lastSeen: new V3(), lastSeenT: -99, react: 0, fireCd: rnd(.5, 1.5), burst: 0, burstT: 0, coverT: 0, coverUntil: 0, strafe: 0, strafeT: 0, dead: false, deadT: 0, losT: Math.random() * .15, sees: false, spotted: -99, waitT: rnd(0, 2), id: L.bots.length + 1, s: r.scale, human: !!r.human };
-  playAnim(r, 'Idle', 0); L.bots.push(bot); if (boss) L.boss = bot;
+  bot.name = boss ? 'Kernel Panic' : NC_NAMES[L.bots.length % NC_NAMES.length]; bot.k = 0; playAnim(r, 'Idle', 0); L.bots.push(bot); if (boss) L.boss = bot;
   return bot;
 }
 
@@ -2143,7 +2161,7 @@ function setWeapon(i, instant) {
   if (P.w !== i) P.lastW = P.w; P.w = i; WEAPONS.forEach((w, k) => { w.vm.visible = k === i; });
   const u = WEAPONS[i].vm.userData; Object.values(u.actions).forEach((a) => a.stop()); u.actions.Idle.play();
   const muzzle = WEAPONS[i].vm.userData.muzzle; muzzle.add(flash);
-  P.switching = instant ? 0 : .35; P.reloading = 0; input.tzoom = false; updateAmmoHud();
+  P.switching = instant ? 0 : .35; P.reloading = 0; input.tzoom = false; updateAmmoHud(); if (!instant) showSlots();
 }
 function switchWeapon(i) { if (i === P.w || !P.alive) return; setWeapon(i); }
 function startReload() {
@@ -2438,7 +2456,7 @@ function hurtPlayer(dmg, b) {
   $('#vig').style.opacity = String(clamp(.35 + dmg / 25, 0, 1)); setTimeout(() => { $('#vig').style.opacity = '0'; }, 120);
   const a = Math.atan2(-(b.pos.x - P.pos.x), -(b.pos.z - P.pos.z)); const rel = angDiff(P.yaw, a);
   const arc = $('#dmgArc'); arc.parentElement.style.transform = `rotate(${-rel}rad)`; arc.style.transition = 'none'; arc.style.opacity = '1'; requestAnimationFrame(() => { arc.style.transition = 'opacity .8s'; arc.style.opacity = '0'; });
-  if (P.hp <= 0) { P.hp = 0; P.alive = false; fail('Тебе вивели з бою', 'Нападники виявились швидшими. Спробуй частіше ховатися за укриттям і присідати під час стрільби.'); }
+  if (P.hp <= 0) { P.hp = 0; P.alive = false; if (b) b.k = (b.k || 0) + 1; fail('Тебе вивели з бою', 'Нападники виявились швидшими. Спробуй частіше ховатися за укриттям і присідати під час стрільби.'); }
   updateHpHud();
 }
 function updateBot(b, dt) {
@@ -2699,6 +2717,42 @@ function updatePlayer(dt) {
 
 /* ================= HUD ================= */
 const radar = $('#radar'), rctx = radar.getContext('2d');
+// weapon silhouettes for the slot list and the scoreboard (drawn for this game, viewBox 100x32)
+const ICON = {
+  rifle: 'M2 12L22 9h4V8h44v2h26v3H70l-2 2H56l-4 11h-6l2-10h-8l-3 6h-5l1-6h-7L6 22l-4-2z',
+  pistol: 'M30 6h58v8H54l-2 2h-6l-2 12H32l4-14h-6zM46 16h6l-1 5h-6z',
+  knife: 'M14 15q0-3 4-3l22 1V9h3v4l27-1q16-1 27-5-6 11-25 12H43v4h-3v-4l-22 1q-4 0-4-2z',
+  shotgun: 'M2 13l22-3h6V9h66v3H62v3H44v-2h-8l-2 4h-6L6 21l-4-2z',
+  sniper: 'M2 13l22-3h4V9h46v2h24v2H74l-2 2H46l-2 4h-6v-4H28L6 22l-4-2zM36 3h28v4H36zM42 7h3v2h-3zM55 7h3v2h-3z',
+  smg: 'M14 11l6-2h54v2h14v3H70l-4 2h-8l-2 12h-6l2-12h-8l-2 6h-6l2-6H20l-6-2z',
+  revolver: 'M28 7h62v5H56v5H46l-4 11H30l6-14h-8zM44 9h12v7H44z',
+  frag: 'M45 8h10v4H45zM50 12c-10 0-12 8-10 13 2 5 18 5 20 0 2-5 0-13-10-13zM56 9l8-4 1 2-7 4z',
+  smoke: 'M42 9h16v21H42zM45 5h10v4H45z',
+  flash: 'M43 11h14v19H43zM46 6h8v5h-8zM57 12l7-4 1 2-7 4z',
+  ext: 'M44 11q0-5 6-5t6 5v19H44zM48 2h6v4h-6zM54 3l10 3-1 2-9-3z'
+};
+const GUN_ICON = { ak: 'rifle', glock: 'pistol', knife: 'knife', shotgun: 'shotgun', sawedoff: 'shotgun', double: 'shotgun', pump590: 'shotgun', autoshot: 'shotgun', sniper: 'sniper', smg: 'smg', smg2: 'smg', mp5: 'smg', revolver: 'revolver' };
+const icon = (k) => `<svg viewBox="0 0 100 32" aria-hidden="true"><path d="${ICON[k] || ICON.rifle}"/></svg>`;
+const wIcon = (w) => icon(w.melee ? 'knife' : GUN_ICON[w.id] || (w.cls === 's' ? 'pistol' : 'rifle'));
+let slotsT = 0;
+function showSlots(t) { slotsT = t || 2.6; const el = $('#slots'); if (!el || !L) return; el.classList.add('on');
+  const row = (key, ic, cur, nm, cnt) => `<div class="sl${cur ? ' cur' : ''}">${ic}${cnt ? `<span class="cnt">×${cnt}</span>` : ''}<i>${key}</i></div>${cur && nm ? `<div class="nm">${esc(nm)}</div>` : ''}`;
+  let h = '';
+  if (P.hasPrim !== false) h += row(1, wIcon(WEAPONS[0]), P.w === 0, WEAPONS[0].name);
+  h += row(2, wIcon(WEAPONS[1]), P.w === 1, WEAPONS[1].name) + row(3, icon('knife'), P.w === 2, WEAPONS[2].name);
+  if (P.gren) NADE_ORDER.forEach((k, i) => { if (P.gren[k] > 0) h += row(i < 3 ? i + 4 : 'G', icon(k), false, '', P.gren[k] > 1 ? P.gren[k] : 0); });
+  el.innerHTML = h;
+}
+const NC_NAMES = ['Kernel', 'Patch', 'Cache', 'Daemon', 'Glitch', 'Proxy', 'Spoof', 'Hash', 'Byte', 'Script', 'Packet', 'Latch', 'Socket', 'Cookie', 'Buffer', 'Thread'];
+function spBoardHtml() { // campaign scoreboard: you against Null Crew, kills / deaths / K/D and what each one carries
+  const kd = (k, d) => (d ? k / d : k).toFixed(1), alive = L.bots.filter((b) => !b.dead).length;
+  const me = `<tr class="me"><td class="x"></td><td>${esc(save.nick || 'Ти')} (ти)</td><td class="eq">${P.hasPrim !== false ? wIcon(WEAPONS[0]) : ''}${wIcon(WEAPONS[1])}</td><td class="n">${L.kills}</td><td class="n">${P.alive ? 0 : 1}</td><td class="kd">${kd(L.kills, P.alive ? 0 : 1)}</td></tr>`;
+  const bots = L.bots.slice().sort((a, b) => (a.dead - b.dead) || (b.k || 0) - (a.k || 0)).map((b) => { const d = b.dead ? 1 : 0, g = b.r.wi >= 0 ? GUN_CODES[b.r.wi] : (b.r.wcls === 's' ? 'glock' : 'ak');
+    return `<tr class="${b.dead ? 'dead' : ''}"><td class="x">${b.dead ? '✕' : ''}</td><td>${esc(b.name || 'Null Crew')}</td><td class="eq">${b.dead ? '' : icon(GUN_ICON[g] || 'rifle')}</td><td class="n">${b.k || 0}</td><td class="n">${d}</td><td class="kd">${kd(b.k || 0, d)}</td></tr>`; }).join('');
+  const th = (t, cls) => `<tr><th></th><th class="${cls}">${t}</th><th>Спорядження</th><th class="n">Вбивства</th><th class="n">Смерті</th><th class="kd">K/D</th></tr>`;
+  return `<div class="bhead"><div class="lab">Етап ${L.idx + 1} · ${esc(L.def.name)}</div><b>${L.timer > 0 ? fmt(L.timer) : fmt(L.time)}</b></div>
+  <table style="margin-top:8px">${th('QA · живих 1/1', 'tq')}${me}<tr><td colspan="6" style="height:10px"></td></tr>${th(`Null Crew · живих ${alive}/${L.bots.length}`, 'tn')}${bots}</table>`;
+}
 function updateAmmoHud() {
   const w = WEAPONS[P.w];
   $('#wName').textContent = w.name + (P.reloading > 0 ? ' · перезарядка' : '');
@@ -2728,7 +2782,8 @@ function updateHud(dt) {
   else pg.classList.remove('on');
   if (hudT > 0) return; hudT = .1;
   $('#objText').textContent = objectiveText();
-  const bd = $('#board'), showB = mpOn() && (keys[KB.board] || !P.alive || N.phase !== 'play'); bd.classList.toggle('on', showB); if (showB) bd.innerHTML = mpBoardHtml();
+  const bd = $('#board'), showB = mpOn() ? (keys[KB.board] || !P.alive || N.phase !== 'play') : !!keys[KB.board]; bd.classList.toggle('on', showB); if (showB) bd.innerHTML = mpOn() ? mpBoardHtml() : spBoardHtml();
+  if (slotsT > 0) { slotsT -= .1; if (slotsT <= 0) $('#slots').classList.remove('on'); } if (keys[KB.board] && slotsT < .2) showSlots(.3);
   const ch = $('#cashHud'); if (bombOn()) ch.innerHTML = `<b>$${N.money}</b>${N.armor > 0 ? ` · броня ${N.armor}${N.helmet ? ' + шолом' : ''}` : ''}${N.kit ? ' · набір сапера' : ''}`; else if (ch.innerHTML) ch.innerHTML = '';
   const tm = $('#timer'); if (bombOn()) { const left = (N.round.endsAt - serverNow()) / 1000; tm.textContent = (N.round.phase === 'buy' ? 'закупівля ' : '') + fmt(left) + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.toggle('urgent', N.round.phase === 'planted' || (N.round.phase === 'live' && left < 20)); }
   else if (mpOn() && N.mode === 'bomb') { tm.textContent = 'розминка' + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.remove('urgent'); }
@@ -2860,10 +2915,50 @@ function settingsScreen(back) {
   $('#bSetBack').onclick = () => { leave(); back(); };
   xhPrev();
 }
+// map plans for the stage and map cards: drawn from the level grid (walls, cover, team bases)
+const MAP_TINT = { office: '#22355c', server: '#173847', lobby: '#2c3a59', roof: '#363e4f', warehouse: '#463a26', parking: '#333a45', dc: '#1b2d44' }, PLAN = {};
+function mapPlan(key, rows, theme) {
+  if (PLAN[key]) return PLAN[key];
+  const h = rows.length, w = Math.max(...rows.map((r) => r.length)), k = Math.max(3, Math.floor(Math.min(320 / w, 200 / h))), c = document.createElement('canvas'); c.width = w * k; c.height = h * k;
+  const x = c.getContext('2d'); x.fillStyle = MAP_TINT[theme] || '#22355c'; x.fillRect(0, 0, c.width, c.height);
+  rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const ch = r[i];
+    if (ch === '#') { x.fillStyle = '#0a0f1f'; x.fillRect(i * k, j * k, k, k); }
+    else if (SOLID[ch]) { x.fillStyle = 'rgba(210,222,245,.38)'; x.fillRect(i * k + 1, j * k + 1, k - 2, k - 2); }
+    else if ('TUPSek'.includes(ch)) { x.fillStyle = ch === 'T' || ch === 'P' || ch === 'S' ? '#40d0ff' : '#ff4d5e'; x.beginPath(); x.arc(i * k + k / 2, j * k + k / 2, k * .42, 0, 7); x.fill(); }
+    else if ('BHZX'.includes(ch)) { x.fillStyle = '#ffc24b'; x.fillRect(i * k, j * k, k, k); } } });
+  return (PLAN[key] = c.toDataURL());
+}
+// arsenal: every weapon of the game rendered once into a picture, with its numbers
+let ARS = null; const ARS_IMG = {};
+function arsThumb(key) {
+  if (ARS_IMG[key]) return ARS_IMG[key];
+  if (!ARS) { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const r = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true, preserveDrawingBuffer: true }); r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.7;
+    const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xdde6ff, 0x2a2e38, 1.2)); const d = new THREE.DirectionalLight(0xffffff, 1.5); d.position.set(1, 2, 3); sc.add(d);
+    ARS = { r, sc, cam: new THREE.PerspectiveCamera(22, 16 / 9, .01, 50) }; }
+  const { r, sc, cam } = ARS, m = key === 'knife' ? knifeMesh() : gunModel(GUNS[key], 1), g = new THREE.Group(); if (key === 'knife') m.rotation.y = Math.PI / 2;
+  g.add(m); g.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g), ctr = bb.getCenter(new V3()), sz = bb.getSize(new V3()); m.position.sub(ctr); g.rotation.set(.08, -.32, .1);
+  const R = Math.max(sz.x, sz.y * 1.78) * .5; cam.position.set(0, 0, R / Math.tan(11 * Math.PI / 180) * .8); cam.lookAt(0, 0, 0);
+  sc.add(g); r.render(sc, cam); sc.remove(g); return (ARS_IMG[key] = r.domElement.toDataURL());
+}
+const ARS_TYPE = { rifle: 'Автомат', pistol: 'Пістолет', revolver: 'Револьвер', smg: 'Пістолет-кулемет', shotgun: 'Дробовик', sniper: 'Снайперська гвинтівка', knife: 'Ближній бій' };
+function arsenalScreen(back) {
+  const keys = ['ak', 'glock', 'knife', ...LOOT], data = (k) => k === 'knife' ? Object.assign({ id: 'knife' }, WEAPONS[2]) : GUNS[k];
+  showOv(`<div class="eyebrow">Арсенал · ${keys.length} видів зброї</div><h2>Зброя Mgroup Strike</h2><p class="small">Автомат, пістолет і ніж видають на старті. Решту можна підібрати на карті або купити в режимі «Підрив».</p>
+  <div class="ars">${keys.map((k) => `<button class="ac" data-k="${k}"><img alt="" src="${arsThumb(k)}"><b>${esc(data(k).name)}</b><span>${ARS_TYPE[GUN_ICON[k]] || ''}</span></button>`).join('')}</div>
+  <div id="arsInfo" class="stat" style="min-height:120px"></div>
+  <div class="row"><button class="btn" id="bArsBack">Назад</button></div>`);
+  const info = (k) => { const w = data(k), dmg = w.dmg * (w.pellets || 1), rpm = Math.round(60 / w.rate), acc = w.melee ? 1 : clamp(1 - (w.spread || 0) * 9, .05, 1);
+    const bar = (lab, v, max, txt) => `<span>${lab}</span><i><u style="width:${clamp(v / max, .03, 1) * 100}%"></u></i><em>${txt}</em>`;
+    $('#arsInfo').innerHTML = `<div style="font-weight:800;margin-bottom:8px">${esc(w.name)} <span class="small">${ARS_TYPE[GUN_ICON[k]] || ''}${PRICE[k] ? ' · $' + PRICE[k] : ''}</span></div><div class="astat">
+      ${bar('Шкода за постріл', dmg, 130, w.melee ? '55 / 65' : dmg)}${bar('Темп, пострілів/хв', rpm, 1000, rpm)}${bar('Точність', acc, 1, Math.round(acc * 100) + '%')}${w.melee ? bar('Дальність', 2.1, 30, '2 м') : bar('Магазин', w.mag, 40, w.mag)}${w.zoom ? bar('Приціл', w.zoom, 20, '×' + Math.round(w.zoom / 5)) : ''}</div>`;
+    ovBox.querySelectorAll('.ac').forEach((b) => b.classList.toggle('sel', b.dataset.k === k)); };
+  ovBox.querySelectorAll('.ac').forEach((b) => { b.onclick = () => info(b.dataset.k); }); info('ak');
+  $('#bArsBack').onclick = back;
+}
 function menu() {
   mpClose();
   state = 'menu'; if (document.pointerLockElement) document.exitPointerLock();
-  const lv = LEVELS.map((l, i) => `<button class="lv" data-lv="${i}" ${i + 1 > save.unlocked ? 'disabled' : ''}><b>Етап ${i + 1}</b><span>${l.name}</span><em>${save.stars[i] ? starsHtml(save.stars[i]) : (i + 1 > save.unlocked ? 'закрито' : '')}</em></button>`).join('');
+  const lv = LEVELS.map((l, i) => `<button class="lv" data-lv="${i}" ${i + 1 > save.unlocked ? 'disabled' : ''}><img alt="" src="${mapPlan('lv' + i, l.map, l.theme)}"><b>Етап ${i + 1}</b><span>${l.name}</span><em>${save.stars[i] ? starsHtml(save.stars[i]) : (i + 1 > save.unlocked ? 'закрито' : '')}</em></button>`).join('');
   showOv(`<div class="eyebrow">Тактичний шутер · Mgroup</div>
   <h1>Mgroup <b>Strike</b>: Bot Breach</h1>
   <p>Хакерське угруповання Null Crew захопило офіс Mgroup: озброєні найманці і оперативники в костюмах. Ти в загоні QA-спецпризначення: відвойовуй офіс етап за етапом або збери команду і грай онлайн, QA проти Null Crew.</p>
@@ -2871,12 +2966,13 @@ function menu() {
   ${IS_TOUCH ? `<p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p>`
     : `<div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип</div><div><kbd>ПКМ</kbd> приціл снайперки, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div>`}
   <div class="row"><button class="btn" id="bPlay">${save.unlocked > 1 ? 'Продовжити: етап ' + save.unlocked : 'Почати гру'}</button><button class="btn ghost" id="bOnline">Бій онлайн</button>
-<button class="btn ghost" id="bSettings">Налаштування</button></div>
+<button class="btn ghost" id="bArsenal">Арсенал</button><button class="btn ghost" id="bSettings">Налаштування</button></div>
   <p class="small" style="margin-top:14px">Моделі: KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</p>`);
   $('#bPlay').onclick = () => briefing(Math.min(save.unlocked, LEVELS.length) - 1);
   $('#bOnline').onclick = () => mpScreen('');
   ovBox.querySelectorAll('.lv').forEach((b) => { b.onclick = () => briefing(+b.dataset.lv); });
   $('#bSettings').onclick = () => settingsScreen(() => menu());
+  $('#bArsenal').onclick = () => arsenalScreen(() => menu());
 }
 function briefing(i) {
   audio(); state = 'brief'; const l = LEVELS[i];
@@ -2995,7 +3091,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = Null Crew (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'QA', n: 'Null Crew' };
-const CLIENT_VER = '20261215n'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261216a'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -3568,17 +3664,18 @@ function mpLost() {
   $('#bRecon').onclick = () => mpConnect(N.room); $('#bMenu').onclick = () => menu();
 }
 function mpBoardHtml() {
-  const rows = [{ id: N.id, name: N.name, team: N.team, k: N.k, d: N.d, me: true }, ...[...N.players.values()].map((r) => ({ id: r.id, name: r.name, team: r.team, k: r.k, d: r.d }))];
+  const rows = [{ id: N.id, name: N.name, team: N.team, k: N.k, d: N.d, me: true, eq: P.alive ? wIcon(WEAPONS[P.w]) : '', dead: !P.alive }, ...[...N.players.values()].map((r) => ({ id: r.id, name: r.name, team: r.team, k: r.k, d: r.d, dead: r.alive === false, eq: r.alive !== false && r.unit && r.unit.wi >= 0 ? icon(GUN_ICON[GUN_CODES[r.unit.wi]] || 'rifle') : '' }))];
+  const kd = (r) => ((r.d ? r.k / r.d : r.k) || 0).toFixed(1), tr = (r, pre) => `<tr class="${r.me ? 'me' : ''}${r.dead ? ' dead' : ''}"><td class="x">${r.dead ? '✕' : ''}</td><td>${pre || ''}${esc(r.name)}${r.me ? ' (ти)' : ''}</td><td class="eq">${r.eq || ''}</td><td class="n">${r.k}</td><td class="n">${r.d}</td><td class="kd">${kd(r)}</td></tr>`, hd = (t, c, pad) => `<tr><th></th><th class="${c}"${pad}>${t}</th><th${pad}>Спорядження</th><th class="n"${pad}>Вбивства</th><th class="n"${pad}>Смерті</th><th class="kd"${pad}>K/D</th></tr>`;
   if (isFfa()) {
-    const all = rows.sort((a, b) => b.k - a.k || a.d - b.d).map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td>${i + 1}. ${esc(r.name)}${r.me ? ' (ти)' : ''}</td><td class="n">${r.k}</td><td class="n">${r.d}</td></tr>`).join('');
+    const all = rows.sort((a, b) => b.k - a.k || a.d - b.d).map((r, i) => tr(r, `${i + 1}. `)).join('');
     return `<div class="lab">Кімната ${esc(N.room)} · кожен сам за себе · до ${N.goal} · ${fmt((N.endsAt - serverNow()) / 1000)}</div>
-  <table style="margin-top:8px"><tr><th class="tn">Гравець</th><th class="n">Вбивства</th><th class="n">Смерті</th></tr>${all}</table>`;
+  <table style="margin-top:8px">${hd('Гравець', 'tn', '')}${all}</table>`;
   }
-  const tbl = (t) => rows.filter((r) => r.team === t).sort((a, b) => b.k - a.k || a.d - b.d).map((r) => `<tr class="${r.me ? 'me' : ''}"><td>${esc(r.name)}${r.me ? ' (ти)' : ''}</td><td class="n">${r.k}</td><td class="n">${r.d}</td></tr>`).join('') || '<tr><td class="small" colspan="3">нікого</td></tr>';
+  const tbl = (t) => rows.filter((r) => r.team === t).sort((a, b) => b.k - a.k || a.d - b.d).map((r) => tr(r)).join('') || '<tr><td></td><td class="small" colspan="5">нікого</td></tr>', alive = (t) => rows.filter((r) => r.team === t && !r.dead).length + '/' + rows.filter((r) => r.team === t).length;
   return `<div class="lab">Кімната ${esc(N.room)} · ${N.mode === 'bomb' ? `підрив · раунд ${N.round ? N.round.n : 0} · до 8 перемог` : `бій до ${N.goal} · ${fmt((N.endsAt - serverNow()) / 1000)}`}</div>
   <div id="score"><span class="tq">QA ${N.score.q}</span> : <span class="tn">${N.score.n} Null Crew</span></div>
-  <table style="margin-top:8px"><tr><th class="tq">QA</th><th class="n">Вбивства</th><th class="n">Смерті</th></tr>${tbl('q')}
-  <tr><th class="tn" style="padding-top:12px">Null Crew</th><th class="n" style="padding-top:12px">Вбивства</th><th class="n" style="padding-top:12px">Смерті</th></tr>${tbl('n')}</table>`;
+  <table style="margin-top:8px">${hd(`QA · живих ${alive('q')}`, 'tq', '')}${tbl('q')}
+  ${hd(`Null Crew · живих ${alive('n')}`, 'tn', ' style="padding-top:12px"')}${tbl('n')}</table>`;
 }
 function mpEndScreen(winner) {
   voice(winner === 'draw' ? 'tie' : (isFfa() ? winner === N.id : winner === N.team) ? 'you_win' : 'you_lose');
@@ -3652,17 +3749,18 @@ function mpScreen(room) {
   <p><b>Командний бій</b>: <b class="tq">QA</b> проти <b class="tn">Null Crew</b>, перемагає команда, яка першою набере 30 знешкоджень. <b>Кожен сам за себе</b>: усі проти всіх, перемагає той, хто першим набере 20. Бій триває до 8 хвилин, відродження через 3 секунди. <b>Підрив</b>: раунди без відродження, <b class="tn">Null Crew</b> закладають бомбу на точці A або B, <b class="tq">QA</b> захищають; за перемоги й знешкодження нараховуються гроші на закупівлю (клавіша B), після 7 раундів команди міняються сторонами, перемагає та, що першою виграє 8. Режим кімнати обирає той, хто її відкрив.</p>
   <div class="grid2">
     <label class="fld">Зброя на карті<select id="mpLoot"><option value="1">Так, 10 видів</option><option value="0">Ні</option></select></label>
-    <label class="fld">Карта<select id="mpMap"><optgroup label="Онлайн-карти">${MP_MAP_IDS.filter((k) => !MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup><optgroup label="Карти кампанії">${MP_MAP_IDS.filter((k) => MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup></select></label>
+    <label class="fld" style="display:none">Карта<select id="mpMap"><optgroup label="Онлайн-карти">${MP_MAP_IDS.filter((k) => !MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup><optgroup label="Карти кампанії">${MP_MAP_IDS.filter((k) => MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup></select></label>
     <label class="fld">Боти<select id="mpBots"><option value="0">Вимкнено</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}">${n}</option>`).join('')}</select></label>
     <label class="fld">Режим<select id="mpMode"><option value="team">Командний бій</option><option value="ffa">Кожен сам за себе</option><option value="bomb">Підрив: раунди й закупівля</option></select></label>
     <label class="fld">Нікнейм<input id="mpName" maxlength="16" value="${esc(nm)}" autocomplete="nickname"></label>
     <label class="fld">Команда<select id="mpTeam"><option value="auto">Автоматично, за балансом</option><option value="q">QA</option><option value="n">Null Crew</option></select></label>
     <label class="fld">Код кімнати<input id="mpRoom" maxlength="8" placeholder="наприклад MG42" value="${esc(room || '')}" autocapitalize="characters"></label>
   </div>
+  <div class="lab">Карта</div><div class="maps" id="mapCards">${MP_MAP_IDS.map((k) => { const lv = mpLevel(k); return `<button class="mc" data-k="${k}"><img alt="" src="${mapPlan('mp' + k, lv.map, lv.theme)}"><b>${esc(MP_MAPS[k].name.replace(/ \(етап \d+\)/, ''))}</b><span>${MP_MAPS[k].fixed ? 'карта кампанії' : 'онлайн-карта'}</span></button>`; }).join('')}</div>
   <div class="row"><button class="btn" id="bQuick">${room ? 'Увійти в кімнату ' + esc(room) : 'Швидка гра'}</button><button class="btn ghost" id="bJoin">Увійти за кодом</button><button class="btn ghost" id="bNew">Нова кімната для друзів</button><button class="btn ghost" id="bRules">Правила «Підриву»</button><button class="btn ghost" id="bBack">Назад</button></div>
   <div class="status" id="mpStatus" role="status" aria-live="polite"></div>
   <p class="small">Нова кімната дає посилання, яке можна надіслати друзям. Швидка гра з'єднує з відкритою кімнатою для всіх. Карту, режим і ботів задає той, хто відкриває кімнату; живий гравець, що заходить, займає місце бота.</p>`);
-  $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpMap').value = MP_MAPS[save.map] ? save.map : 'office'; $('#mpBots').value = String(save.bots || 0); $('#mpLoot').value = save.loot === false ? '0' : '1';
+  $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpMap').value = MP_MAPS[save.map] ? save.map : 'office'; const selMap = () => ovBox.querySelectorAll('.mc').forEach((b) => b.classList.toggle('sel', b.dataset.k === $('#mpMap').value)); ovBox.querySelectorAll('.mc').forEach((b) => { b.onclick = () => { $('#mpMap').value = b.dataset.k; selMap(); }; }); selMap(); $('#mpBots').value = String(save.bots || 0); $('#mpLoot').value = save.loot === false ? '0' : '1';
   const syncMode = () => { $('#mpTeam').disabled = $('#mpMode').value === 'ffa'; }; $('#mpMode').onchange = syncMode; syncMode();
   const read = () => { N.name = ($('#mpName').value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || nm; N.want = $('#mpTeam').value; N.wantMode = ['ffa', 'bomb'].includes($('#mpMode').value) ? $('#mpMode').value : 'team'; N.wantMap = MP_MAPS[$('#mpMap').value] ? $('#mpMap').value : 'office'; save.map = N.wantMap; N.wantBots = clamp(+$('#mpBots').value || 0, 0, 9); save.bots = N.wantBots; save.mode = N.wantMode; save.loot = $('#mpLoot').value === '1'; save.nick = N.name; save.team = N.want; persist(); audio(); };
   const code = () => ($('#mpRoom').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
