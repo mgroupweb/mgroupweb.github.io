@@ -2826,7 +2826,11 @@ function rayBot(o, d, b, maxT) { // returns {t, head}
   if (disc >= 0) { const t = -B - Math.sqrt(disc); if (t > 0 && t < best) { best = t; head = true; } }
   // body cylinder
   const a = d.x * d.x + d.z * d.z;
-  if (a > 1e-9) { const bb = ox * d.x + oz * d.z, cc = ox * ox + oz * oz - R * R, dd = bb * bb - a * cc; if (dd >= 0) { const t = cc < 0 ? .01 : (-bb - Math.sqrt(dd)) / a; const y = o.y + d.y * t - by; if (t > 0 && t < best && y > .05 && y < top) { best = t; head = false; } } } // cc < 0: the ray starts inside the body (point blank)
+  if (a > 1e-9) { const bb = ox * d.x + oz * d.z, cc = ox * ox + oz * oz - R * R, dd = bb * bb - a * cc;
+    if (dd >= 0) { // the whole stretch of the ray inside the cylinder counts, clipped to the body's height: close up, aiming down into the chest enters the cylinder above the shoulders
+      const sq = Math.sqrt(dd); let t0 = (-bb - sq) / a, t1 = (-bb + sq) / a; const y0 = o.y - by;
+      if (Math.abs(d.y) > 1e-6) { let ya = (.05 - y0) / d.y, yb = (top - y0) / d.y; if (ya > yb) [ya, yb] = [yb, ya]; t0 = Math.max(t0, ya); t1 = Math.min(t1, yb); } else if (y0 <= .05 || y0 >= top) t1 = -1;
+      t0 = Math.max(t0, .01); if (t1 >= t0 && t0 < best) { best = t0; head = false; } } }
   return best < maxT ? { t: best, head } : null;
 }
 // recoil: every automatic weapon has its own fixed spray (up first, then a left/right sway), so it can be learnt and pulled down
@@ -3797,7 +3801,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217d'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217e'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
