@@ -3414,6 +3414,7 @@ function pathWish(b, speed) { // direction to the next waypoint and the speed th
 function narrowAt(x, z, ax, az) { const px = -az, pz = ax; return !walkAt(x + px * .9, z + pz * .9) && !walkAt(x - px * .9, z - pz * .9); } // a door or a one-cell gap across this heading
 /* perception: rays from the eyes to the head, chest and pelvis; only points that are really visible can be aimed at */
 const PERC = { contact: .18 }, botPts = [new V3(), new V3(), new V3()];
+const BOT_SQUAD = { investigate: 2, fire: 2, hunt: 2 }; // how many bots may go after a sound, shoot at you at once, chase your last position
 function playerPts() { const e = P.pos.y + P.eye; botPts[0].set(P.pos.x, e - .02, P.pos.z); botPts[1].set(P.pos.x, P.pos.y + P.eye * .72, P.pos.z); botPts[2].set(P.pos.x, P.pos.y + P.eye * .5, P.pos.z); return botPts; }
 function rayPlayer(o, d, maxT) { // the player's hit zones: head sphere + body cylinder, lowered with the crouch like the camera
   const R = .3, top = P.pos.y + P.eye + .1, hc = P.pos.y + P.eye - .04, hr = .14; let best = maxT, head = false;
@@ -3433,15 +3434,21 @@ function setState(b, s, why, force) { // hold a decision at least 0.7 s unless s
 /* sound: shots, running steps and blasts make noise; bots get an area, not the exact spot */
 function noise(pos, radius, kind) {
   if (!L || !L.bots) return;
+  // a noise does not pull the whole map in: the two nearest free bots go to check, the rest only turn to the sound and keep their post
+  let going = L.bots.filter((o) => !o.dead && (o.state === 'check' || o.state === 'hunt')).length; const ears = [];
   for (const b of L.bots) { if (b.dead || b.state === 'engage') continue; const d = Math.hypot(b.pos.x - pos.x, b.pos.z - pos.z); if (d > radius) continue;
     const heard = hasLOS(botEye.set(b.pos.x, 1.5 * b.s + b.pos.y, b.pos.z), tmpV.set(pos.x, (pos.y || 0) + 1, pos.z)) ? d < radius : d < radius * .55; // walls muffle
-    if (!heard) continue; const sp = .6 + d * .12; b.heard = new V3(pos.x + rnd(-sp, sp), 0, pos.z + rnd(-sp, sp)); b.heardT = L.time;
-    if (b.state === 'patrol' || b.state === 'check') { setState(b, 'check', kind === 'shot' ? 'почув постріл' : kind === 'boom' ? 'почув вибух' : 'почув кроки', true); b.path = null; } }
+    if (heard) ears.push([d, b]); }
+  ears.sort((a, c) => a[0] - c[0]);
+  for (const [d, b] of ears) { const sp = .6 + d * .12; b.heard = new V3(pos.x + rnd(-sp, sp), 0, pos.z + rnd(-sp, sp)); b.heardT = L.time;
+    if (b.state === 'patrol' && going < BOT_SQUAD.investigate) { going++; setState(b, 'check', kind === 'shot' ? 'почув постріл' : kind === 'boom' ? 'почув вибух' : 'почув кроки', true); b.path = null; }
+    else if (b.state === 'patrol') { b.lookYaw = Math.atan2(b.heard.x - b.pos.x, b.heard.z - b.pos.z); b.alertT = L.time + 4; b.why = 'насторожі, тримає позицію'; } }
 }
 function shareIntel(src) { // a bot that sees the player tells allies nearby: where and when, marked as heard from someone else
   for (const o of L.bots) { if (o === src || o.dead || o.sees) continue; if (Math.hypot(o.pos.x - src.pos.x, o.pos.z - src.pos.z) > 22) continue;
     o.lastSeen.copy(src.lastSeen); o.lastSeenT = src.lastSeenT; o.lastVel = src.lastVel; o.intel = true;
-    if (o.state === 'patrol' || o.state === 'check') { setState(o, 'hunt', 'повідомлення від ' + (src.name || 'союзника'), true); o.path = null; } }
+    const hunting = L.bots.filter((q) => !q.dead && q.state === 'hunt').length;
+    if ((o.state === 'patrol' || o.state === 'check') && hunting < BOT_SQUAD.hunt) { setState(o, 'hunt', 'підтримка ' + (src.name || 'союзника'), true); o.path = null; } }
 }
 /* the controller: runs the body at a fixed 60 Hz between AI decisions, whatever the frame rate */
 function botBody(b, dt) {
@@ -3510,7 +3517,7 @@ function hurtPlayer(dmg, b) {
 }
 function updateBot(b, dt) {
   b.r.mixer.update(dt);
-  if (b.dead) { b.deadT += dt; if (b.deadT > 4) { b.pos.y -= dt * .5; if (b.deadT > 6) b.r.o.visible = false; } return; }
+  if (b.dead) { b.token = false; b.deadT += dt; if (b.deadT > 4) { b.pos.y -= dt * .5; if (b.deadT > 6) b.r.o.visible = false; } return; }
   if (b.turn == null) { b.turn = (b.boss ? 4.5 : 3.6) + botSkill() * 2.4; b.hv = { x: 0, z: 0 }; b.cmd = { x: 0, z: 0, s: 0 }; b.aimYaw = b.yaw; b.aimPitch = 0; b.err = { y: 0, p: 0, ty: 0, tp: 0, t: 0 }; b.contact = 0; b.lastVel = { x: 0, z: 0 }; b.stateT = -9; }
   const d = L.def.diff, dist = Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z);
   botEye.set(b.pos.x, (b.crouch ? MOVE.eyeCrouch : MOVE.eyeStand) * b.s + b.pos.y, b.pos.z);
@@ -3527,6 +3534,8 @@ function updateBot(b, dt) {
     const sees = contact && (b.contact >= PERC.contact || (b.sees && contact));
     if (sees && !b.sees) { b.react = botReaction(b); b.aimPitch = Math.atan2(playerPts()[1].y - botEye.y, Math.max(.5, dist)); } // reaction fixed once per sighting
     b.sees = sees;
+    if (b.token && (!sees || L.time - b.tokenT > 4.5)) { b.token = false; b.tokenCd = L.time + (sees ? 1.5 : 0); } // a turn lasts a few seconds, then someone else gets it
+    if (sees && !b.token && L.time > (b.tokenCd || 0) && L.bots.filter((o) => o.token && !o.dead).length < BOT_SQUAD.fire + (b.boss ? 1 : 0)) { b.token = true; b.tokenT = L.time; }
     if (sees) { b.lastSeen.copy(P.pos); b.lastSeenT = L.time; b.lastVel = { x: P.hv ? P.hv.x : 0, z: P.hv ? P.hv.z : 0 }; b.spotted = L.time; b.intel = false; b.aimPt = b.vis.includes(1) ? 1 : b.vis.includes(2) ? 2 : 0; // aim only at what is actually visible
       if (b.state !== 'engage' && b.state !== 'cover') { setState(b, 'engage', 'бачить гравця', true); shareIntel(b); } }
     // decisions
@@ -3538,7 +3547,7 @@ function updateBot(b, dt) {
         else for (let k = 0; k < 6; k++) { const x = b.home.x + rnd(-7, 7), z = b.home.z + rnd(-7, 7); if (walkAt(x, z)) { botPathTo(b, x, z); break; } }
         b.waitT = rnd(1.5, 4);
       }
-      b.wantSpeed = 1.5;
+      b.wantSpeed = b.alertT > L.time ? 0 : 1.5;
     } else if (st === 'check') { // walk to the sound, look around, go back to patrol
       if (!b.path) botPathTo(b, b.heard.x, b.heard.z); b.wantSpeed = 2.4;
       if (b.pathI >= (b.path ? b.path.length : 0)) { b.lookAround = (b.lookAround || 0) + T; if (b.lookAround > 3) { b.lookAround = 0; setState(b, 'patrol', 'нічого не знайшов', true); b.path = null; } }
@@ -3552,7 +3561,8 @@ function updateBot(b, dt) {
     } else if (st === 'engage') {
       if (b.sees) {
         b.strafeT -= T; if (b.strafeT <= 0) { b.strafeT = rnd(.8, 2); b.strafe = Math.random() < .55 ? (Math.random() < .5 ? -1 : 1) : 0; }
-        if (dist > 16 && !b.boss && !b.anchor) { if (L.time - b.pathT > .8) botPathTo(b, P.pos.x, P.pos.z); b.wantSpeed = 2.6; }
+        if (!b.token && !b.boss) { b.path = null; b.wantSpeed = 0; b.why = 'чекає черги, тримає кут'; if (!b.crouch && canStand(b) && Math.random() < .3) b.crouch = true; }
+        else if (dist > 16 && !b.boss && !b.anchor) { if (L.time - b.pathT > .8) botPathTo(b, P.pos.x, P.pos.z); b.wantSpeed = 2.6; }
         else if (b.boss && dist > 5) { if (L.time - b.pathT > .8) botPathTo(b, P.pos.x, P.pos.z); b.wantSpeed = 1.8; }
         else { b.path = null; b.wantSpeed = 0; }
         if (!b.boss && b.burst === 0 && ((b.peekUntil && L.time > b.peekUntil) || (b.bursts >= 3 && L.time > b.coverT))) { b.bursts = 0; b.peekUntil = 0; b.anchor = false; b.coverT = 0; goCover(b); if (b.state === 'cover') { b.stateT = L.time; b.why = 'відходить в укриття'; } }
@@ -3574,6 +3584,7 @@ function updateBot(b, dt) {
     // where to look: the target while it is seen, the last known spot while watching, else the way it walks (it can walk sideways or back while looking at a foe)
     if (b.sees) b.lookYaw = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z);
     else if (b.state === 'watch' || (b.state === 'cover' && b.wantSpeed === 0)) b.lookYaw = Math.atan2(b.lastSeen.x - b.pos.x, b.lastSeen.z - b.pos.z);
+    else if (b.state === 'patrol' && b.alertT > L.time && b.heard) b.lookYaw = Math.atan2(b.heard.x - b.pos.x, b.heard.z - b.pos.z);
     else if (b.state === 'check' && b.wantSpeed === 0) b.lookYaw = (b.lookYaw || b.yaw) + Math.sin(L.time * 1.3 + b.id) * .5;
     else if (b.cmd.s > .3) b.lookYaw = Math.atan2(b.cmd.x, b.cmd.z);
   }
@@ -3605,7 +3616,7 @@ function botAimFire(b, dt, dist) {
   er.y += (er.ty - er.y) * Math.min(1, dt * 4); er.p += (er.tp - er.p) * Math.min(1, dt * 4);
   const rate = b.turn * 1.4 * dt; // the gun swings toward the point no faster than the body can turn
   b.aimYaw += clamp(angDiff(b.aimYaw, wantY + er.y), -rate, rate); b.aimPitch += clamp(wantP + er.p - b.aimPitch, -rate, rate);
-  b.react -= dt; if (b.react > 0 || b.blindT > 0) return;
+  b.react -= dt; if (b.react > 0 || b.blindT > 0 || (!b.token && !b.boss)) return;
   const off = Math.abs(angDiff(b.aimYaw, wantY)) + Math.abs(b.aimPitch - wantP); if (off > .09 + E * 1.5) return; // not on target yet
   b.fireCd -= dt;
   if (b.burst > 0) { b.burstT -= dt; if (b.burstT <= 0) { b.burst--; b.burstT = Math.max(botGun(b).rate, b.boss ? .09 : .13); botShoot(b, dist); } }
@@ -4264,7 +4275,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218d'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218e'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4703,7 +4714,8 @@ function nbUpdate(dt) {
       b.yaw += angDiff(b.yaw, want) * Math.min(1, dt * 9); b.pitch = clamp(Math.atan2(b.tgt.y + 1.2 - 1.5, Math.hypot(dx, dz)), -.6, .6);
       if (!frozen) {
         const sn = b.wcode === NB_SNIPER;
-        if (L.time - b.seeT > nbBrain().react + (sn ? .35 : 0) && L.time >= b.nextFire && Math.abs(angDiff(b.yaw, want)) < (sn ? .08 : .2)) nbShoot(b);
+        let busy = 0; for (const o of NB.values()) if (o !== b && o.tgt && o.tgt.id === b.tgt.id && L.time - (o.shotT || -9) < .8) busy++; // no ganging up: two shooters per target at a time
+        if (busy < BOT_SQUAD.fire && L.time - b.seeT > nbBrain().react + (sn ? .35 : 0) && L.time >= b.nextFire && Math.abs(angDiff(b.yaw, want)) < (sn ? .08 : .2)) { b.shotT = L.time; nbShoot(b); }
         if (sn) b.crouch = true; // a sniper keeps still
         else { b.strafeT -= dt; if (b.strafeT <= 0) { b.strafeT = rnd(.5, 1.3); b.strafe = Math.random() < .5 ? -1 : 1; }
           nbStep(b, Math.cos(b.yaw) * b.strafe, -Math.sin(b.yaw) * b.strafe, 1.8 * dt); b.speed = 1.8; }
@@ -5039,6 +5051,7 @@ window.__strike = {
     while (t < 12) { thinkT -= fdt; if (thinkT <= 0) { thinkT += THINK_DT; const w = pathWish(b, MOVE.run); b.cmd = w ? { x: w.x, z: w.z, s: w.s } : { x: 0, z: 0, s: 0 }; if (!w && stopAt == null) stopAt = { t: +t.toFixed(3), x: +b.pos.x.toFixed(3) }; } botBody(b, fdt); peak = Math.max(peak, b.speedNow); t += fdt; if (stopAt && b.speedNow < .01) break; }
     return { arrive: stopAt, rest: +b.pos.x.toFixed(3), peak: +peak.toFixed(2), t: +t.toFixed(3) }; },
   get bst() { return L && L.bst; },
+  noise(r, k) { noise(P.pos, r || 38, k || 'shot'); return L.bots.map(b => b.dead ? 'x' : b.state); }, // QA: the player makes a noise
   hostTick(t) { for (let k = 0; k < t; k += 1 / 60) updateHostage(1 / 60); return L.hostage && { following: L.hostage.following, p: +(L.freeP || 0).toFixed(2) }; }, // QA helper: run the hostage logic t seconds
   nade(p, t) { detonate('frag', p, false); if (t == null) return; state = 'pause'; for (let k = 0; k < t; k += 1 / 60) { blastTick(1 / 60); updateFx(1 / 60); } renderer.render(scene, camera); }, // QA helper: a frag blast at p (no damage), optionally frozen t seconds in
   fx(p, n, surf, color, t) { surfaceHit(p, n, surf || 'stone', color, true); let k = t || 0; while (k > 0) { updateFx(1 / 60); k -= 1 / 60; } renderer.render(scene, camera); }, // QA helper: an impact frozen t seconds in
