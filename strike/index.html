@@ -1990,8 +1990,8 @@ function knifePose2(g, dt) {
   if (P.stabT > 0) knSwing(KNS.s, 1 - P.stabT / .55, knC, knT); else if (P.slashT > 0) knSwing(P.slashB ? KNS.b : KNS.a, 1 - P.slashT / .3, knC, knT); else { knC.set(0, 0, 0); knT.fromArray(KN.tip).normalize(); }
   // target fist: rest pose + swing + breathing + walk sway + the lag of a turning head (the arm is mass, the camera is not)
   let dy = P.yaw - k.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const dp = P.pitch - k.pitch; k.yaw = P.yaw; k.pitch = P.pitch; const idt = 1 / Math.max(dt, 1e-3), lp = 1 - Math.exp(-dt * 14); k.yr = (k.yr || 0) + (clamp(dy * idt, -6, 6) - (k.yr || 0)) * lp; k.pr = (k.pr || 0) + (clamp(dp * idt, -6, 6) - (k.pr || 0)) * lp;
-  knC.x += KN.hand[0] + Math.sin(tt * 1.3) * .0015 + Math.sin(P.bob) * .006 * Math.min(1, P.speed / 4) + k.yr * KN.sway[0] * .1;
-  knC.y += KN.hand[1] + Math.sin(tt * 2.1) * .0012 - Math.cos(P.bob) ** 2 * .005 * Math.min(1, P.speed / 4) - k.pr * KN.sway[1] * .1;
+  knC.x += KN.hand[0]; // the knife stays still on screen: it moves only when it strikes (no breathing, walk sway or turn lag)
+  knC.y += KN.hand[1];
   knC.z += KN.hand[2];
   const f = swing ? KN.fs : KN.f, z = swing ? KN.zs : KN.z, w = 2 * Math.PI * f, kk = w * w, cc = 2 * z * w, n = Math.max(1, Math.ceil(dt * 240)), h = Math.min(dt, .1) / n;
   // the edge leads the cut: blade "up" turns against the fist's velocity while it moves fast
@@ -3327,7 +3327,7 @@ function updatePlayer(dt) {
   g.rotation.set(P.kick * .03 - swd * .8 - P.wallK * .55 + (u.rx || 0), P.wallK * .25 + (u.ry || 0), u.rz || 0);
   if (P.stabT > 0) P.stabT -= dt;
   if (P.slashT > 0) { P.slashT -= dt; if (!u.knife && !u.knife2) { const k = Math.sin((1 - P.slashT / .3) * Math.PI); g.position.x -= k * .06; g.position.z -= k * .1; g.rotation.z += k * .7; g.rotation.y += k * .35; } }
-  if (u.knife2) knifePose2(g, dt); // after this frame's bob, kick and wall pull are on g: posing against last frame's g made the arm shake while walking or landing
+  if (u.knife2) { g.position.copy(base); g.rotation.set(0, 0, 0); knifePose2(g, dt); } // knife: no walk bob, kick or wall pull on the arm // after this frame's bob, kick and wall pull are on g: posing against last frame's g made the arm shake while walking or landing
   g.visible = P.alive;
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) { flash.visible = false; gunLight.intensity = 0; } }
 }
@@ -3734,7 +3734,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261216o'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261216p'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
