@@ -1494,7 +1494,7 @@ function groundUnder(x, z, r, feet) {
   for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (b.h > feet + stepH() || b.h <= g) continue; if (x > b.minx - r && x < b.maxx + r && z > b.minz - r && z < b.maxz + r) g = b.h; }
   return g;
 }
-const JUMP_V = 6, GRAVITY = 17;
+const JUMP_V = 6.4, GRAVITY = 17, TUCK = .45; // jump lifts the feet ~1.2 m; crouching in the air pulls the legs up another .45 m (crouch-jump onto a car or a high crate)
 function jump() {
   if (state !== 'play' || !P.alive || !P.onGround || L.defusing || (bombOn() && N.round.phase === 'buy')) return;
   const tired = clamp(1 - (P.jumpTired || 0) * .3, .55, 1); // jumps chained back to back get lower (stamina), a short rest restores them
@@ -3788,18 +3788,26 @@ function updatePlayer(dt) {
   groundAccel(hv, wx, wz, wsp, dt, P.onGround); // the same body rules as the bots (MOVE)
   if (!P.alive) { hv.x = 0; hv.z = 0; }
   const ox = P.pos.x, oz = P.pos.z, tx = ox + hv.x * dt, tz = oz + hv.z * dt; P.pos.x = tx; P.pos.z = tz;
-  bodyBlock(P.pos, P.pos.y); pushOut(P.pos, .34, P.pos.y);
+  const tuck = !P.onGround && P.crouch && P.alive ? TUCK : 0; // legs pulled up in the air: obstacles below the tucked feet do not block
+  bodyBlock(P.pos, P.pos.y + tuck); pushOut(P.pos, .34, P.pos.y + tuck);
   if (dt > 0) { if (Math.abs(P.pos.x - tx) > 1e-4) hv.x = (P.pos.x - ox) / dt; if (Math.abs(P.pos.z - tz) > 1e-4) hv.z = (P.pos.z - oz) / dt; }
   // vertical: gravity, landing on props, head against the ceiling
   const prevY = P.pos.y; P.vy -= GRAVITY * dt; P.pos.y += P.vy * dt;
-  const gH = groundUnder(P.pos.x, P.pos.z, .3, prevY);
+  const gH = groundUnder(P.pos.x, P.pos.z, .3, prevY + tuck);
   if (P.pos.y <= gH) { if (!P.onGround && P.vy < -3) { P.land = Math.min(1, -P.vy / 9); P.landSlow = Math.max(P.landSlow || 0, clamp((-P.vy - 3) / 12, .1, .45)); SFX.land(); } P.pos.y = gH; P.vy = 0; P.onGround = true; } else P.onGround = false;
   P.tag = Math.max(0, (P.tag || 0) - dt * 1.6); P.landSlow = Math.max(0, (P.landSlow || 0) - dt * 1.4); if (P.onGround) P.jumpTired = Math.max(0, (P.jumpTired || 0) - dt * 1.2);
-  if (L.theme.ceil && P.pos.y + P.eye + .12 > L.theme.wallH) { P.pos.y = L.theme.wallH - P.eye - .12; if (P.vy > 0) P.vy = 0; }
+  if (L.theme.ceil && P.alive) { // headroom: on a car or a crate under a low ceiling you stay crouched, and stand up by yourself once there is room
+    const noRoom = P.pos.y + MOVE.eyeStand + .12 > L.theme.wallH;
+    if (noRoom && P.onGround && !P.crouch) { P.crouch = true; P.forceCrouch = true; }
+    else if (P.forceCrouch && !noRoom) { P.crouch = false; P.forceCrouch = false; }
+    const head = P.crouch ? Math.min(P.eye, MOVE.eyeCrouch) : P.eye; // crouching pulls the head down at once, the camera follows smoothly
+    if (P.pos.y + head + .12 > L.theme.wallH) { P.pos.y = L.theme.wallH - head - .12; if (P.vy > 0) P.vy = 0; }
+  }
   P.land = Math.max(0, P.land - dt * 5);
   P.speed = Math.hypot(P.hv.x, P.hv.z);
   const targetEye = P.alive ? (P.crouch ? MOVE.eyeCrouch : MOVE.eyeStand) : .35;
   P.eye += (targetEye - P.eye) * Math.min(1, dt * 10);
+  if (L.theme.ceil && P.pos.y + P.eye + .06 > L.theme.wallH) P.eye = Math.max(.35, L.theme.wallH - .06 - P.pos.y); // the camera never pokes through the ceiling
   P.bob += P.speed * dt * (P.crouch ? 3.8 : 2.2); // short duck-walk steps come faster
   if (P.onGround && P.speed > 3.2 && !P.crouch) { P.stepAcc = (P.stepAcc || 0) + P.speed * dt; if (P.stepAcc > 2.1) { P.stepAcc = 0; sfxStep(surfaceAt(P.pos.x, P.pos.z, P.pos.y), .75, 0); if (!mpOn()) noise(P.pos, 9, 'step'); } }
   P.bloom = Math.max(0, P.bloom - dt * .06); updateRecoil(dt);
@@ -4275,7 +4283,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218f'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218g'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
