@@ -3589,11 +3589,12 @@ function drawRadar() {
 let state = 'loading';
 const ov = $('#ov'), ovBox = $('#ovBox');
 // main menu background: screenshots of our own maps, cross-fading with a slow push-in
-const MENU_BG = { el: $('#menuBg'), n: 7, i: -1, t: 0, side: 0, stage: null };
-function menuBgShow(k) { const L2 = MENU_BG.el.children, a = L2[MENU_BG.side ^= 1], b = L2[MENU_BG.side ^ 1]; MENU_BG.i = k; a.style.backgroundImage = `url(assets/img/menu/bg${k}.jpg)`; a.classList.remove('on'); void a.offsetWidth; a.classList.add('on'); b.classList.remove('on'); }
-function menuBgSync() { const on = !ov.hidden && ov.classList.contains('cmd'); MENU_BG.el.classList.toggle('on', on); clearInterval(MENU_BG.t); if (!on) return; if (MENU_BG.i < 0) menuBgShow(0); MENU_BG.t = setInterval(() => menuBgShow((MENU_BG.i + 1) % MENU_BG.n), 8000); }
+const MENU_IMG = ['hero', 'bg0', 'bg1', 'bg2', 'bg3', 'bg4', 'bg5', 'bg6']; // hero = our own SWAT vs Terrorist render, then map screenshots
+const MENU_BG = { el: $('#menuBg'), n: MENU_IMG.length, i: -1, t: 0, side: 0, stage: null };
+function menuBgShow(k) { const L2 = MENU_BG.el.children, a = L2[MENU_BG.side ^= 1], b = L2[MENU_BG.side ^ 1]; MENU_BG.i = k; a.style.backgroundImage = `url(assets/img/menu/${MENU_IMG[k]}.jpg)`; a.classList.remove('on'); void a.offsetWidth; a.classList.add('on'); b.classList.remove('on'); }
+function menuBgSync() { const on = !ov.hidden && ov.classList.contains('cmd'); MENU_BG.el.classList.toggle('on', on); clearTimeout(MENU_BG.t); if (!on) { MENU_BG.i = -1; return; } /* every visit opens on the hero shot */ if (MENU_BG.i < 0) menuBgShow(0); const step = () => { MENU_BG.t = setTimeout(() => { menuBgShow((MENU_BG.i + 1) % MENU_BG.n); step(); }, MENU_BG.i === 0 ? 16000 : 8000); }; step(); } /* the hero shot holds twice as long */
 new MutationObserver(menuBgSync).observe(ov, { attributes: true, attributeFilter: ['hidden', 'class'] });
-const STAGE_BG = [0, 1, 2, 2, 3, 4, 5, 6]; // campaign stage -> its screenshot (stage 4 shares the server room)
+const STAGE_BG = [1, 2, 3, 3, 4, 5, 6, 7]; // campaign stage -> its screenshot (stage 4 shares the server room)
 function showOv(html) { ov.classList.remove('cmd'); ovBox.innerHTML = html; ov.hidden = false; $('#hud').classList.remove('on'); touchUI.classList.remove('on'); const b = ovBox.querySelector('.btn'); if (b && !IS_TOUCH) b.focus({ preventScroll: true }); }
 function hideOv() { ov.hidden = true; ov.classList.remove('cmd'); $('#hud').classList.add('on'); touchUI.classList.toggle('on', IS_TOUCH); }
 function starsHtml(n) { return '★'.repeat(n) + '<s>' + '★'.repeat(3 - n) + '</s>'; }
@@ -3746,7 +3747,7 @@ function menu() {
   const pick = (i) => { sel = i; const l = LEVELS[i];
     $('#cmdEy').textContent = `Етап ${i + 1} з ${LEVELS.length} · ${MODE[l.mode]}`; $('#cmdName').textContent = l.name; $('#cmdBrief').textContent = l.brief;
     $('#cmdMeta').innerHTML = `<span><b>Завдання</b>${l.goal}</span>${l.par ? `<span><b>На три зірки</b>до ${fmt(l.par)}</span>` : ''}${l.timer ? `<span><b>Таймер</b>${fmt(l.timer)}</span>` : ''}<span><b>Складність</b>${'▮'.repeat(i + 1)}<s>${'▮'.repeat(LEVELS.length - i - 1)}</s></span>`;
-    if (STAGE_BG[i] !== undefined && MENU_BG.i !== STAGE_BG[i]) { menuBgShow(STAGE_BG[i]); menuBgSync(); } // the picked stage shows behind the menu
+    if (STAGE_BG[i] !== undefined && MENU_BG.i >= 0 && MENU_BG.i !== STAGE_BG[i]) { menuBgShow(STAGE_BG[i]); menuBgSync(); } // the picked stage shows behind the menu
     $('#cmdImg').src = mapPlan('lv' + i, l.map, l.theme); $('#cmdStars').innerHTML = `Найкраще<b>${save.stars[i] ? starsHtml(save.stars[i]) : 'ще не пройдено'}</b>`;
     ovBox.querySelectorAll('.cmdStrip .lv').forEach((b) => b.classList.toggle('sel', +b.dataset.lv === i)); };
   pick(sel);
@@ -3875,7 +3876,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217h'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217i'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
