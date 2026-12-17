@@ -2130,7 +2130,7 @@ const GUNS = {
   shotgun: { name: 'Помповий дробовик', cls: 'p', model: 'g3_shotgun', axis: '+z', len: 1.0, grip: .3, top: .01, pellets: 8, range: 14, mag: 6, reserveStart: 24, reserveMax: 48, rate: .85, dmg: 15, head: 1.6, auto: false, spread: .055, moveSpread: .02, bloom: 0, recoil: .05, reload: 2.6, sfx: 'shotgun' },
   sawedoff: { name: 'Обріз', cls: 'p', model: 'g3_sawed', axis: '+z', len: .62, grip: .3, pellets: 10, range: 9, mag: 2, reserveStart: 20, reserveMax: 40, rate: .3, dmg: 14, head: 1.5, auto: false, spread: .095, moveSpread: .02, bloom: 0, recoil: .07, reload: 1.9, sfx: 'shotgun' },
   double: { name: 'Двостволка', cls: 'p', model: 'w_double', axis: '-z', roll: Math.PI / 2, len: 1.05, grip: .28, pellets: 9, range: 16, mag: 2, reserveStart: 20, reserveMax: 40, rate: .28, dmg: 16, head: 1.6, auto: false, spread: .06, moveSpread: .02, bloom: 0, recoil: .07, reload: 2.2, sfx: 'shotgun' },
-  pump590: { name: 'Дробовик 590', cls: 'p', model: 'w_pump590', axis: '+x', len: 1.0, grip: .3, pellets: 8, range: 15, mag: 8, reserveStart: 32, reserveMax: 56, rate: .6, dmg: 13, head: 1.6, auto: false, spread: .05, moveSpread: .02, bloom: 0, recoil: .045, reload: 2.8, sfx: 'shotgun' },
+  pump590: { name: 'Дробовик 500', cls: 'p', model: 'w_m500', axis: '-z', len: 1.0, grip: .3, pellets: 8, range: 15, mag: 8, reserveStart: 32, reserveMax: 56, rate: .6, dmg: 13, head: 1.6, auto: false, spread: .05, moveSpread: .02, bloom: 0, recoil: .045, reload: 2.8, sfx: 'shotgun' },
   autoshot: { name: 'Автоматичний дробовик', cls: 'p', model: 'g3_autoshot', axis: '+z', len: .85, grip: .32, pellets: 6, range: 12, mag: 8, reserveStart: 32, reserveMax: 56, rate: .28, dmg: 11, head: 1.5, auto: true, spread: .065, moveSpread: .025, bloom: .006, recoil: .035, reload: 2.5, sfx: 'shotgun' },
   sniper: { name: 'Снайперська гвинтівка', cls: 'p', model: 'g3_sniper', axis: '+z', len: 1.15, grip: .32, zoom: 20, mag: 5, reserveStart: 20, reserveMax: 30, rate: 1.25, dmg: 92, head: 3, auto: false, spread: .0004, moveSpread: .06, bloom: .03, recoil: .06, reload: 2.9, sfx: 'sniper' },
   smg: { name: 'ПП «Оса»', cls: 'p', model: 'g3_smg', axis: '+z', len: .58, grip: .5, mag: 32, reserveStart: 128, reserveMax: 224, rate: .062, dmg: 17, head: 2.4, auto: true, spread: .012, moveSpread: .012, bloom: .003, recoil: .008, reload: 1.8, sfx: 'smg' },
@@ -3736,7 +3736,7 @@ function menu() {
     <button class="cmdNav" id="bOnline"><i></i>Бій онлайн</button>
     <button class="cmdNav" id="bArsenal"><i></i>Арсенал</button>
     <button class="cmdNav" id="bSettings"><i></i>Налаштування</button>
-    <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Harri Snellman, FJH, Sean Thomas, Hitansh 3D, Ruslan Koschey, Alexandr Chub, Charlie Tinley (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>
+    <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Harri Snellman, FJH, Sean Thomas, Hitansh 3D, Ruslan Koschey, Alexandr Chub, Charlie Tinley, Leoskateman (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>
   </nav>
   <section class="cmdR" aria-live="polite"><div><div class="eyebrow" id="cmdEy"></div><h1 id="cmdName"></h1><p id="cmdBrief"></p><div class="cmdMeta" id="cmdMeta"></div>
     <button class="btn cmdGo" id="cmdGo">У бій</button>
@@ -3876,7 +3876,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217i'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217j'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };

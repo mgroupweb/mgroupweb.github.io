@@ -22,7 +22,7 @@ CC-BY files are credited below and in the game menu. Textures were downscaled to
 | `models/w_sawedoff.glb` | "Shotgun Sawed Off", Poly Pizza: https://poly.pizza/m/29FXKu7G91 | Quaternius | CC0 1.0 |
 | `models/w_shortstock.glb` | "Shotgun Short Stock", Poly Pizza: https://poly.pizza/m/MHv3uOV6ja | Quaternius | CC0 1.0 |
 | `models/w_double.glb` | "Shotgun Double Barrel", Poly Pizza: https://poly.pizza/m/k0fA37Awl8 | CreativeTrio | CC0 1.0 |
-| `models/w_pump590.glb` | "Mossberg 590A1", Poly Pizza: https://poly.pizza/m/eAh1oHY32T | J-Toastie | CC-BY 3.0 |
+| `models/w_m500.glb` ("Дробовик 500"; textures re-encoded JPEG 1024 px) | https://sketchfab.com/3d-models/mossberg-500-low-poly-53a44a7abb694c47a7a1b70fc589da4e ("Mossberg 500 Low Poly") | Léonard Doye (Leoskateman) | CC-BY 4.0 |
 | `models/w_sniper.glb` | "Sniper Rifle", Poly Pizza: https://poly.pizza/m/i65hEldsw6 | Quaternius | CC0 1.0 |
 | `models/w_smg.glb` | "Smg", Poly Pizza: https://poly.pizza/m/HIlxGx1pPH | Quaternius | CC0 1.0 |
 | `models/w_smg2.glb` | "Submachine Gun", Poly Pizza: https://poly.pizza/m/nsP3JukU73 | Quaternius | CC0 1.0 |
