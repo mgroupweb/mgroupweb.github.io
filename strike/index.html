@@ -330,6 +330,9 @@ select.cycd{display:none!important}
 .fld input{min-height:48px;border:0!important;border-left:3px solid rgba(255,255,255,.18)!important;border-radius:0!important;background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,.02))!important;font-weight:700}
 .fld input:focus{border-left-color:var(--cyan)!important;box-shadow:none!important;background:linear-gradient(90deg,rgba(64,208,255,.12),rgba(255,255,255,.02))!important}
 .fld{gap:7px}
+.cmdTop .cmdBrand{display:flex;align-items:center;gap:12px;height:64px}
+.cmdTop .cmdBrand img{display:block;height:17px;width:auto}
+.cmdTop .cmdBrand b{display:block;font-size:13px;line-height:1;font-weight:900;letter-spacing:.34em;padding:6px 7px 6px 12px;background:var(--cyan);color:#07122a;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
 </style>
 <meta name="claude:search" content="Browser first person tactical shooter in Three.js. A hacker crew of armed mercenaries (Null Crew) took over the Mgroup office and took the staff's intern hostage. Eight stages with different objectives: clear the open space, clear the glass lobby, defuse a logic bomb in the server room, rescue the intern Mia from meeting rooms, hold the rooftop antenna point against waves, clear a warehouse with pallet racking, defuse a charge in an underground car park, and a final data centre level with two bombs and a boss. Enemy mercenaries and suited operators patrol, crouch behind desks, hide in cover, peek and shoot. Online team mode: QA vs Null Crew, up to 10 players per room, Cloudflare Durable Objects server. WASD and mouse with pointer lock, touch controls on phones. Uses CC-BY 3.0 soldier and weapon models (KolosStudios, J-Toastie, AdamKokrito) and CC0 models and textures from Quaternius and Poly Haven.">
 </head>
@@ -4028,7 +4031,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217r'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217s'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
