@@ -2228,7 +2228,7 @@ const SFW = {
   lmg: { f: 'W_lmg', Idle: [12.6, 12.6], Shoot: [0, .34], Reload: [.37, 5.47], Draw: [11.03, 12.57], eye: [.057, .162, -.355], off: [.07, -.045, .06], arms: /^arms$/i, flash: .16 }, // keyframes from the pack page at 30 fps
   flamer: { f: 'W_flamer', Idle: [6.45, 6.45], Shoot: [6.38, 6.45], Reload: [.75, 5.6], Draw: [5.7, 6.45], eye: [6, 38, -64], s: .009, rot: [0, Math.PI - .22, 0], arms: /^arms$/i, flash: .01 }, // one 6.5 s take (cm units): rest pose at the end, canister swap 1.25-2.5 s; left hand on the nozzle, right on the grip
   ak74: { f: 'W_ak74', Idle: [.3, .3], Shoot: [0, .3], Reload: [.35, 3.2], eye: [9, 22, -40], s: .01, rot: [0, Math.PI + .07, 0], arms: /^arms$/i, flash: .12 }, // one 8.1 s take (cm): fire 0-.3 ending in the rest pose, reload with charging .35-3.2, second reload, ready
-  minigun: { f: 'W_minigun', Idle: [.4, .4], Shoot: [0, .2], Reload: [2.03, 4.27], Draw: [4.67, 5.3], eye: [-.02, .34, .92], s: 1, rot: [0, 0, 0], arms: /^arms$/i, flash: .16 }, // keyframes from the pack page at 30 fps: fire 0-6, reload 61-128, ready 140-159
+  minigun: { f: 'W_minigun', Idle: [.4, .4], Shoot: [0, .2], Reload: [2.03, 4.27], Draw: [4.67, 5.3], eye: [-.03, .3, -.66], s: 1, rot: [.05, Math.PI, 0], arms: /^arms$/i, flash: .16 }, // keyframes from the pack page at 30 fps: fire 0-6, reload 61-128, ready 140-159
   makarov: { f: 'W_makarov', Idle: 'MK_Idle', Shoot: 'MK_Shot', Reload: 'MK_ReloadFast', ReloadEmpty: 'MK_ReloadFull', cam: 'Head_Cam_014', off: [.08, -.12, -.3], arms: /^(arms|material)$/i, badArms: /^material$/i, armsFrom: 'glock', flash: .08 }, // its arm mesh ships broken (vertices thousands of units off): the Glock pack's arms ride the same rig
   revolver: { f: 'W_revolver', Idle: [0, 0], Shoot: [0, .35], Reload: [.75, 7.4], Draw: [9.7, 10.66], len: .4, at: [.06, -.035, -.2], arms: /^arms$/i, flash: .09 }
 };
@@ -4497,7 +4497,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218n'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218o'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
