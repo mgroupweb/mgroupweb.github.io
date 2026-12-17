@@ -252,11 +252,20 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 #feed .kf .hs{width:18px;height:18px}
 #feed .kf .q{color:#40d0ff}#feed .kf .n{color:#ff9a6b}
 @media (max-width:760px){.hn b,#pAmmo #ammoVal{font-size:26px}#timer{font-size:22px;bottom:auto;top:52px}.hn svg{width:20px;height:20px}#hudLogo{display:none}#moneyHud{font-size:20px}}
+#fsBtn{position:fixed;top:12px;right:12px;z-index:60;width:40px;height:40px;border-radius:10px;border:1px solid rgba(64,208,255,.35);background:rgba(15,20,40,.6);color:#cfe9ff;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px);padding:0}
+#fsBtn:hover{border-color:#40d0ff;color:#fff}#fsBtn svg{width:20px;height:20px}
+body.plock #fsBtn{display:none}
 </style>
 <meta name="claude:search" content="Browser first person tactical shooter in Three.js. A hacker crew of armed mercenaries (Null Crew) took over the Mgroup office and took the staff's intern hostage. Eight stages with different objectives: clear the open space, clear the glass lobby, defuse a logic bomb in the server room, rescue the intern Mia from meeting rooms, hold the rooftop antenna point against waves, clear a warehouse with pallet racking, defuse a charge in an underground car park, and a final data centre level with two bombs and a boss. Enemy mercenaries and suited operators patrol, crouch behind desks, hide in cover, peek and shoot. Online team mode: QA vs Null Crew, up to 10 players per room, Cloudflare Durable Objects server. WASD and mouse with pointer lock, touch controls on phones. Uses CC-BY 3.0 soldier and weapon models (KolosStudios, J-Toastie, AdamKokrito) and CC0 models and textures from Quaternius and Poly Haven.">
 </head>
 <body>
 <canvas id="c" aria-label="Ігрова сцена"></canvas>
+<button id="fsBtn" type="button" aria-label="На весь екран" title="На весь екран (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<script>(function(){const b=document.getElementById('fsBtn'),d=document,on=()=>!!(d.fullscreenElement||d.webkitFullscreenElement);
+const ic=()=>{b.innerHTML=on()?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';b.setAttribute('aria-label',on()?'Вийти з повного екрана':'На весь екран');};
+const t=()=>{const e=d.documentElement;if(on())(d.exitFullscreen||d.webkitExitFullscreen).call(d);else(e.requestFullscreen||e.webkitRequestFullscreen).call(e).then?.(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(_){}}).catch(()=>{});};
+b.addEventListener('click',(e)=>{e.stopPropagation();t();b.blur();});d.addEventListener('fullscreenchange',ic);d.addEventListener('pointerlockchange',()=>d.body.classList.toggle('plock',!!d.pointerLockElement));d.addEventListener('webkitfullscreenchange',ic);
+addEventListener('keydown',(e)=>{if(e.code==='KeyF'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))t();});})();</script>
 
 <div id="hud" aria-hidden="true">
   <canvas id="radar" width="150" height="150"></canvas>
@@ -918,6 +927,7 @@ function gfxPost() {
   if (rt.samples !== undefined) rt.samples = 4;
   const c = new THREE.EffectComposer(renderer, rt); c.setPixelRatio(pr); c.setSize(w, h);
   c.addPass(new THREE.RenderPass(scene, camera));
+  { const vp = new THREE.RenderPass(scene, camera); vp.clear = false; vp.clearDepth = true; const r0 = vp.render.bind(vp); vp.render = (...a) => { const bg = scene.background; scene.background = null; camera.layers.set(VM_LAYER); r0(...a); camera.layers.set(0); scene.background = bg; }; c.addPass(vp); } // hands on top; no background in that pass (a colour background would clear the world away)
   GFX.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), .32, .45, .88); c.addPass(GFX.bloom);
   c.addPass(new THREE.ShaderPass({ // linear to sRGB, gentle contrast, a touch of warmth in highlights, vignette
     uniforms: { tDiffuse: { value: null } },
@@ -936,7 +946,20 @@ function setGfx(mode) {
   if (GFX.mode === 'high') gfxPost();
   GFX.slowT = 0;
 }
-function drawFrame() { if (GFX.mode === 'high' && GFX.composer) GFX.composer.render(); else renderer.render(scene, camera); }
+// hands and weapon are drawn in their own pass on top of the world (layer 1, depth cleared): a wall or a parked car never cuts through the arm
+const VM_LAYER = 1; let vmLights = null, vmLightsFor = null;
+function vmPrep() {
+  if (typeof vm === 'undefined') return false;
+  vm.traverse((o) => { if (o.layers.mask !== 2) o.layers.set(VM_LAYER); });
+  if (vmLightsFor !== levelGroup) { vmLightsFor = levelGroup; vmLights = []; scene.traverse((o) => { if (o.isLight) vmLights.push(o); }); }
+  vmLights.forEach((l) => l.layers.enable(VM_LAYER)); gunLight.layers.enable(VM_LAYER); return true;
+}
+function drawFrame() {
+  const sep = vmPrep();
+  if (GFX.mode === 'high' && GFX.composer) { GFX.composer.render(); return; }
+  renderer.render(scene, camera); if (!sep) return;
+  const bg = scene.background; scene.background = null; renderer.autoClear = false; renderer.clearDepth(); camera.layers.set(VM_LAYER); renderer.render(scene, camera); camera.layers.set(0); renderer.autoClear = true; scene.background = bg;
+}
 function gfxWatch(dt, fps) { // drop to normal quality if the machine can't keep up
   if (GFX.mode !== 'high' || state !== 'play') return;
   if (document.hidden || !L || L.time < 6) return;
@@ -1985,7 +2008,9 @@ function buildKnifeM4() {
   return g;
 }
 function knifePose2(g, dt) {
-  const u = g.userData, b = u.kb, root = g.children[0]; if (!u.r0) { u.r0 = root.position.clone(); g.updateMatrixWorld(true); u.sh0 = camera.worldToLocal(b.up.getWorldPosition(new V3())); } const tt = L ? L.time : 0; if (!u.ks) u.ks = { p: new V3().fromArray(KN.hand), v: new V3(), t: new V3().fromArray(KN.tip).normalize(), tv: new V3(), e: new V3().fromArray(KN.up).normalize(), ev: new V3(), yaw: P.yaw, pitch: P.pitch };
+  const u = g.userData, b = u.kb, root = g.children[0];
+  if (!u.q0) u.q0 = [b.up, b.lo, b.hand].map((x) => x.quaternion.clone()); else [b.up, b.lo, b.hand].forEach((x, i) => x.quaternion.copy(u.q0[i])); // IK from the same rest pose every frame (the paused idle does not reset the bones): solving from last frame's arm made it jump between solutions
+  if (!u.r0) { u.r0 = root.position.clone(); g.updateMatrixWorld(true); u.sh0 = camera.worldToLocal(b.up.getWorldPosition(new V3())); } const tt = L ? L.time : 0; if (!u.ks) u.ks = { p: new V3().fromArray(KN.hand), v: new V3(), t: new V3().fromArray(KN.tip).normalize(), tv: new V3(), e: new V3().fromArray(KN.up).normalize(), ev: new V3(), yaw: P.yaw, pitch: P.pitch };
   const k = u.ks;
   // a new strike restarts the picture: the hit window (slashT .3 s, stabT .55 s) is shorter than the motion, which ends with a slow return
   if (P.slashT > (k.sl || 0) + .05) { k.aK = P.slashB ? 'b' : 'a'; k.aT = 0; k.aD = .55; } if (P.stabT > (k.st || 0) + .05) { k.aK = 's'; k.aT = 0; k.aD = .8; } k.sl = P.slashT; k.st = P.stabT;
@@ -2012,7 +2037,7 @@ function knifePose2(g, dt) {
   u.roll.rotation.set(KN.roll, 0, 0); u.roll.updateMatrix();
   knQ2.copy(u.holder.quaternion).multiply(u.roll.quaternion).invert(); const handQ = knQ.clone().multiply(knQ2); // hand world orientation
   // place the hand so the fist lands on the target: hand target = fist target - (fist offset turned by the hand)
-  g.updateMatrixWorld(true); const ws = b.hand.getWorldScale(knA).x; knB.copy(u.fistL).multiplyScalar(ws).applyQuaternion(handQ);
+  g.updateWorldMatrix(true, true); const ws = b.hand.getWorldScale(knA).x; knB.copy(u.fistL).multiplyScalar(ws).applyQuaternion(handQ);
   { const d = knA.subVectors(k.p, u.sh0), ex = d.length() - KN.reach; root.position.copy(u.r0); if (ex > 0) root.position.addScaledVector(d.normalize(), Math.min(ex, .14)); g.updateMatrixWorld(true); } // past arm's length the shoulder follows: the body turns into a cut and lunges into a stab
   knC.copy(k.p).add(new V3().fromArray(KN.fo)); camera.localToWorld(knC); knC.sub(knB);
   knA.fromArray(KN.pole); camera.localToWorld(knA); ik2(b.up, b.lo, b.hand, knC, knA);
@@ -3738,7 +3763,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261216q'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217a'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
