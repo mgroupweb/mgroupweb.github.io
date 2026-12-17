@@ -1,6 +1,6 @@
 // Mgroup Strike: team multiplayer server (Cloudflare Worker + one Durable Object per room).
 // Clients are authoritative for their own movement; the room owns HP, kills, score, respawns and the match clock.
-// Endpoint: wss://mgroup-strike.<sub>.workers.dev/room/<CODE>?name=<nick>&team=q|n|auto&mode=team|ffa|bomb&bots=0..9&map=office|warehouse|parking|openspace|lobby|server|meeting|roof|stock|garage|dc&ver=<client build>
+// Endpoint: wss://mgroup-strike.<sub>.workers.dev/room/<CODE>?name=<nick>&team=q|n|auto&mode=team|ffa|bomb&bots=0..9&map=office|warehouse|parking|openspace|lobby|server|meeting|roof|stock|garage|dc|showroom|block|terminal&ver=<client build>
 // mode is fixed by whoever opens an empty room: team = QA vs Null Crew, ffa = every player for themself,
 // bomb = rounds with a buy phase and money: attackers plant a bomb on site A or B in the defenders' half, defenders stop or defuse it.
 // Separate from every other Mgroup worker on purpose (own script, own Durable Object class).
@@ -31,7 +31,7 @@ const SITE_R = 2.6;
 // bomb sites per map (keep in sync with MP_MAPS in strike/index.html): x is negative in the QA half, positive in the Null Crew half
 const SITE_DEF = { office: { x: 5.5, A: -7, B: 6 }, warehouse: { x: 3.5, A: -6, B: 6 }, parking: { x: 4.5, A: -5, B: 5 } };
 // campaign maps: fixed [x, z] per site (whole map, defenders always spawn next to the sites)
-const SITE_FIXED = { showroom: { A: [-11.5, -0.5], B: [11.5, -0.5] }, openspace: { A: [-0.5, -7.5], B: [-10.5, 7.5] }, lobby: { A: [-8.5, 3.5], B: [10.5, 4.5] }, server: { A: [-9.5, -2.5], B: [0.5, 9.5] }, meeting: { A: [-3.5, 9.5], B: [8.5, 9.5] }, roof: { A: [-8.5, 3.0], B: [9.5, 4.0] }, stock: { A: [-11.5, 0.5], B: [-1.5, 8.5] }, garage: { A: [16.5, -8.5], B: [-0.5, 4.5] }, dc: { A: [16.5, -8.0], B: [-2.5, 8.0] } };
+const SITE_FIXED = { block: { A: [-12.5, 0.0], B: [12.5, 0.0] }, terminal: { A: [-15.5, 0.0], B: [15.5, 0.0] }, showroom: { A: [-11.5, -0.5], B: [11.5, -0.5] }, openspace: { A: [-0.5, -7.5], B: [-10.5, 7.5] }, lobby: { A: [-8.5, 3.5], B: [10.5, 4.5] }, server: { A: [-9.5, -2.5], B: [0.5, 9.5] }, meeting: { A: [-3.5, 9.5], B: [8.5, 9.5] }, roof: { A: [-8.5, 3.0], B: [9.5, 4.0] }, stock: { A: [-11.5, 0.5], B: [-1.5, 8.5] }, garage: { A: [16.5, -8.5], B: [-0.5, 4.5] }, dc: { A: [16.5, -8.0], B: [-2.5, 8.0] } };
 const PRICE = { revolver: 600, smg2: 1050, smg: 1250, mp5: 1500, sawedoff: 1100, double: 1050, shotgun: 1200, pump590: 1300, autoshot: 2000, ak: 2700, lmg: 5200, sniper: 4750, armor: 650, helmet: 1000, frag: 300, flash: 200, smoke: 300, kit: 400 };
 const KILL_CASH = (w) => w === 2 ? 1500 : w >= 3 && w <= 7 ? 900 : w === 8 ? 100 : w >= 9 && w <= 11 ? 600 : 300; // codes = client GUN_CODES: 2 knife, 3-7 shotguns, 8 sniper, 9-11 SMGs, 13+ grenades
 

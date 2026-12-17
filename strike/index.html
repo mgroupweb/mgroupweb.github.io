@@ -1006,6 +1006,68 @@ const MP_MAPS = {
 '#.T..T......c........c......T..T.#',
 '#.T..T......c........c......T..T.#',
 '##################################'], site: { A: [-11.5, -0.5], B: [11.5, -0.5] } },
+  block: { name: 'Квартал', theme: 'city', code: 'BK', fresh: true, wip: true, fixed: [
+'####################################',
+'#......#.....U..U..U..U.....#......#',
+'#..c...#....................#...C..#',
+'#......#.....U..U..U..U.....#......#',
+'#......####......cc......####......#',
+'#.........#..............#.........#',
+'##..###...#####..##..#####...###..##',
+'#.....#........#....#........#.....#',
+'#..c..#..qq....#....#....qq..#.....#',
+'#.....#..qq.........c....qq........#',
+'#........qq....l....l....qq..##..#.#',
+'#..l.....qq....#....#....qq...#....#',
+'####..#####....#....#....#####..####',
+'#.........#....b....b....#.........#',
+'#..C..l...#..............#..#..#...#',
+'#.........#....l....l....#..#..c...#',
+'#....a.....o.......mm.......o..a...#',
+'#.........#....l....l....#..#..c...#',
+'#..C..l...#..............#..#..#...#',
+'#.........#....b....b....#.........#',
+'####..#####....#....#....#####..####',
+'#..l.....qq....#....#....qq...#....#',
+'#........qq....l....l....qq..##..#.#',
+'#.....#..qq.........c....qq........#',
+'#..c..#..qq....#....#....qq..#.....#',
+'#.....#........#....#........#.....#',
+'##..###...#####..##..#####...###..##',
+'#.........#..............#.........#',
+'#......####......cc......####......#',
+'#......#.....T..T..T..T.....#......#',
+'#..c...#....................#...C..#',
+'#......#.....T..T..T..T.....#......#',
+'####################################'], site: { A: [-12.5, 0.0], B: [12.5, 0.0] } },
+  terminal: { name: 'Термінал', theme: 'lobby', code: 'TR', fresh: true, wip: true, fixed: [
+'######################################',
+'#.......#....U..U..U..U..U....#......#',
+'#..ll...#.....................#..c...#',
+'#..ll...#....U..U..U..U..U....#......#',
+'#.......####.......cc.......####.....#',
+'#..........#................#........#',
+'#..c.......ggggg..######..ggggg...C..#',
+'####..##.............................#',
+'#.......#.......ll....ll.......#.....#',
+'#..m....#..dd...........dd.....#..l..#',
+'#.......#..dd...o.....o.dd.....#..l..#',
+'#..........dd...........dd...........#',
+'###..gggg......ll....ll......gggg..###',
+'#....a............bb...........a.....#',
+'###..gggg......ll....ll......gggg..###',
+'#..........dd...........dd...........#',
+'#.......#..dd...o.....o.dd.....#..l..#',
+'#..m....#..dd...........dd.....#..l..#',
+'#.......#.......ll....ll.......#.....#',
+'####..##.............................#',
+'#..c.......ggggg..######..ggggg...C..#',
+'#..........#................#........#',
+'#.......####.......cc.......####.....#',
+'#..ll...#....T..T..T..T..T....#......#',
+'#..ll...#.....................#..c...#',
+'#.......#....T..T..T..T..T....#......#',
+'######################################'], site: { A: [-15.5, 0.0], B: [15.5, 0.0] } },
   dc: { name: 'Дата-центр (етап 8)', lv: 7, code: 'D', fixed: [
 '########################################',
 '#U..U#......r.r.r.r......#.............#',
@@ -1047,7 +1109,7 @@ const THEMES = {
   roof: { floor: 'tarred_gravel', floorTint: 0xd8d4cc, wall: 'concrete_wall_006', wallTint: 0xd0ccc4, wallH: 1.25, ceil: false, bg: 0x2a2f55, fog: [0x2a2f55, 30, 110], hemi: [0xc8b8ff, 0x2b2238, .8], sun: [0xffc9a0, .8], sky: true },
   warehouse: { floor: 'concrete_floor_worn_001', floorTint: 0xd8d8d4, wall: 'corrugated_iron_03', wallTint: 0xd0d4da, wallH: 6.5, ceil: true, ceilPlain: 0x3b404c, bg: 0x10141e, fog: [0x10141e, 20, 62], hemi: [0xf2efe6, 0x2a2d36, .7], sun: [0xfff4e0, .5] },
   parking: { floor: 'garage_floor', floorTint: 0xb4b4b0, wall: 'concrete_wall_008', wallTint: 0xc4c4c0, wallH: 2.9, ceil: true, ceilPlain: 0x5c606a, bg: 0x07090f, fog: [0x07090f, 10, 40], hemi: [0xd6e2ff, 0x1a1c24, .5], sun: [0xd0dcff, .35] },
-  city: { floor: 'asphalt_02', floorTint: 0x8e8e98, wall: 'plastered_wall', wallTint: 0x9aa3b8, wallH: 12, ceil: false, bg: 0x9db4cf, fog: [0xa9bcd2, 45, 160], hemi: [0xe8f0ff, 0x5a5246, 1.05], sun: [0xfff0d8, 1.15] },
+  city: { floor: 'asphalt_02', floorTint: 0x9a9aa4, wall: 'plastered_wall', wallTint: 0x9aa3b8, wallH: 12, ceil: false, bg: 0x3a4466, fog: [0x4a5374, 34, 120], hemi: [0xc8d4f0, 0x4a4238, .95], sun: [0xffc890, 1.05] }, // early evening: facades show lit windows
   arena: { floor: 'smooth_concrete_floor', floorTint: 0xa9adb3, wall: 'plastered_wall', wallTint: 0x9aa3b8, wallH: 9, ceil: false, bg: 0x2b3552, fog: [0x2b3552, 40, 120], hemi: [0xeef2ff, 0x3a3f52, 1], sun: [0xffffff, 1.05] },
   showroom: { floor: 'painted_concrete_02', floorTint: 0xe4e8ef, wall: 'white_stucco', wallTint: 0xeef0f4, wallH: 4.2, ceil: true, bg: 0x10131c, fog: [0x10131c, 26, 72], hemi: [0xffffff, 0x3a3f4c, .95], sun: [0xffffff, .6], carCols: [0x5a6fd8, 0x40d0ff, 0xffffff, 0x8f7bff, 0xe6e9f0, 0x2f3f8c] /* satin unveiling covers in brand colours */ },
   dc: { floor: 'rubber_tiles', floorTint: 0xb0b6c4, wall: 'concrete_wall_004', wallTint: 0xc8cdd8, wallH: 3.6, ceil: true, bg: 0x0a0f1d, fog: [0x0a0f1d, 14, 46], hemi: [0xb0c8ff, 0x161a26, .55], sun: [0x8fb4ff, .45] }
@@ -1150,6 +1212,21 @@ function texLate(name) { // theme sets load in the background after the start, p
   if (TEX[name] || TEX_LATE[name]) return; TEX_LATE[name] = [];
   const one = (file, srgb, into) => new Promise((res) => texLoader.load('assets/tex/' + (IS_TOUCH ? '' : '2k/') + file + '.jpg', (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.encoding = THREE.sRGBEncoding; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); into[name] = t; res(); }, undefined, () => res()));
   Promise.all([one(name, true, TEX), one(name + '_nor', false, TEXN), one(name + '_rough', false, TEXR)]).then(() => { (TEX_LATE[name] || []).forEach((f) => f()); TEX_LATE[name] = null; });
+}
+let FACADE = null; // city blocks: a 12 m x 12 m tile of 3 m facade bays (plaster, floor band, window with a few lit at dusk), drawn here
+function facadeMat() {
+  if (FACADE) return FACADE;
+  const B = 128, N = 4, lit = []; for (let k = 0; k < N * N * 2; k++) lit.push(Math.random() < .3); // 4 x 4 bays per tile, each 3 m: lit windows do not repeat every bay
+  const mk = (glow) => { const c = document.createElement('canvas'); c.width = c.height = B * N; const g = c.getContext('2d'); g.fillStyle = glow ? '#000' : '#b9b2a6'; g.fillRect(0, 0, B * N, B * N);
+    if (!glow) for (let i = 0; i < 3600; i++) { const v = 150 + Math.random() * 60 | 0; g.fillStyle = `rgba(${v},${v - 6},${v - 14},.35)`; g.fillRect(Math.random() * B * N, Math.random() * B * N, 2, 2); }
+    for (let by = 0; by < N; by++) for (let bx = 0; bx < N; bx++) { const ox = bx * B, oy = by * B;
+      if (!glow) { g.fillStyle = '#8d867b'; g.fillRect(ox, oy, B, 9); g.fillStyle = '#d4cec3'; g.fillRect(ox, oy + 9, B, 2); g.fillStyle = '#6f6a62'; g.fillRect(ox + 26, oy + 32, 76, 74); g.fillStyle = '#9c968c'; g.fillRect(ox + 24, oy + 103, 80, 5); }
+      for (let k = 0; k < 2; k++) { const x = ox + 30 + k * 35, on = lit[(by * N + bx) * 2 + k];
+        if (glow) { if (on) { g.fillStyle = '#ffcf8a'; g.fillRect(x, oy + 36, 33, 66); } continue; }
+        g.fillStyle = on ? '#8a6a3a' : '#2c3442'; g.fillRect(x, oy + 36, 33, 66);
+        if (!on) { const gr = g.createLinearGradient(x, oy + 36, x + 33, oy + 102); gr.addColorStop(0, 'rgba(160,190,230,.55)'); gr.addColorStop(1, 'rgba(40,50,70,0)'); g.fillStyle = gr; g.fillRect(x, oy + 36, 33, 66); } } }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+  return (FACADE = new THREE.MeshStandardMaterial({ map: mk(false), emissiveMap: mk(true), color: 0x7e786f, emissive: 0xffb860, emissiveIntensity: .42, roughness: .9, metalness: 0 }));
 }
 function surfMat(name, color, rep, extra) { // PBR surface: colour, normal and roughness maps share one repeat
   const cl = (t) => { if (!t) return null; const c = t.clone(); c.needsUpdate = true; if (rep) c.repeat.set(rep[0], rep[1]); return c; };
@@ -1489,9 +1566,10 @@ function hAt(x, z) { // floor height of a mesh map cell (flat maps: 0)
   if (!L || !L.hf) return 0; const c = Math.floor(x + L.W / 2), r = Math.floor(z + L.H / 2); if (c < 0 || r < 0 || c >= L.W || r >= L.H) return 0; return L.hf[r * L.W + c];
 }
 const stepH = () => (L && L.hf ? .55 : .06); // mesh maps have kerbs, ramps and stairs: walk up small steps
+const wallTop = () => (L ? L.theme.wallH - .05 : 99); // anything as tall as the walls is a wall: never stood on, never jumped over (roof parapets are only 1.25 m)
 function groundUnder(x, z, r, feet) {
-  let g = 0;
-  for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (b.h > feet + stepH() || b.h <= g) continue; if (x > b.minx - r && x < b.maxx + r && z > b.minz - r && z < b.maxz + r) g = b.h; }
+  let g = 0; const wt = wallTop();
+  for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (b.h > feet + stepH() || b.h <= g || b.h >= wt) continue; if (x > b.minx - r && x < b.maxx + r && z > b.minz - r && z < b.maxz + r) g = b.h; }
   return g;
 }
 const JUMP_V = 6.4, GRAVITY = 17, TUCK = .45; // jump lifts the feet ~1.2 m; crouching in the air pulls the legs up another .45 m (crouch-jump onto a car or a high crate)
@@ -1512,10 +1590,10 @@ function hasLOS(a, b) {
 }
 function pushOut(p, r, feet) { for (let k = 0; k < 3; k++) if (!pushOnce(p, r, feet)) break; }
 function pushOnce(p, r, feet) {
-  let moved = false;
+  let moved = false; const wt = wallTop();
   for (let i = 0; i < solids.length; i++) {
     const b = solids[i];
-    if (feet != null && b.h <= feet + stepH()) continue; // standing on (or above) a crate / desk / step: it no longer blocks
+    if (feet != null && b.h <= feet + stepH() && b.h < wt) continue; // standing on (or above) a crate / desk / step: it no longer blocks
     if (p.x < b.minx - r || p.x > b.maxx + r || p.z < b.minz - r || p.z > b.maxz + r) continue;
     const cx = clamp(p.x, b.minx, b.maxx), cz = clamp(p.z, b.minz, b.maxz);
     let dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
@@ -2962,7 +3040,7 @@ function buildLevel(idx) {
       return g; });
     const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), mat); m.castShadow = true; m.receiveShadow = true; m.userData.ownGeo = true; levelGroup.add(m); geos.forEach((g) => g.dispose());
   };
-  (MM ? () => {} : mergeBoxes)(rects(map, '#').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, th.wallH, 0); b.mat = 'wall'; if (MM) b.hide = true; return b; }), surfMat(th.wall, th.wallTint, null, { metalness: /corrugated/.test(th.wall) ? .35 : 0 }), TEX_M[th.wall] || 2.5);
+  (MM ? () => {} : mergeBoxes)(rects(map, '#').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, th.wallH, 0); b.mat = 'wall'; if (MM) b.hide = true; return b; }), def.theme === 'city' ? facadeMat() : surfMat(th.wall, th.wallTint, null, { metalness: /corrugated/.test(th.wall) ? .35 : 0 }), def.theme === 'city' ? 12 : TEX_M[th.wall] || 2.5);
   { const rf = new THREE.MeshStandardMaterial({ map: RACK_TEX, emissiveMap: RACK_EMI, emissive: 0xffffff, emissiveIntensity: 1.4, roughness: .55, metalness: .45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), rs = new THREE.MeshStandardMaterial({ map: TEX.metal_plate, color: 0x2a2f3a, roughness: .5, metalness: .6 });
     const list = rects(map, 'r').map((q) => addSolid(q.c, q.r, q.w, q.h, 2.2, .06));
     mergeBoxes(list, rs, 1);
@@ -3790,6 +3868,7 @@ function updatePlayer(dt) {
   const ox = P.pos.x, oz = P.pos.z, tx = ox + hv.x * dt, tz = oz + hv.z * dt; P.pos.x = tx; P.pos.z = tz;
   const tuck = !P.onGround && P.crouch && P.alive ? TUCK : 0; // legs pulled up in the air: obstacles below the tucked feet do not block
   bodyBlock(P.pos, P.pos.y + tuck); pushOut(P.pos, .34, P.pos.y + tuck);
+  P.pos.x = clamp(P.pos.x, -L.W / 2 + .4, L.W / 2 - .4); P.pos.z = clamp(P.pos.z, -L.H / 2 + .4, L.H / 2 - .4); // hard map bounds: whatever happens, never outside
   if (dt > 0) { if (Math.abs(P.pos.x - tx) > 1e-4) hv.x = (P.pos.x - ox) / dt; if (Math.abs(P.pos.z - tz) > 1e-4) hv.z = (P.pos.z - oz) / dt; }
   // vertical: gravity, landing on props, head against the ceiling
   const prevY = P.pos.y; P.vy -= GRAVITY * dt; P.pos.y += P.vy * dt;
@@ -4283,7 +4362,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218h'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218i'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -5014,7 +5093,7 @@ function mpScreen(room) {
   showOv(`<div class="lbHead"><div><div class="eyebrow">Онлайн · до 10 гравців у кімнаті</div><h2>Бій онлайн</h2></div><div class="lbOn" id="rmOnline"></div></div>
   <div class="modeTabs" role="tablist">${[['team', 'Командний бій'], ['ffa', 'Кожен сам за себе'], ['bomb', 'Підрив']].map(([k, t]) => `<button role="tab" data-m="${k}">${t}</button>`).join('')}</div>
   <p class="modeTip" id="modeTip"></p>
-  <div class="maps tall" id="mapCards">${MP_MAP_IDS.map((k, i) => { const m = MP_MAPS[k]; return `<button class="mc" data-k="${k}" style="--emb:${EMB[i % EMB.length]}"><img alt="" loading="lazy" src="assets/img/maps/${k}.jpg"><i class="emb"><u>${esc(m.code || k[0].toUpperCase())}</u></i><b>${esc(m.name.replace(/ \(етап \d+\)/, ''))}</b><span>${m.fixed ? 'карта кампанії' : 'онлайн-карта'}</span></button>`; }).join('')}</div>
+  <div class="maps tall" id="mapCards">${MP_MAP_IDS.map((k, i) => { const m = MP_MAPS[k]; return `<button class="mc" data-k="${k}" style="--emb:${EMB[i % EMB.length]}"><img alt="" loading="lazy" src="assets/img/maps/${k}.jpg"><i class="emb"><u>${esc(m.code || k[0].toUpperCase())}</u></i><b>${esc(m.name.replace(/ \(етап \d+\)/, ''))}</b><span>${m.lv != null ? 'карта кампанії' : m.fresh ? 'нова карта' : 'онлайн-карта'}</span></button>`; }).join('')}</div>
   <div class="lbGrid">
     <section><div class="lab">Відкриті кімнати</div><div class="rooms" id="rmList"><div class="none">Шукаю кімнати...</div></div></section>
     <section class="lbSet"><div class="lab">Твій бій</div><div class="grid2">
