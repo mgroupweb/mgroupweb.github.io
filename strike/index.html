@@ -59,7 +59,8 @@ html,body{margin:0;height:100%;background:var(--deep);color:var(--ink);font:16px
 #buyMenu .bm-cash{font-weight:800;font-size:20px;color:#7dffb0}
 #buyMenu .bm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:10px}
 #buyMenu .bm-cat{grid-column:1/-1;font-size:12px;text-transform:uppercase;letter-spacing:.08em;opacity:.6;margin-top:6px}
-#buyMenu button{display:flex;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:inherit;font:inherit;font-size:14px;cursor:pointer;text-align:left}
+#buyMenu button img,#buyMenu .bm-noimg{flex-basis:100%;width:100%;aspect-ratio:16/9;object-fit:contain;display:block;border-radius:6px;background:radial-gradient(ellipse at 50% 60%,rgba(64,208,255,.10),transparent 70%)}
+#buyMenu button{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 8px;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:inherit;font:inherit;font-size:14px;cursor:pointer;text-align:left}
 #buyMenu button:hover:not(:disabled){background:rgba(64,208,255,.16);border-color:#40d0ff}
 #buyMenu button:disabled{opacity:.38;cursor:default}#buyMenu button b{color:#7dffb0;font-weight:700}
 #cashHud{margin-top:4px}#cashHud b{color:#7dffb0}
@@ -1451,6 +1452,8 @@ const SFX = {
   knife() { sfxNoise(.22, 5200, .08); sfxTone(900, .05, .07, 'triangle', 380); },
   stab() { sfxNoise(.3, 900, .1); sfxTone(160, .06, .2, 'sine', 80); },
   toss() { sfxNoise(.14, 1400, .12); },
+  gl() { sfxTone(95, .12, .5, 'sine', 40); sfxNoise(.35, 900, .12); },
+  flame() { const t = performance.now(); if (t - (SFX.flameT || 0) < 140) return; SFX.flameT = t; sfxNoise(.3, 650, .22); sfxNoise(.12, 2400, .15); },
   clink() { sfxTone(2300, .04, .1, 'triangle', 1700); },
   glass(p) { const k = p ? clamp(1 - p.distanceTo(P.pos) / 30, .15, 1) : 1; sfxNoise(.55 * k, 9000, .32); sfxNoise(.3 * k, 3500, .12); for (let i = 0; i < 6; i++) setTimeout(() => sfxTone(2600 + Math.random() * 3200, .05 + Math.random() * .08, .12 * k, 'triangle', 1800 + Math.random() * 2000), 40 + i * (30 + Math.random() * 60)); },
   frag(d) { const v = clamp(1 - d / 60, .15, 1); if (sfxPlay('boom_frag', 1.1 * v, 0, .95 + Math.random() * .1, clamp(18000 - d * 300, 1800, 18000))) { sfxTone(52, .45, .45 * v, 'sine', 22); return; } sfxNoise(.95 * v, 700, .8); sfxTone(52, .55, .75 * v, 'sine', 22); },
@@ -2223,6 +2226,7 @@ const SFW = {
   smg2: { f: 'W_smg2', Idle: ['Reload', 0], Shoot: 'Shoot', Reload: 'Reload', Draw: 'Draw', len: .75, at: [.09, -.035, .06], arms: /^Hand_D$|^Glove_D$/i, flash: .1, shift: true },
   mp5: { f: 'W_mp5', Idle: 'Arms_Idle', Shoot: 'Arms_Fire', Reload: 'Arms_notfullreload', ReloadEmpty: 'Arms_fullreload', Draw: 'Arms_Draw', len: .8, at: [.08, -.03, 0], arms: /^lambert1$/i, flash: .1, shift: true },
   lmg: { f: 'W_lmg', Idle: [12.6, 12.6], Shoot: [0, .34], Reload: [.37, 5.47], Draw: [11.03, 12.57], eye: [.057, .162, -.355], off: [.07, -.045, .06], arms: /^arms$/i, flash: .16 }, // keyframes from the pack page at 30 fps
+  flamer: { f: 'W_flamer', Idle: [6.45, 6.45], Shoot: [6.4, 6.5], Reload: [.75, 3.3], Draw: [5.6, 6.5], eye: [6, 38, -64], s: .009, rot: [0, Math.PI - .22, 0], arms: /^arms$/i, flash: .01 }, // one 6.5 s take (cm units): rest pose at the end, canister swap 1.25-2.5 s; left hand on the nozzle, right on the grip
   revolver: { f: 'W_revolver', Idle: [0, 0], Shoot: [0, .35], Reload: [.75, 7.4], Draw: [9.7, 10.66], len: .4, at: [.06, -.035, -.2], arms: /^arms$/i, flash: .09 }
 };
 function sfwLoad(key) {
@@ -2393,7 +2397,7 @@ function buildViewModels() {
     KNIFE_VM.userData.knife = true; } // old rig fallback: right fist holds the knife, the free left hand hangs low on the left (posed in knifePose)
   WEAPONS[0].vm = RIFLE_VM; WEAPONS[1].vm = PISTOL_VM; WEAPONS[2].vm = KNIFE_VM; GUNS.ak.vm = RIFLE_VM; GUNS.glock.vm = PISTOL_VM; GUNS.glock.vmSf = PISTOL_VM; GUNS.ak.vmSf = RIFLE_VM;
 }
-const SF_ARMS = { pump590: 1, autoshot: 1, shotgun: 1 }; // shotgun: its pack's left arm sat in the lens // packs without usable arms (590: none, Benelli: arms collapse to a point): held by the M4 arms
+const SF_ARMS = { pump590: 1, autoshot: 1, shotgun: 1, m79: 1 }; // shotgun: its pack's left arm sat in the lens // packs without usable arms (590: none, Benelli: arms collapse to a point): held by the M4 arms
 function gunVM(key) { // first person model for a catalogue weapon, built on first use
   const g = GUNS[key]; if (g.vmSf) return g.vmSf;
   if (SF_ARMS[key] && MODELS.sf_m4 && MODELS[g.model]) { g.vmSf = buildSfVM('sf_m4', .14, key); vm.add(g.vmSf); g.vmSf.visible = false; return g.vmSf; }
@@ -2424,12 +2428,15 @@ const GUNS = {
   sniper: { name: 'Снайперська гвинтівка', cls: 'p', model: 'g3_sniper', axis: '+z', len: 1.15, grip: .32, zoom: 20, mag: 5, reserveStart: 20, reserveMax: 30, rate: 1.25, dmg: 92, head: 3, auto: false, spread: .0004, moveSpread: .06, bloom: .03, recoil: .06, reload: 2.9, sfx: 'sniper' },
   smg: { name: 'ПП «Оса»', cls: 'p', model: 'g3_smg', axis: '+z', len: .58, grip: .5, mag: 32, reserveStart: 128, reserveMax: 224, rate: .062, dmg: 17, head: 2.4, auto: true, spread: .012, moveSpread: .012, bloom: .003, recoil: .008, reload: 1.8, sfx: 'smg' },
   smg2: { name: 'ПП «Шершень»', cls: 'p', model: 'g3_smg2', axis: '+z', len: .62, grip: .45, mag: 30, reserveStart: 120, reserveMax: 210, rate: .075, dmg: 20, head: 2.5, auto: true, spread: .01, moveSpread: .014, bloom: .003, recoil: .009, reload: 1.9, sfx: 'smg' },
+  m79: { name: 'Гранатомет', cls: 'p', model: 'g3_m79', axis: '+x', len: .74, grip: .3, mag: 1, reserveStart: 4, reserveMax: 4, rate: .9, dmg: 0, head: 1, auto: false, spread: .002, moveSpread: .012, bloom: 0, recoil: .06, reload: 2.3, sfx: 'gl', gl: true, special: true },
+  flamer: { name: 'Вогнемет', cls: 'p', model: 'g3_flamer', axis: '+z', len: .95, grip: .35, mag: 100, reserveStart: 100, reserveMax: 100, rate: .05, dmg: 9, head: 1, auto: true, spread: 0, moveSpread: 0, bloom: 0, recoil: .0015, reload: 2.6, sfx: 'flame', flame: true, special: true },
   lmg: { name: 'Кулемет', cls: 'p', model: 'g3_lmg', axis: '+z', len: 1.1, grip: .38, mag: 100, reserveStart: 200, reserveMax: 300, rate: .085, dmg: 30, head: 2.5, auto: true, spread: .012, moveSpread: .045, bloom: .004, recoil: .013, reload: 5.1, sfx: 'rifle' },
   mp5: { name: 'MP5', cls: 'p', model: 'g3_mp5', axis: '+z', len: .68, grip: .42, mag: 30, reserveStart: 120, reserveMax: 210, rate: .08, dmg: 22, head: 2.6, auto: true, spread: .008, moveSpread: .014, bloom: .0025, recoil: .009, reload: 2.0, sfx: 'smg' },
   revolver: { name: 'Револьвер .357', cls: 's', model: 'g3_revolver', axis: '+z', len: .3, grip: .18, top: .02, mag: 6, reserveStart: 36, reserveMax: 60, rate: .45, dmg: 62, head: 2.5, auto: false, spread: .003, moveSpread: .025, bloom: .02, recoil: .06, reload: 2.4, sfx: 'revolver' }
 };
 const LOOT = ['shotgun', 'sawedoff', 'double', 'pump590', 'autoshot', 'sniper', 'smg', 'smg2', 'mp5', 'revolver', 'lmg'];
-const GUN_CODES = ['ak', 'glock', 'knife', ...LOOT]; // network weapon id (state v[6]); 2 = knife
+const SPECIAL = ['m79', 'flamer']; // one of each per map, back on its spot a while after the holder loses it
+const GUN_CODES = ['ak', 'glock', 'knife', ...LOOT, ...SPECIAL]; // network weapon id (state v[6]); 2 = knife
 Object.keys(GUNS).forEach((k) => { GUNS[k].id = k; });
 function equipGun(key, keepAmmo) { // put a catalogue weapon into its slot
   const g = GUNS[key], slot = g.cls === 's' ? 1 : 0, w = WEAPONS[slot];
@@ -2468,6 +2475,11 @@ function scatterLoot(map, W, H, seed) { // weapons lying around the level, same 
     picked.push({ x, z, type: 'gun', gun: order[picked.length % order.length] });
   }
   for (let i = picked.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = picked[i].gun; picked[i].gun = picked[j].gun; picked[j].gun = t; }
+  for (const g of SPECIAL) for (let tries = 0; tries < 300 && cells.length; tries++) {
+    const [x, z] = cells[(R() * cells.length) | 0];
+    if (picked.some((p) => Math.hypot(p.x - x, p.z - z) < 4) || Math.hypot(x - P.pos.x, z - P.pos.z) < 6) continue;
+    picked.push({ x, z, type: 'gun', gun: g, special: true }); break;
+  }
   L.pickups.push(...picked); picked.forEach((p) => sfwLoad(p.gun)); // animated arms for the guns on this map load in the background
 }
 
@@ -3223,6 +3235,7 @@ function fireWeapon() {
   if (P.ammo[P.w] <= 0) { if (!P.triggerUsed) SFX.empty(); P.triggerUsed = true; P.nextFire = L.time + .25; if (P.reserve[P.w] > 0) startReload(); return; }
   P.triggerUsed = true; P.nextFire = L.time + w.rate; P.ammo[P.w]--; L.shots++; if (!mpOn()) noise(P.pos, 38, 'shot'); else if (isHost()) nbHear(P.pos.x, P.pos.z, N.id);
   SFX[w.sfx](); updateAmmoHud();
+  if (w.gl || w.flame) { (w.gl ? fireGL : fireFlame)(w); return; }
   // spread
   const sp = curSpread(w); P.bloom = Math.min(P.bloom + w.bloom, .05);
   camera.getWorldPosition(shotO); camera.getWorldDirection(shotD);
@@ -3313,7 +3326,8 @@ function sprayExt(a, b, mine) { // a white cloud along the jet; blinds whoever i
   // whoever is in the jet: the local player is blinded white, campaign bots lose sight
   const inJet = (x, z) => { const px = x - a.x, pz = z - a.z, along = px * ux + pz * uz, side = Math.abs(px * uz - pz * ux); return along > .3 && along < 6.5 && side < .8 + along * .25; };
   if (!mine && P.alive && inJet(P.pos.x, P.pos.z)) { P.blind = Math.max(P.blind || 0, 2.2); feed('Тебе обдали з вогнегасника'); }
-  if (L.bots) for (const bt of L.bots) if (!bt.dead && inJet(bt.pos.x, bt.pos.z)) { bt.blindT = 3; bt.sees = false; }
+  if (L.bots) for (const bt of L.bots) if (!bt.dead && inJet(bt.pos.x, bt.pos.z)) { bt.blindT = 3; bt.sees = false; bt.burnT = 0; }
+  if (mpOn()) for (const rp of N.players.values()) if (rp.alive && inJet(rp.pos.x, rp.pos.z)) rp.burnT = 0;
   for (const nb of NB.values()) if (nb.alive && inJet(nb.pos.x, nb.pos.z)) { nb.tgt = null; nb.scanT = 2.5; }
 }
 const NADE_MODEL = { frag: ['sf_frag', .1], flash: ['sf_flash', .13], smoke: ['sf_smoke', .14] }, nadeCache = {};
@@ -3335,7 +3349,7 @@ function throwNade() {
   let t = P.gsel; if (!P.gren[t]) { t = NADE_ORDER.find((k) => P.gren[k] > 0); if (!t) { toast('Гранати закінчились', 1.2); return; } P.gsel = t; }
   if (t === 'ext') { // spray, not a throw
     P.gren[t]--; P.throwT = L.time + 1.2; updateAmmoHud(); camera.getWorldDirection(tmpV2);
-    const a = new V3(P.pos.x, 1.1, P.pos.z), b = new V3(P.pos.x + tmpV2.x * 6.5, 1.1, P.pos.z + tmpV2.z * 6.5); sprayExt(a, b, true);
+    const a = new V3(P.pos.x, 1.1, P.pos.z), b = new V3(P.pos.x + tmpV2.x * 6.5, 1.1, P.pos.z + tmpV2.z * 6.5); sprayExt(a, b, true); if (P.burnT > L.time) { P.burnT = 0; feed('Полум\'я збито вогнегасником'); }
     if (mpOn()) mpSend({ t: 'f', a: [a.x, a.y, a.z].map((v) => +v.toFixed(2)), b: [b.x, b.y, b.z].map((v) => +v.toFixed(2)), w: 16 });
     return;
   }
@@ -3354,7 +3368,10 @@ function updateNades(dt) {
     const sp = n.vel.length(), step = sp * dt;
     if (step > 1e-4) {
       nadeD.copy(n.vel).multiplyScalar(1 / sp); const r = rayWorld(n.pos, nadeD, step + .06, true);
-      if (r.hit) {
+      if (n.impact && !r.hit) { for (const b of L.bots) if (!b.dead && Math.hypot(b.pos.x - n.pos.x, b.pos.z - n.pos.z) < .55 && n.pos.y < b.pos.y + 1.9 * b.s) n.t = 0; // direct hit on a body
+        if (mpOn()) for (const rp of N.players.values()) if (rp.alive && foe(rp) && Math.hypot(rp.pos.x - n.pos.x, rp.pos.z - n.pos.z) < .55 && n.pos.y < rp.pos.y + 1.9) n.t = 0; }
+      if (r.hit && n.impact) { n.pos.addScaledVector(nadeD, Math.max(0, r.t - .08)); n.t = 0; }
+      else if (r.hit) {
         n.pos.addScaledVector(nadeD, Math.max(0, r.t - .06));
         if (r.hit === 'floor') nadeN.set(0, 1, 0); else if (r.hit === 'ceil') nadeN.set(0, -1, 0); else boxNormal(nadeT.copy(n.pos).addScaledVector(nadeD, .06), r.hit, nadeN);
         n.vel.addScaledVector(nadeN, -1.4 * n.vel.dot(nadeN)).multiplyScalar(.68);
@@ -3364,7 +3381,7 @@ function updateNades(dt) {
     const outside = Math.abs(n.pos.x) > L.W / 2 || Math.abs(n.pos.z) > L.H / 2;
     if (outside && n.pos.y < -8) { levelGroup.remove(n.mesh); L.nades.splice(i, 1); continue; }
     if (n.pos.y < .05 && !outside) { n.pos.y = .05; if (n.vel.y < 0) n.vel.y *= -.3; n.vel.x *= .92; n.vel.z *= .92; }
-    n.mesh.position.copy(n.pos); n.mesh.rotation.x += dt * sp * 1.5;
+    n.mesh.position.copy(n.pos); if (n.impact) { n.mesh.lookAt(tmpV.copy(n.pos).add(n.vel)); if (Math.random() < .5) puff(n.pos.clone(), new V3(rnd(-.2, .2), rnd(0, .3), rnd(-.2, .2)), 0x9a968c, .08, .4, .7, .5, DUST_TEX); } else n.mesh.rotation.x += dt * sp * 1.5;
     if (n.t <= 0) {
       levelGroup.remove(n.mesh); L.nades.splice(i, 1); detonate(n.type, n.pos, true);
       if (mpOn()) mpSend({ t: 'f', a: [n.pos.x, n.pos.y, n.pos.z], b: [n.pos.x, n.pos.y, n.pos.z], w: 13 + NADE_ORDER.indexOf(n.type) });
@@ -3377,8 +3394,85 @@ function updateNades(dt) {
     if (s.t > life) { s.parts.forEach((q) => levelGroup.remove(q.sp)); L.smokes.splice(i, 1); }
   }
   for (let i = L.booms.length - 1; i >= 0; i--) { const b = L.booms[i]; b.t -= dt; b.sp.material.opacity = Math.max(0, b.t / b.T); b.sp.scale.setScalar(b.S * (1.4 - b.t / b.T * .4)); if (b.t <= 0) { levelGroup.remove(b.sp); L.booms.splice(i, 1); } }
+  flameTick(dt); burnTick(dt);
   blastTick(dt); boomLight.intensity = Math.max(0, boomLight.intensity - dt * 40);
   if (P.blind > 0) { P.blind = Math.max(0, P.blind - dt); $('#flashOv').style.opacity = String(Math.min(1, P.blind / 1.1)); }
+}
+/* ================= GRENADE LAUNCHER & FLAMETHROWER ================= */
+function dropSpecial(w) { // spent: the launcher / flamer goes back to its spot, the pistol comes out
+  if (P.ammo[0] > 0 || P.reserve[0] > 0 || WEAPONS[0] !== w) return;
+  P.hasPrim = false; setTimeout(() => { if (P.alive && P.w === 0 && P.hasPrim === false) setWeapon(1); }, 300); feed(`${w.name}: заряди закінчились`);
+}
+function fireGL(w) {
+  camera.getWorldPosition(shotO); camera.getWorldDirection(shotD);
+  const pos = shotO.clone().addScaledVector(shotD, .5); pos.y -= .08; if (rayWorld(shotO, shotD, .6, true).t < .6) pos.copy(shotO);
+  const vel = shotD.clone().multiplyScalar(30).add(new V3(0, 1.6, 0));
+  const m = new THREE.Group(), sh = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .05, 10), new THREE.MeshStandardMaterial({ color: 0x8c7a3a, roughness: .4, metalness: .6 })), tip = new THREE.Mesh(new THREE.SphereGeometry(.02, 10, 8), new THREE.MeshStandardMaterial({ color: 0x3e4a33, roughness: .6 }));
+  sh.rotation.x = Math.PI / 2; tip.position.z = .03; m.add(sh, tip); m.position.copy(pos); levelGroup.add(m);
+  L.nades.push({ type: 'frag', impact: true, pos, vel, t: 6, mesh: m });
+  if (!mpOn()) noise(P.pos, 30, 'shot'); addRecoil(w); P.kick = 1.4; P.shake = Math.max(P.shake, .12);
+  vmPlay(w.vm, 'Shoot', .3); flash.visible = true; flash.scale.setScalar(.16); flashT = .06; gunLight.intensity = 2;
+  setTimeout(() => { if (WEAPONS[P.w] === w && P.ammo[P.w] === 0) { if (P.reserve[P.w] > 0) startReload(); else dropSpecial(w); } }, 450);
+}
+const flames = [], FIRE_COL = [new THREE.Color(0xffb050), new THREE.Color(0xff7a1a), new THREE.Color(0xc23a10)];
+function flamePart(p, v, s0, s1, T) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: DUST_TEX, color: 0xffd080, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+  sp.position.copy(p); sp.material.rotation = Math.random() * 6.28; levelGroup.add(sp); flames.push({ sp, v, t: 0, T, s0, s1 });
+}
+function flameTick(dt) { for (let i = flames.length - 1; i >= 0; i--) { const f = flames[i]; f.t += dt; const q = Math.min(1, f.t / f.T), m = f.sp.material;
+  f.v.y += 2.2 * dt; f.v.multiplyScalar(1 - 1.6 * dt); f.sp.position.addScaledVector(f.v, dt); f.sp.scale.setScalar(f.s0 + (f.s1 - f.s0) * Math.sqrt(q)); m.rotation += dt * 1.5;
+  if (q < .45) m.color.copy(FIRE_COL[0]).lerp(FIRE_COL[1], q / .45); else m.color.copy(FIRE_COL[1]).lerp(FIRE_COL[2], (q - .45) / .55); m.opacity = .62 * (1 - q * q);
+  if (q >= 1) { levelGroup.remove(f.sp); m.dispose(); flames.splice(i, 1); if (Math.random() < .25) puff(f.sp.position.clone(), new V3(0, .6, 0), 0x2e2b28, .3, 1.1, 1.2, .35, DUST_TEX); } } }
+const FLAME_R = 6.5;
+function inFlame(a, d, x, y, z) { // cone along d from a: in range, close to the axis, nothing solid between
+  const px = x - a.x, py = y - a.y, pz = z - a.z, along = px * d.x + py * d.y + pz * d.z; if (along < .2 || along > FLAME_R) return false;
+  const side = Math.hypot(px - d.x * along, py - d.y * along, pz - d.z * along); if (side > .45 + along * .17) return false;
+  return hasLOS(a, tmpV.set(x, y, z));
+}
+function flameJet(a, b, rp) { // someone else's jet: the fire, and it may catch you
+  const d = b.clone().sub(a).normalize(); for (let k = 0; k < 6; k++) flamePart(a.clone().addScaledVector(d, rnd(.2, 1.2)), d.clone().multiplyScalar(rnd(7, 10)).add(new V3(rnd(-.6, .6), rnd(-.3, .5), rnd(-.6, .6))), .25, rnd(1, 1.6), rnd(.45, .7));
+  const dP = Math.hypot(P.pos.x - a.x, P.pos.z - a.z); sfxNoise(clamp(.35 - dP / 50, .03, .35), 700, .2);
+  if (rp && foe(rp) && P.alive && inFlame(a, d, P.pos.x, P.pos.y + 1.1, P.pos.z)) ignite(null, rp);
+  if (mpOn()) for (const o of N.players.values()) if (o !== rp && o.alive && inFlame(a, d, o.pos.x, o.pos.y + 1, o.pos.z)) o.burnT = L.time + 10;
+}
+function ignite(target, src) { // 10 s of fire: you keep running, crouch to roll it out
+  if (!target) { if (!(P.burnT > L.time)) { toast(`Ти гориш! Присядь (${keyLabel(KB.crouch)}), щоб збити полум'я`, 2.2); P.burnRoll = 0; } P.burnT = L.time + 10; P.burnSrc = src; return; }
+  if (!(target.burnT > L.time)) { target.burnTick = L.time + .5; target.burnOut = Math.random() < .45 ? L.time + rnd(3, 7) : 0; }
+  target.burnT = L.time + 10;
+}
+function fireFlame(w) {
+  camera.getWorldPosition(shotO); camera.getWorldDirection(shotD);
+  const mz = w.vm.userData.muzzle.getWorldPosition(new V3());
+  for (let k = 0; k < 3; k++) flamePart(mz.clone().addScaledVector(shotD, rnd(0, .3)), shotD.clone().multiplyScalar(rnd(8, 11)).add(new V3(rnd(-.5, .5), rnd(-.25, .45), rnd(-.5, .5))), .12, rnd(.9, 1.5), rnd(.45, .7));
+  gunLight.intensity = 1.6 + Math.random(); addRecoil(w); if (!mpOn()) noise(P.pos, 22, 'shot');
+  if (L.time > (P.flameHitT || 0)) { P.flameHitT = L.time + .2; let hit = false;
+    for (const b of L.bots) { if (b.dead || !inFlame(shotO, shotD, b.pos.x, b.pos.y + 1 * b.s, b.pos.z)) continue; hit = true; ignite(b); damageBot(b, w.dmg, false); }
+    if (mpOn()) for (const rp of N.players.values()) { if (!rp.alive || !foe(rp) || !inFlame(shotO, shotD, rp.pos.x, rp.pos.y + 1, rp.pos.z)) continue; hit = true; rp.burnT = L.time + 10; rp.burnBy = N.id; rp.burnTick = L.time + 1; hitMarker(false); mpSend({ t: 'h', to: rp.id, dmg: w.dmg, head: false, w: wCode() }); }
+    if (hit) L.hits++;
+  }
+  if (mpOn() && L.time > (P.flameNetT || 0)) { P.flameNetT = L.time + .12; const e = shotO.clone().addScaledVector(shotD, FLAME_R); mpSend({ t: 'f', a: [shotO.x, shotO.y + 50, shotO.z].map((v) => +v.toFixed(2)), b: [e.x, e.y, e.z].map((v) => +v.toFixed(2)), w: 16 }); }
+  if (P.ammo[P.w] === 0) setTimeout(() => { if (WEAPONS[P.w] === w && P.ammo[P.w] === 0) { if (P.reserve[P.w] > 0) startReload(); else dropSpecial(w); } }, 200);
+}
+let burnOv = null;
+function bodyFire(x, y, z) { if (Math.random() < .6) flamePart(new V3(x + rnd(-.25, .25), y + rnd(.2, 1.5), z + rnd(-.25, .25)), new V3(rnd(-.3, .3), rnd(.8, 1.6), rnd(-.3, .3)), .2, rnd(.5, .8), rnd(.35, .55)); }
+function burnTick(dt) {
+  if (!burnOv) { burnOv = document.createElement('div'); burnOv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .3s;background:radial-gradient(ellipse at center,rgba(255,120,20,0) 45%,rgba(255,110,20,.35) 75%,rgba(200,40,0,.6) 100%)'; document.body.appendChild(burnOv); }
+  const on = P.alive && P.burnT > L.time;
+  if (on) {
+    P.burnRoll = P.crouch ? (P.burnRoll || 0) + dt : Math.max(0, (P.burnRoll || 0) - dt * .5);
+    if (P.burnRoll > .9) { P.burnT = 0; feed('Полум\'я збито'); }
+    else { if (L.time > (P.burnTickT || 0)) { P.burnTickT = L.time + .5; if (!mpOn()) hurtPlayer(3, P.burnSrc && P.burnSrc.pos ? P.burnSrc : { pos: P.pos }); sfxNoise(.12, 600, .25); }
+      if (Math.random() < .5) flamePart(eyeP.set(P.pos.x + rnd(-.3, .3), P.pos.y + rnd(.3, 1.1), P.pos.z + rnd(-.3, .3)).clone().addScaledVector(camera.getWorldDirection(tmpV2), .35), new V3(0, 1.2, 0), .15, .5, .35); }
+  }
+  burnOv.style.opacity = on && P.burnT > L.time ? String(.65 + Math.sin(L.time * 14) * .2) : '0';
+  for (const b of L.bots) { if (!(b.burnT > L.time)) continue; if (b.dead) { b.burnT = 0; continue; }
+    bodyFire(b.pos.x, b.pos.y, b.pos.z);
+    if (b.burnOut && L.time > b.burnOut) { b.burnT = 0; b.crouch = true; setTimeout(() => { b.crouch = false; }, 900); continue; }
+    if (L.time > b.burnTick) { b.burnTick = L.time + .5; damageBot(b, 3, false); } }
+  if (mpOn()) for (const rp of N.players.values()) { if (!(rp.burnT > L.time)) continue; if (!rp.alive) { rp.burnT = 0; continue; }
+    if (rp.crouch) { rp.burnRoll = (rp.burnRoll || 0) + dt; if (rp.burnRoll > .9) { rp.burnT = 0; rp.burnRoll = 0; continue; } } else rp.burnRoll = 0;
+    bodyFire(rp.pos.x, rp.pos.y, rp.pos.z);
+    if (rp.burnBy === N.id && L.time > (rp.burnTick || 0)) { rp.burnTick = L.time + 1; mpSend({ t: 'h', to: rp.id, dmg: 6, head: false, w: GUN_CODES.indexOf('flamer') }); } }
 }
 const SCORCH_TEX = canvasTex(128, 128, (g) => { const R = seededRnd(57); // blast scorch: soot core, ragged rays of burnt grit
   let gr = g.createRadialGradient(64, 64, 0, 64, 64, 62); gr.addColorStop(0, 'rgba(8,7,6,.85)'); gr.addColorStop(.35, 'rgba(20,18,16,.6)'); gr.addColorStop(.75, 'rgba(30,27,24,.18)'); gr.addColorStop(1, 'rgba(30,27,24,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
@@ -3618,7 +3712,10 @@ function updateBot(b, dt) {
       if (b.state !== 'engage' && b.state !== 'cover') { setState(b, 'engage', 'бачить гравця', true); shareIntel(b); } }
     // decisions
     const st = b.state;
-    if (st === 'patrol') {
+    if (b.burnT > L.time) { // on fire: runs around blind, does not shoot; some drop and roll
+      b.blindT = Math.max(b.blindT || 0, .3); b.sees = false; b.token = false; b.wantSpeed = 4.2;
+      if (!b.path || b.pathI >= b.path.length || L.time - b.pathT > 1.5) for (let k = 0; k < 6; k++) { const x = b.pos.x + rnd(-6, 6), z = b.pos.z + rnd(-6, 6); if (walkAt(x, z)) { botPathTo(b, x, z); break; } }
+    } else if (st === 'patrol') {
       b.waitT -= T;
       if ((!b.path || b.pathI >= b.path.length) && b.waitT <= 0) {
         if (L.def.mode === 'hold' && L.zone) { botPathTo(b, L.zone.x + rnd(-2, 2), L.zone.z + rnd(-2, 2)); setState(b, 'hunt', 'тримає зону', true); }
@@ -3809,7 +3906,9 @@ function updateZoom(dt) {
 function updatePickups(dt) {
   if (!(input.use || keys[KB.use])) P.useLatch = false;
   for (const p of L.pickups) {
-    if (p.taken) { if (!(p.back && L.time > p.back)) continue; p.taken = false; p.mesh.visible = true; }
+    if (p.special && p.mine && (!P.alive || P.hasPrim === false || WEAPONS[0].id !== p.gun)) { p.mine = false; p.back = L.time + 20; if (mpOn() && P.alive) mpSend({ t: 'f', a: [p.x, 121, p.z], b: [0, 0, 0], w: 16 }); }
+    if (p.special && p.holder && mpOn() && !(N.players.get(p.holder) || {}).alive) { p.holder = 0; p.back = Math.min(p.back || 1e9, L.time + 20); }
+    if (p.taken) { if (!(p.back && L.time > p.back) || p.mine) continue; p.holder = 0; p.taken = false; p.mesh.visible = true; }
     if (!p.still) { p.mesh.rotation.y += dt * 1.5; p.mesh.position.y = .5 + Math.sin(L.time * 3 + p.x) * .08; }
     if (p.type === 'gun') {
       if (!P.alive || Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > 1.4) continue;
@@ -3817,14 +3916,15 @@ function updatePickups(dt) {
       showPrompt(`${IS_TOUCH ? 'E' : '[E]'}: взяти ${g.name}${WEAPONS[slot].id !== p.gun ? '' : ' (набої)'}`);
       if (!((input.use || keys[KB.use]) && !P.useLatch)) continue;
       P.useLatch = true;
-      if (WEAPONS[slot].id === p.gun) { P.reserve[slot] = Math.min(g.reserveMax, P.reserve[slot] + g.mag * 2); feed(`+${g.mag * 2} набоїв`); }
+      if (WEAPONS[slot].id === p.gun && !(slot === 0 && P.hasPrim === false)) { P.reserve[slot] = Math.min(g.reserveMax, P.reserve[slot] + g.mag * 2); feed(`+${g.mag * 2} набоїв`); }
       else {
         const old = WEAPONS[slot].id, oldAmmo = [P.ammo[slot], P.reserve[slot]];
         equipGun(p.gun); setWeapon(slot); feed(`Підібрано: ${g.name}`);
         const hadPrim = slot === 1 || P.hasPrim !== false; if (slot === 0) P.hasPrim = true;
-        if (old !== 'glock' && hadPrim) { const d = { x: P.pos.x + Math.sin(P.yaw) * -.6, z: P.pos.z + Math.cos(P.yaw) * -.6, type: 'gun', gun: old, dropped: true }; const m = lootMesh(old); m.position.set(d.x, .5, d.z); levelGroup.add(m); d.mesh = m; L.pickups.push(d); }
+        if (g.special) { p.mine = true; feed(g.gl ? 'Гранатомет: один постріл, потім перезарядка' : 'Вогнемет: тримай вогонь, підпалює ціль на 10 с'); if (mpOn()) mpSend({ t: 'f', a: [p.x, 120, p.z], b: [0, 0, 0], w: 16 }); }
+        if (old !== 'glock' && hadPrim && !SPECIAL.includes(old)) { const d = { x: P.pos.x + Math.sin(P.yaw) * -.6, z: P.pos.z + Math.cos(P.yaw) * -.6, type: 'gun', gun: old, dropped: true }; const m = lootMesh(old); m.position.set(d.x, .5, d.z); levelGroup.add(m); d.mesh = m; L.pickups.push(d); }
       }
-      p.taken = true; p.mesh.visible = false; SFX.pick(); updateAmmoHud(); if (L.def.mode === 'mp' && !p.dropped) p.back = L.time + 30;
+      p.taken = true; p.mesh.visible = false; SFX.pick(); updateAmmoHud(); if (L.def.mode === 'mp' && !p.dropped && !p.special) p.back = L.time + 30;
       continue;
     }
     if (Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 1) {
@@ -3932,7 +4032,7 @@ const ICON = {
   flash: 'M43 11h14v19H43zM46 6h8v5h-8zM57 12l7-4 1 2-7 4z',
   ext: 'M44 11q0-5 6-5t6 5v19H44zM48 2h6v4h-6zM54 3l10 3-1 2-9-3z'
 };
-const GUN_ICON = { ak: 'rifle', glock: 'pistol', knife: 'knife', shotgun: 'shotgun', sawedoff: 'shotgun', double: 'shotgun', pump590: 'shotgun', autoshot: 'shotgun', sniper: 'sniper', smg: 'smg', smg2: 'smg', mp5: 'smg', revolver: 'revolver', lmg: 'rifle' };
+const GUN_ICON = { ak: 'rifle', glock: 'pistol', knife: 'knife', shotgun: 'shotgun', sawedoff: 'shotgun', double: 'shotgun', pump590: 'shotgun', autoshot: 'shotgun', sniper: 'sniper', smg: 'smg', smg2: 'smg', mp5: 'smg', revolver: 'revolver', lmg: 'rifle', m79: 'shotgun', flamer: 'rifle' };
 const icon = (k) => `<svg viewBox="0 0 100 32" aria-hidden="true"><path d="${ICON[k] || ICON.rifle}"/></svg>`;
 const wIcon = (w) => icon(w.melee ? 'knife' : GUN_ICON[w.id] || (w.cls === 's' ? 'pistol' : 'rifle'));
 let slotsT = 0;
@@ -4118,7 +4218,7 @@ function settingsScreen(back) {
     ${chk('Fps', 'Показувати FPS', save.fps)}
   </div>
   <div class="setg" data-p="game">
-    ${chk('Loot', 'Зброя на карті (10 видів)', save.loot !== false)}
+    ${chk('Loot', `Зброя на карті (${LOOT.length + SPECIAL.length} видів)`, save.loot !== false)}
     ${chk('AutoRel', 'Автоматична перезарядка, коли магазин порожній', save.autoRel)}
   </div>
   <p class="small">Зміни зберігаються одразу в цьому браузері.</p>
@@ -4176,27 +4276,45 @@ function mapPlan(key, rows, theme) {
 }
 // arsenal: every weapon of the game rendered once into a picture, with its numbers
 let ARS = null; const ARS_IMG = {};
+function gearMesh(k) { // shop pictures for the kit that is not a gun
+  if (NADE_MODEL[k]) { const n = nadeModel(k); if (!n) return null; n.scale.multiplyScalar(6); return n; }
+  const g = new THREE.Group(), mat = (c, r, m) => { const x = new THREE.MeshStandardMaterial({ roughness: r, metalness: m || 0 }); x.color.setHex(c).convertSRGBToLinear().multiplyScalar(.55); return x; };
+  if (k === 'armor' || k === 'helmet') {
+    const vest = new THREE.Mesh(new THREE.BoxGeometry(.5, .6, .16), mat(0x3d4a34, .85)); g.add(vest);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(.38, .4, .05), mat(0x2f3a28, .7)); plate.position.set(0, .02, .1); g.add(plate);
+    for (let i = 0; i < 3; i++) { const pouch = new THREE.Mesh(new THREE.BoxGeometry(.11, .14, .06), mat(0x4a5840, .9)); pouch.position.set(-.13 + i * .13, -.18, .15); g.add(pouch); }
+    [-.17, .17].forEach((x) => { const strap = new THREE.Mesh(new THREE.BoxGeometry(.08, .14, .14), mat(0x2f3a28, .8)); strap.position.set(x, .36, 0); g.add(strap); });
+    if (k === 'helmet') { const h = new THREE.Mesh(new THREE.SphereGeometry(.2, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x4b5640, .7)); h.position.set(.42, .05, .08); h.rotation.x = -.2; g.add(h);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(.2, .018, 8, 32), mat(0x3a4432, .7)); rim.rotation.x = Math.PI / 2 - .2; rim.position.set(.42, .05, .08); g.add(rim); }
+    return g;
+  }
+  if (k === 'kit') { const box = new THREE.Mesh(new THREE.BoxGeometry(.5, .14, .32), mat(0x2b2f36, .6, .3)); g.add(box);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(.5, .02, .32), mat(0xd9a520, .5, .2)); lid.position.y = .08; g.add(lid);
+    const cut = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .36, 8), mat(0xc23a2a, .5)); cut.rotation.z = Math.PI / 2; cut.position.set(0, .13, .05); g.add(cut);
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(.12, .03, .05), mat(0x9aa2ad, .3, .9)); jaw.position.set(.22, .13, .05); g.add(jaw); return g; }
+  return null;
+}
 function arsThumb(key) {
   if (ARS_IMG[key]) return ARS_IMG[key];
   if (!ARS) { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const r = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true, preserveDrawingBuffer: true }); r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.7;
     const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xdde6ff, 0x2a2e38, 1.2)); const d = new THREE.DirectionalLight(0xffffff, 1.5); d.position.set(1, 2, 3); sc.add(d);
     ARS = { r, sc, cam: new THREE.PerspectiveCamera(22, 16 / 9, .01, 50) }; }
-  const { r, sc, cam } = ARS, m = key === 'knife' ? knifeMesh() : gunModel(GUNS[key], 1), g = new THREE.Group(); if (key === 'knife') m.rotation.y = Math.PI / 2;
+  const { r, sc, cam } = ARS, m = key === 'knife' ? knifeMesh() : GUNS[key] ? gunModel(GUNS[key], 1) : gearMesh(key), g = new THREE.Group(); if (!m) return ''; if (key === 'knife') m.rotation.y = Math.PI / 2;
   g.add(m); g.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g), ctr = bb.getCenter(new V3()), sz = bb.getSize(new V3()); m.position.sub(ctr); g.rotation.set(.08, -.32, .1);
   const R = Math.max(sz.x, sz.y * 1.78) * .5; cam.position.set(0, 0, R / Math.tan(11 * Math.PI / 180) * .8); cam.lookAt(0, 0, 0);
   sc.add(g); r.render(sc, cam); sc.remove(g); return (ARS_IMG[key] = r.domElement.toDataURL());
 }
-const ARS_TYPE = { rifle: 'Автомат', pistol: 'Пістолет', revolver: 'Револьвер', smg: 'Пістолет-кулемет', shotgun: 'Дробовик', sniper: 'Снайперська гвинтівка', knife: 'Ближній бій', lmg: 'Ручний кулемет' };
+const ARS_TYPE = { rifle: 'Автомат', pistol: 'Пістолет', revolver: 'Револьвер', smg: 'Пістолет-кулемет', shotgun: 'Дробовик', sniper: 'Снайперська гвинтівка', knife: 'Ближній бій', lmg: 'Ручний кулемет', m79: 'Гранатомет', flamer: 'Вогнемет' };
 function arsenalScreen(back) {
-  const keys = ['ak', 'glock', 'knife', ...LOOT], data = (k) => k === 'knife' ? Object.assign({ id: 'knife' }, WEAPONS[2]) : GUNS[k];
+  const keys = ['ak', 'glock', 'knife', ...LOOT, ...SPECIAL], data = (k) => k === 'knife' ? Object.assign({ id: 'knife' }, WEAPONS[2]) : GUNS[k];
   showOv(`<div class="eyebrow">Арсенал · ${keys.length} видів зброї</div><h2>Зброя Mgroup Strike</h2><p class="small">Автомат, пістолет і ніж видають на старті. Решту можна підібрати на карті або купити в режимі «Підрив».</p>
   <div class="ars">${keys.map((k) => `<button class="ac" data-k="${k}"><img alt="" src="${arsThumb(k)}"><b>${esc(data(k).name)}</b><span>${ARS_TYPE[k] || ARS_TYPE[GUN_ICON[k]] || ''}</span></button>`).join('')}</div>
   <div id="arsInfo" class="stat" style="min-height:120px"></div>
   <div class="row"><button class="btn" id="bArsBack">Назад</button></div>`);
-  const info = (k) => { const w = data(k), dmg = w.dmg * (w.pellets || 1), rpm = Math.round(60 / w.rate), acc = w.melee ? 1 : clamp(1 - (w.spread || 0) * 9, .05, 1);
+  const info = (k) => { const w = data(k), dmg = w.dmg * (w.pellets || 1), rpm = Math.round(60 / w.rate), acc = w.melee ? 1 : clamp(1 - (w.spread || 0) * 9, .05, 1); const eff = w.melee ? 2 : w.flame ? 6.5 : w.gl ? 40 : w.range ? w.range : Math.round(clamp(4 / Math.max(.0008, (w.spread || 0) + (w.bloom || 0) * 2), 15, 60));
     const bar = (lab, v, max, txt) => `<span>${lab}</span><i><u style="width:${clamp(v / max, .03, 1) * 100}%"></u></i><em>${txt}</em>`;
     $('#arsInfo').innerHTML = `<div style="font-weight:800;margin-bottom:8px">${esc(w.name)} <span class="small">${ARS_TYPE[k] || ARS_TYPE[GUN_ICON[k]] || ''}${PRICE[k] ? ' · $' + PRICE[k] : ''}</span></div><div class="astat">
-      ${bar('Шкода за постріл', dmg, 130, w.melee ? '55 / 65' : dmg)}${bar('Темп, пострілів/хв', rpm, 1000, rpm)}${bar('Точність', acc, 1, Math.round(acc * 100) + '%')}${w.melee ? bar('Дальність', 2.1, 30, '2 м') : bar('Магазин', w.mag, 40, w.mag)}${w.zoom ? bar('Приціл', w.zoom, 20, '×' + Math.round(w.zoom / 5)) : ''}</div>`;
+      ${bar('Шкода за постріл', dmg, 130, w.melee ? '55 / 65' : dmg)}${bar('Темп, пострілів/хв', rpm, 1000, rpm)}${bar('Точність', acc, 1, Math.round(acc * 100) + '%')}${w.melee ? '' : bar('Віддача', w.recoil || 0, .07, (w.recoil || 0) < .015 ? 'слабка' : (w.recoil || 0) < .04 ? 'середня' : 'сильна')}${bar('Ефективна дальність', eff, 60, w.gl ? 'до 40 м, вибух 6.5 м' : eff + ' м')}${w.melee ? '' : bar('Магазин', w.mag, 40, w.mag)}${w.zoom ? bar('Приціл', w.zoom, 20, '×' + Math.round(w.zoom / 5)) : ''}</div>`;
     ovBox.querySelectorAll('.ac').forEach((b) => b.classList.toggle('sel', b.dataset.k === k)); };
   ovBox.querySelectorAll('.ac').forEach((b) => { b.onclick = () => info(b.dataset.k); }); info('ak');
   $('#bArsBack').onclick = back;
@@ -4224,7 +4342,7 @@ function menu() {
   </section>
   <aside class="cmdAct" aria-label="Дії"><button class="btn cmdGo" id="cmdGo">У бій</button><button class="cmdA" id="aQuick">Швидка гра онлайн<small>одразу в бій з іншими</small></button><button class="cmdA" id="aScene">Змінити сцену меню</button><button class="cmdA" id="aRules">Правила онлайн-бою</button></aside>
   <div class="cmdStrip">${lv}</div>
-  <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Harri Snellman, FJH, Sean Thomas, Hitansh 3D, Ruslan Koschey, Alexandr Chub, Charlie Tinley, Leoskateman (Sketchfab, CC-BY 4.0). Фото меню: U.S. Army, U.S. Air Force, U.S. Marine Corps (суспільне надбання), U.S. Army Materiel Command (CC BY 2.0), Wikimedia Commons, KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>`);
+  <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Harri Snellman, FJH, Sean Thomas, Hitansh 3D, Ruslan Koschey, Alexandr Chub, Charlie Tinley, Leoskateman, balaganila (Sketchfab, CC-BY 4.0). Фото меню: U.S. Army, U.S. Air Force, U.S. Marine Corps (суспільне надбання), U.S. Army Materiel Command (CC BY 2.0), Wikimedia Commons, KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>`);
   ov.classList.add('cmd');
   const pick = (i) => { sel = i; const l = LEVELS[i];
     $('#cmdEy').textContent = `Етап ${i + 1} з ${LEVELS.length} · ${MODE[l.mode]}`; $('#cmdName').textContent = l.name; $('#cmdBrief').textContent = l.brief;
@@ -4362,7 +4480,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218j'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218k'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4393,7 +4511,8 @@ function buyRender() {
   <div class="bm-grid">${BUY_LIST.map(([cat, ks]) => `<div class="bm-cat">${cat}</div>` + ks.filter((k) => k === 'kit' ? bombOn() && N.team === defTeam() : (k === 'armor' || k === 'helmet') ? !mpOn() || bombOn() : true).map((k) => {
     const nm = GUNS[k] ? GUNS[k].name : GEAR[k], c = buyCost(k), own = buyOwned(k), off = !can || c > cash() || own;
     const tag = own ? (NADE_MAX[k] ? 'макс' : 'є') : '$' + c, why = own ? (NADE_MAX[k] ? 'Більше не влізе' : 'Вже є') : c > cash() ? 'Не вистачає грошей' : '';
-    return `<button data-k="${k}"${off ? ' disabled' : ''}${why ? ` title="${why}"` : ''}><span>${esc(nm)}</span><b>${tag}</b></button>`;
+    const img = arsThumb(k);
+    return `<button data-k="${k}"${off ? ' disabled' : ''}${why ? ` title="${why}"` : ''}>${img ? `<img alt="" src="${img}">` : '<i class="bm-noimg"></i>'}<span>${esc(nm)}</span><b>${tag}</b></button>`;
   }).join('')).join('')}</div>`;
   el.classList.add('on');
   el.querySelectorAll('button[data-k]').forEach((b) => { b.onclick = () => { if (buyLocal()) buyLocalDo(b.dataset.k); else mpSend({ t: 'buy', item: b.dataset.k }); }; });
@@ -4915,6 +5034,8 @@ function mpMsg(m) {
     case 's': if (rp) mpPush(rp, m.v); break;
     case 'f':
       if (rp && isHost() && !NB.has(rp.id) && m.a && m.w < 13) nbHear(m.a[0], m.a[2], rp.id);
+      if (rp && m.w === 16 && m.a[1] >= 119) { const pk = L.pickups.find((q) => q.special && Math.hypot(q.x - m.a[0], q.z - m.a[2]) < .6); if (pk) { if (m.a[1] < 120.5) { pk.taken = true; pk.mine = false; pk.holder = rp.id; pk.back = L.time + 90; if (pk.mesh) pk.mesh.visible = false; } else { pk.holder = 0; pk.back = Math.min(pk.back || 1e9, L.time + 20); } } break; }
+      if (rp && m.w === 16 && m.a[1] >= 40) { flameJet(new V3(m.a[0], m.a[1] - 50, m.a[2]), new V3(m.b[0], m.b[1], m.b[2]), rp); break; }
       if (rp && m.w === 16) { sprayExt(new V3(m.a[0], m.a[1], m.a[2]), new V3(m.b[0], m.b[1], m.b[2]), false); break; }
       if (rp && m.w >= 13) { detonate(NADE_ORDER[m.w - 13] || 'frag', new V3(m.b[0], m.b[1], m.b[2]), false); break; }
       if (rp) {
@@ -5100,7 +5221,7 @@ function mpScreen(room) {
       <label class="fld">Нікнейм<input id="mpName" maxlength="16" value="${esc(nm)}" autocomplete="nickname"></label>
       <label class="fld">Команда<select id="mpTeam"><option value="auto">За балансом</option><option value="q">MGROUP SWAT</option><option value="n">MGROUP Terrorist</option></select></label>
       <label class="fld">Боти<select id="mpBots"><option value="0">Без ботів</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}">${n}</option>`).join('')}</select></label>
-      <label class="fld">Зброя на карті<select id="mpLoot"><option value="1">10 видів</option><option value="0">Без зброї</option></select></label>
+      <label class="fld">Зброя на карті<select id="mpLoot"><option value="1">${LOOT.length + SPECIAL.length} видів</option><option value="0">Без зброї</option></select></label>
       <label class="fld">Код кімнати<input id="mpRoom" maxlength="8" placeholder="MG42" value="${esc(room || '')}" autocapitalize="characters"></label>
       <div class="fld">&nbsp;<button class="btn ghost" id="bJoin">Увійти за кодом</button></div>
       <select id="mpMap" hidden class="cycd">${MP_MAP_IDS.map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</select>
@@ -5182,6 +5303,7 @@ window.__strike = {
   info() { return L && { state, level: L.idx + 1, hp: P.hp, time: +L.time.toFixed(1), timer: +L.timer.toFixed(1), alive: L.bots.filter((b) => !b.dead).length, bots: L.bots.length, kills: L.kills, hold: +L.holdT.toFixed(1), bombs: L.bombs.map((b) => b.done), hostage: L.hostage && { f: L.hostage.following, r: L.hostage.rescued }, fps: +fpsAvg.toFixed(0), pos: [+P.pos.x.toFixed(1), +P.pos.z.toFixed(1)] }; },
   go(i) { briefing(i); start(); }, mesh(k) { const lv = Object.assign(mpLevel(k), { diff: LEVELS[0].diff, goal: '', timer: 0 }); buildLevel(lv); const t = L.tsp.q[0]; P.pos.set(t.x, hAt(t.x, t.z), t.z); P.alive = true; P.hp = 100; state = 'play'; hideOv(); last = performance.now(); return { W: L.W, H: L.H, solids: solids.length }; }, hAt: (x, z) => hAt(x, z), get Lv() { return L; }, log: window.__strikeLog, get N() { return N; }, get M() { return MODELS; }, get WEAPONS() { return WEAPONS; }, get THREE() { return THREE; }, setUnitWeapon, get solids() { return solids; }, get input() { return input; }, get GFX() { return GFX; }, setGfx, jump() { jump(); }, nade() { throwNade(); },
   SFW, rebuildFp(key) { const G = GUNS[key]; if (G.vmSf) { vm.remove(G.vmSf); G.vmSf = null; } const nv = gunVM(key); WEAPONS.forEach((w) => { if (w.id === key) w.vm = nv; }); return !!nv.userData.sfw; },
+  fire() { P.triggerUsed = false; P.nextFire = 0; fireWeapon(); return { ammo: P.ammo[P.w], res: P.reserve[P.w], nades: L.nades.length, flames: flames.length, burn: L.bots.filter((b) => b.burnT > L.time).length }; }, // QA helper: one trigger pull
   resume() { state = 'play'; }, // QA helper: unpause without the pointer lock
   sim(sec, fdt) { fdt = fdt || 1 / 60; state = 'play'; for (let k = 0; k < sec && state === 'play'; k += fdt) { L.time += fdt; updatePlayer(fdt); for (let i = 0; i < L.bots.length; i++) updateBot(L.bots[i], fdt); updateHostage(fdt); updateObjective(fdt); updateNades(fdt); updateFx(fdt); } return { hp: P.hp, alive: P.alive, bst: L.bst, st: L.bots.map(b => b.dead ? 'x' : b.state) }; }, // QA: run the match at a fixed frame time
   routeTest(fdt) { // QA: one bot body walks the same route at a given frame time; returns arrival time and braking distance
@@ -5219,7 +5341,7 @@ Promise.all([
   ldTask('prop', LD_NAME.logo, loadLogo),
   loadModel('fighter', 'assets/models/fighter.glb'),
   loadModel('ak47', 'assets/models/ak47.glb'),
-  ...['ak', 'glock', ...LOOT].map((k) => loadModel(GUNS[k].model, GUNS[k].model.startsWith('g3_') ? `assets/models/g3/g_${GUNS[k].model.slice(3)}.glb` : `assets/models/${GUNS[k].model}.glb`, GUNS[k].name.toLowerCase())),
+  ...['ak', 'glock', ...LOOT, ...SPECIAL].map((k) => loadModel(GUNS[k].model, GUNS[k].model.startsWith('g3_') ? `assets/models/g3/g_${GUNS[k].model.slice(3)}.glb` : `assets/models/${GUNS[k].model}.glb`, GUNS[k].name.toLowerCase())),
   ...(AUTOTEST ? [] : SND_KEYS.map((k) => ldTask('snd', k.startsWith('v_') ? 'голос: ' + k.slice(2).replace(/_/g, ' ') : k.startsWith('st_') ? 'кроки: ' + k.split('_')[1] : k.startsWith('boom') ? 'вибух' : 'постріл: ' + (GUNS[k] ? GUNS[k].name.toLowerCase() : k), () => fetch('assets/sfx/' + k + '.m4a').then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null).then((b) => { SNDRAW[k] = b; })))),
   loadModel('fps_akm', 'assets/models/fps_akm.glb'),
   loadModel('sf_m4', 'assets/models/sf/m4_fps.glb'),
