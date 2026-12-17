@@ -2311,6 +2311,14 @@ function loadLogo() {
   const team = Promise.all(TEAM_PICS.map((p) => pic('assets/img/team/' + p.f + '.jpg').then((t) => { p.tex = t; })));
   return Promise.all([emblem, dark, team, fetch('assets/img/mgroup-logo.svg').then((r) => r.text()).then((svg) => Promise.all([logoTexture(svg), logoTexture(svg.replace(/fill="#5A58E2"/g, 'fill="#ffffff"'))])).then(([a, b]) => { LOGO_TEX = a; LOGO_TEX_W = b; }).catch(() => {})]);
 }
+const WAY_MAT = {};
+function wayMat(t, exit, w) { // plain printed wall sign: white text on green (exit) or on navy
+  const k = t + exit; if (WAY_MAT[k]) return WAY_MAT[k]; const pw = Math.round(w * 400);
+  const tex = canvasTex(pw, 96, (g, cw, ch) => { g.fillStyle = exit ? '#127a3e' : '#1f2544'; g.fillRect(0, 0, cw, ch); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 4; g.strokeRect(6, 6, cw - 12, ch - 12);
+    g.fillStyle = '#fff'; g.font = '700 46px Inter, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t + (exit ? '  →' : ''), cw / 2, ch / 2 + 2); });
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; const face = exit ? new THREE.MeshBasicMaterial({ map: tex }) : new THREE.MeshStandardMaterial({ map: tex, roughness: .6 }), side = new THREE.MeshStandardMaterial({ color: exit ? 0x0d5a2d : 0x161a30 });
+  return (WAY_MAT[k] = [side, side, side, side, face, side]);
+}
 function placeLogos(map, W, H, wx, wz, wallH, furnish, darkWalls, windows) {
   const wall = (r, c) => r >= 0 && r < H && c >= 0 && c < W && map[r][c] === '#', open = (r, c) => r >= 0 && r < H && c >= 0 && c < W && L.walk[r * W + c];
   const floorAt = (r, c) => open(r, c) && map[r][c] === '.';
@@ -2361,13 +2369,18 @@ function placeLogos(map, W, H, wx, wz, wallH, furnish, darkWalls, windows) {
   const portrait = (g, x) => { const t = pics[pn++ % pics.length]; const f = new THREE.Mesh(gFrame, mFrame); f.position.set(x, 0, .018); g.add(f);
     const ph = new THREE.Mesh(gPhoto, t.mat || (t.mat = new THREE.MeshStandardMaterial({ map: t.tex, roughness: .55 }))); ph.position.set(x, .08, .037); g.add(ph);
     const nm = new THREE.Mesh(gName, t.nmat || (t.nmat = new THREE.MeshBasicMaterial({ map: nameTex(t.n) }))); nm.position.set(x, -.27, .037); g.add(nm); };
+  // branding is rare: one lit Mgroup plate and one emblem per map; the other spots get team portraits (offices) or ordinary wayfinding signs
+  const th = (L.def && L.def.theme) || '', WAY = th === 'office' || th === 'lobby' ? ['ПЕРЕГОВОРНА 1', 'КУХНЯ', 'ІТ-ВІДДІЛ', 'ПЕРЕГОВОРНА 2'] : th === 'server' || th === 'dc' ? ['СЕРВЕРНА 2', 'ТІЛЬКИ ПЕРСОНАЛ', 'ЩИТОВА'] : th === 'parking' ? ['P1', 'ВИЇЗД', 'ЛІФТ', 'P2'] : th === 'warehouse' ? ['СЕКЦІЯ C', 'ВАНТАЖНА ЗОНА', 'СЕКЦІЯ D'] : ['ТІЛЬКИ ПЕРСОНАЛ', 'ТЕХНІЧНЕ ПРИМІЩЕННЯ'];
+  const plateAt = 0, embAt = signs.length > 3 ? Math.floor(signs.length / 2) : -1; let wn = 0, exits = 0;
   signs.forEach((p, i) => {
     const g = new THREE.Group(); g.position.set(p.x + p.nx * .012, Math.min(2.15, wallH - .9), p.z + p.nz * .012); g.rotation.y = Math.atan2(p.nx, p.nz);
-    const kind = i % 4;
-    if (kind === 1 && pics.length) { g.position.y = Math.min(1.75, wallH - 1.1); portrait(g, -.45); portrait(g, .45); } // two framed team portraits at eye level
-    else if (kind === 3 && mEmb) { const e = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), mEmb); e.position.z = .01; g.add(e); }
-    else if (kind === 2) { const pl = new THREE.Mesh(gPlate, mPlate); pl.position.z = .02; g.add(pl); const ed = new THREE.Mesh(gEdge, mEdge); ed.position.set(0, -.4, .02); g.add(ed); const lg = new THREE.Mesh(gLogo, mWhite); lg.scale.setScalar(.92); lg.position.z = .042; g.add(lg); }
-    else g.add(new THREE.Mesh(gLogo, darkWalls && mDark ? mDark : mPaint));
+    if (i === plateAt) { const pl = new THREE.Mesh(gPlate, mPlate); pl.position.z = .02; g.add(pl); const ed = new THREE.Mesh(gEdge, mEdge); ed.position.set(0, -.4, .02); g.add(ed); const lg = new THREE.Mesh(gLogo, mWhite); lg.scale.setScalar(.92); lg.position.z = .042; g.add(lg);
+      const lt = new THREE.PointLight(0x40d0ff, .6, 3.2, 2); lt.position.set(0, -.1, .5); g.add(lt); } // backlit reception sign
+    else if (i === embAt && mEmb) { const e = new THREE.Mesh(new THREE.PlaneGeometry(.75, .75), mEmb); e.position.z = .01; g.add(e); }
+    else if (i % 2 === 1 && pics.length && furnish) { g.position.y = Math.min(1.75, wallH - 1.1); portrait(g, -.45); portrait(g, .45); } // two framed team portraits at eye level
+    else if (i % 2 === 0 || !furnish) { const exit = exits < 2 && i % 3 === 0; const t = exit ? 'ВИХІД' : WAY[wn++ % WAY.length]; if (exit) exits++; else if (wn > 4) return;
+      const w = Math.max(.55, .1 + t.length * .085), sg = new THREE.Mesh(new THREE.BoxGeometry(w, .24, .025), wayMat(t, exit, w)); sg.position.set(0, exit ? .25 : 0, .013); g.add(sg); }
+    else return;
     levelGroup.add(g);
   });
 }
@@ -3784,7 +3797,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217c'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217d'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
