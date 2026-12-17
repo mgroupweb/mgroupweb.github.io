@@ -1046,6 +1046,24 @@ function ldRender() {
 }
 const gltfLoader = new THREE.GLTFLoader();
 const MODELS = {};
+// pickups: CC-BY models (first aid pouch by Ruslan Koschey, ammo can by Alexandr Chub), fitted to a fixed size and centred on the pickup point
+const PICKUP_FIT = { med: ['pk_med', .42], ammo: ['pk_ammo', .46] }; // longest side, m
+function bombModel(len) { // explosive charge by Charlie Tinley (CC-BY), lying on the floor; returns null until loaded
+  const src = MODELS.pk_bomb; if (!src) return null; const sc = new THREE.Group(), g = new THREE.Group(); g.add(sc);
+  src.scene.updateMatrixWorld(true); src.scene.traverse((o) => { if (!o.isMesh) return; const m = new THREE.Mesh(o.geometry, o.material); m.applyMatrix4(o.matrixWorld); m.castShadow = true; sc.add(m); });
+  sc.rotation.z = Math.PI / 2; // the timer display faces up
+  sc.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(sc), sz = bb.getSize(new V3()), k = len / Math.max(sz.x, sz.y, sz.z), c = bb.getCenter(new V3());
+  sc.scale.setScalar(k); sc.position.set(-c.x * k, -bb.min.y * k, -c.z * k); g.userData.top = sz.y * k; return g;
+}
+function pickupMesh(type) {
+  const f = PICKUP_FIT[type], src = f && MODELS[f[0]]; if (!src) return null;
+  const sc = new THREE.Group(), g = new THREE.Group(), inner = new THREE.Group(); inner.add(sc); g.add(inner);
+  src.scene.updateMatrixWorld(true); src.scene.traverse((o) => { if (!o.isMesh) return; const m = new THREE.Mesh(o.geometry, o.material); m.applyMatrix4(o.matrixWorld); sc.add(m); }); // static copy in the bind pose (the ammo can is rigged for its lid; skinning only hid it)
+  sc.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(sc), sz = bb.getSize(new V3()), k = f[1] / Math.max(sz.x, sz.y, sz.z);
+  inner.scale.setScalar(k); inner.position.copy(bb.getCenter(new V3())).multiplyScalar(-k);
+  sc.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; o.material = o.material.clone(); const m = o.material; if (m.map) { m.emissiveMap = m.map; m.emissive = new THREE.Color(type === 'med' ? 0x553030 : 0x403a28); m.emissiveIntensity = .55; } m.envMapIntensity = .8; }); // a little self light: readable in the dark garage and the server room
+  return g;
+}
 function loadModel(key, url, label) {
   return ldTask(ldGroup(key), label || LD_NAME[key] || key, (t) => new Promise((res, rej) => gltfLoader.load(url, (g) => { MODELS[key] = g; res(); }, (e) => { if (e && e.total) { t.f = Math.min(.99, e.loaded / e.total); ldRender(); } }, rej)));
 }
@@ -2708,15 +2726,16 @@ function buildLevel(idx) {
   L.pickups.forEach((p) => {
     if (p.type === 'ext') { const g = extMesh(); g.position.set(p.x, hAt(p.x, p.z), p.z); levelGroup.add(g); p.mesh = g; p.still = true; return; }
     if (p.type === 'gun') { const g = lootMesh(p.gun); g.position.set(p.x, .5 + hAt(p.x, p.z), p.z); levelGroup.add(g); p.mesh = g; return; }
-    const m = new THREE.Mesh(new THREE.BoxGeometry(.45, .3, .3), new THREE.MeshStandardMaterial({ map: p.type === 'ammo' ? AMMO_TEX : MED_TEX, emissive: p.type === 'ammo' ? 0x332200 : 0x330808, roughness: .6 }));
+    const m = pickupMesh(p.type) || new THREE.Mesh(new THREE.BoxGeometry(.45, .3, .3), new THREE.MeshStandardMaterial({ map: p.type === 'ammo' ? AMMO_TEX : MED_TEX, emissive: p.type === 'ammo' ? 0x332200 : 0x330808, roughness: .6 }));
     m.position.set(p.x, .5 + hAt(p.x, p.z), p.z); levelGroup.add(m); p.mesh = m;
   });
   // objective visuals
   L.bombs.forEach((b) => {
     const g = new THREE.Group(); g.position.set(b.x, 0, b.z);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(.6, .32, .42), new THREE.MeshStandardMaterial({ color: 0x2a2d36, roughness: .5, metalness: .5 })); body.position.y = .16; g.add(body);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(.34, .14), new THREE.MeshBasicMaterial({ color: 0xff2a3d })); scr.rotation.x = -Math.PI / 2; scr.position.set(0, .325, -.04); g.add(scr);
-    const led = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a3d })); led.position.set(.2, .35, .13); g.add(led);
+    const bm = bombModel(.62); if (bm) { bm.rotation.y = Math.PI / 2; g.add(bm); }
+    const body = new THREE.Mesh(new THREE.BoxGeometry(.6, .32, .42), new THREE.MeshStandardMaterial({ color: 0x2a2d36, roughness: .5, metalness: .5 })); body.position.y = .16; if (!bm) g.add(body);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(.34, .14), new THREE.MeshBasicMaterial({ color: 0xff2a3d })); scr.rotation.x = -Math.PI / 2; scr.position.set(0, .325, -.04); if (!bm) g.add(scr);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(bm ? .022 : .04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a3d })); if (bm) led.position.set(0, bm.userData.top + .015, 0); else led.position.set(.2, .35, .13); g.add(led);
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.62, 40), new THREE.MeshBasicMaterial({ color: 0xffc24b, transparent: true, opacity: .55, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; g.add(ring);
     levelGroup.add(g); b.g = g; b.led = led; b.scr = scr; b.ring = ring;
   });
@@ -3624,7 +3643,7 @@ function menu() {
     <button class="cmdNav" id="bOnline"><i></i>Бій онлайн</button>
     <button class="cmdNav" id="bArsenal"><i></i>Арсенал</button>
     <button class="cmdNav" id="bSettings"><i></i>Налаштування</button>
-    <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Rzyas, Heart State Games, Harri Snellman, FJH, Sean Thomas, Hitansh 3D (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>
+    <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Rzyas, Heart State Games, Harri Snellman, FJH, Sean Thomas, Hitansh 3D, Ruslan Koschey, Alexandr Chub, Charlie Tinley (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>
   </nav>
   <section class="cmdR" aria-live="polite"><div><div class="eyebrow" id="cmdEy"></div><h1 id="cmdName"></h1><p id="cmdBrief"></p><div class="cmdMeta" id="cmdMeta"></div>
     <button class="btn cmdGo" id="cmdGo">У бій</button>
@@ -3763,7 +3782,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217a'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217b'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -3812,9 +3831,10 @@ function buyApply(m) {
 }
 function bombMesh() {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(.5, .26, .34), new THREE.MeshStandardMaterial({ color: 0x2a2d36, roughness: .5, metalness: .5 })); body.position.y = .13; g.add(body);
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.28, .11), new THREE.MeshBasicMaterial({ color: 0xff2a3d })); scr.rotation.x = -Math.PI / 2; scr.position.set(0, .265, -.03); g.add(scr);
-  const led = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a3d })); led.position.set(.17, .29, .11); g.add(led);
+  const bm = bombModel(.55); if (bm) { bm.rotation.y = Math.PI / 2; g.add(bm); }
+  else { const body = new THREE.Mesh(new THREE.BoxGeometry(.5, .26, .34), new THREE.MeshStandardMaterial({ color: 0x2a2d36, roughness: .5, metalness: .5 })); body.position.y = .13; g.add(body);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(.28, .11), new THREE.MeshBasicMaterial({ color: 0xff2a3d })); scr.rotation.x = -Math.PI / 2; scr.position.set(0, .265, -.03); g.add(scr); }
+  const led = new THREE.Mesh(new THREE.SphereGeometry(bm ? .02 : .035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a3d })); if (bm) led.position.set(0, bm.userData.top + .013, 0); else led.position.set(.17, .29, .11); g.add(led);
   g.userData.led = led; g.visible = false; return g;
 }
 function siteMarks() { // rings and letters on the two bomb sites of the defending half
@@ -4513,6 +4533,7 @@ Promise.all([
   loadModel('crate', 'assets/models/wooden_crate_01/wooden_crate_01.gltf'),
   loadModel('barrel', 'assets/models/barrel_03/barrel_03.gltf'),
   loadModel('ccar', 'assets/models/covered_car/covered_car.gltf'),
+  loadModel('pk_med', 'assets/models/pickups/medkit_koschey.glb'), loadModel('pk_ammo', 'assets/models/pickups/ammocan_chub.glb'), loadModel('pk_bomb', 'assets/models/pickups/bomb_tinley.glb'),
   loadModel('desk', 'assets/models/metal_office_desk/metal_office_desk.gltf')
 ]).then(() => {
   MODELS.lamp_fluo.scene.traverse((o) => { if (o.isMesh && o.material.name.includes('glass')) { o.material.emissive = new THREE.Color(0xf4f7ff); o.material.emissiveIntensity = 1.3; } });
