@@ -2315,7 +2315,7 @@ const SF_ARMS = { pump590: 1, autoshot: 1, shotgun: 1 }; // shotgun: its pack's 
 function gunVM(key) { // first person model for a catalogue weapon, built on first use
   const g = GUNS[key]; if (g.vmSf) return g.vmSf;
   if (SF_ARMS[key] && MODELS.sf_m4 && MODELS[g.model]) { g.vmSf = buildSfVM('sf_m4', .14, key); vm.add(g.vmSf); g.vmSf.visible = false; return g.vmSf; }
-  if (SFW[key]) { if (MODELS['sfw_' + SFW[key].f]) { g.vmSf = buildSfwVM(key); vm.add(g.vmSf); g.vmSf.visible = false; return g.vmSf; } sfwLoad(key); } // animated pack loads in the background; old rig until then
+  if (SFW[key]) { if (MODELS['sfw_' + SFW[key].f]) { g.vmSf = buildSfwVM(key); vm.add(g.vmSf); g.vmSf.visible = false; return g.vmSf; } sfwLoad(key); if (MODELS.sf_m4 && MODELS[g.model]) { if (!g.vmTmp) { g.vmTmp = buildSfVM('sf_m4', .14, key); vm.add(g.vmTmp); g.vmTmp.visible = false; } return g.vmTmp; } } // animated pack loads in the background; the M4 arms hold the gun until then (never the old black rig)
   if (g.vm) return g.vm;
   const pistol = g.cls === 's';
   g.vm = pistol ? buildFpsVM('fps_glock', [-9.5, 3.9, .6], null, 'Root', .09, Object.assign({ refLen: .186, refGrip: .25 }, g))
@@ -4143,7 +4143,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218b'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218c'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4943,6 +4943,7 @@ Promise.all([
     AK_ALIGN.makeTranslation(.0005, .0045, -.034).multiply(new THREE.Matrix4().makeBasis(new V3(0, 1, 0), new V3(0, 0, 1), new V3(1, 0, 0))).multiply(new THREE.Matrix4().makeScale(.106, .106, .106)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)); }
   buildViewModels();
   $('#loading').remove();
+  setTimeout(() => Object.keys(SFW).filter((k) => !SF_ARMS[k]).reduce((q, k) => q.then(() => sfwLoad(k)), Promise.resolve()), 4000); // warm every animated arms pack one by one, so a bought gun never shows a stand-in
   requestAnimationFrame(frame);
   if (AUTOTEST) { const lv = Math.max(1, Math.min(LEVELS.length, +params.get('autotest') || 1)); briefing(lv - 1); setTimeout(start, 300); }
   else if (/^[A-Za-z0-9]{3,8}$/.test(params.get('room') || '')) mpScreen(params.get('room').toUpperCase());
