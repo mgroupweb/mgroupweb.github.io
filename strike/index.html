@@ -2226,7 +2226,7 @@ const SFW = {
   smg2: { f: 'W_smg2', Idle: ['Reload', 0], Shoot: 'Shoot', Reload: 'Reload', Draw: 'Draw', len: .75, at: [.09, -.035, .06], arms: /^Hand_D$|^Glove_D$/i, flash: .1, shift: true },
   mp5: { f: 'W_mp5', Idle: 'Arms_Idle', Shoot: 'Arms_Fire', Reload: 'Arms_notfullreload', ReloadEmpty: 'Arms_fullreload', Draw: 'Arms_Draw', len: .8, at: [.08, -.03, 0], arms: /^lambert1$/i, flash: .1, shift: true },
   lmg: { f: 'W_lmg', Idle: [12.6, 12.6], Shoot: [0, .34], Reload: [.37, 5.47], Draw: [11.03, 12.57], eye: [.057, .162, -.355], off: [.07, -.045, .06], arms: /^arms$/i, flash: .16 }, // keyframes from the pack page at 30 fps
-  flamer: { f: 'W_flamer', Idle: [6.45, 6.45], Shoot: [6.4, 6.5], Reload: [.75, 3.3], Draw: [5.6, 6.5], eye: [6, 38, -64], s: .009, rot: [0, Math.PI - .22, 0], arms: /^arms$/i, flash: .01 }, // one 6.5 s take (cm units): rest pose at the end, canister swap 1.25-2.5 s; left hand on the nozzle, right on the grip
+  flamer: { f: 'W_flamer', Idle: [6.45, 6.45], Shoot: [6.38, 6.45], Reload: [.75, 5.6], Draw: [5.7, 6.45], eye: [6, 38, -64], s: .009, rot: [0, Math.PI - .22, 0], arms: /^arms$/i, flash: .01 }, // one 6.5 s take (cm units): rest pose at the end, canister swap 1.25-2.5 s; left hand on the nozzle, right on the grip
   revolver: { f: 'W_revolver', Idle: [0, 0], Shoot: [0, .35], Reload: [.75, 7.4], Draw: [9.7, 10.66], len: .4, at: [.06, -.035, -.2], arms: /^arms$/i, flash: .09 }
 };
 function sfwLoad(key) {
@@ -2429,7 +2429,7 @@ const GUNS = {
   smg: { name: 'ПП «Оса»', cls: 'p', model: 'g3_smg', axis: '+z', len: .58, grip: .5, mag: 32, reserveStart: 128, reserveMax: 224, rate: .062, dmg: 17, head: 2.4, auto: true, spread: .012, moveSpread: .012, bloom: .003, recoil: .008, reload: 1.8, sfx: 'smg' },
   smg2: { name: 'ПП «Шершень»', cls: 'p', model: 'g3_smg2', axis: '+z', len: .62, grip: .45, mag: 30, reserveStart: 120, reserveMax: 210, rate: .075, dmg: 20, head: 2.5, auto: true, spread: .01, moveSpread: .014, bloom: .003, recoil: .009, reload: 1.9, sfx: 'smg' },
   m79: { name: 'Гранатомет', cls: 'p', model: 'g3_m79', axis: '+x', len: .74, grip: .3, mag: 1, reserveStart: 4, reserveMax: 4, rate: .9, dmg: 0, head: 1, auto: false, spread: .002, moveSpread: .012, bloom: 0, recoil: .06, reload: 2.3, sfx: 'gl', gl: true, special: true },
-  flamer: { name: 'Вогнемет', cls: 'p', model: 'g3_flamer', axis: '+z', len: .95, grip: .35, mag: 100, reserveStart: 100, reserveMax: 100, rate: .05, dmg: 9, head: 1, auto: true, spread: 0, moveSpread: 0, bloom: 0, recoil: .0015, reload: 2.6, sfx: 'flame', flame: true, special: true },
+  flamer: { name: 'Вогнемет', cls: 'p', model: 'g3_flamer', axis: '+z', len: .95, grip: .35, mag: 100, reserveStart: 100, reserveMax: 100, rate: .05, dmg: 9, head: 1, auto: true, spread: 0, moveSpread: 0, bloom: 0, recoil: .0015, reload: 3.4, sfx: 'flame', flame: true, special: true },
   lmg: { name: 'Кулемет', cls: 'p', model: 'g3_lmg', axis: '+z', len: 1.1, grip: .38, mag: 100, reserveStart: 200, reserveMax: 300, rate: .085, dmg: 30, head: 2.5, auto: true, spread: .012, moveSpread: .045, bloom: .004, recoil: .013, reload: 5.1, sfx: 'rifle' },
   mp5: { name: 'MP5', cls: 'p', model: 'g3_mp5', axis: '+z', len: .68, grip: .42, mag: 30, reserveStart: 120, reserveMax: 210, rate: .08, dmg: 22, head: 2.6, auto: true, spread: .008, moveSpread: .014, bloom: .0025, recoil: .009, reload: 2.0, sfx: 'smg' },
   revolver: { name: 'Револьвер .357', cls: 's', model: 'g3_revolver', axis: '+z', len: .3, grip: .18, top: .02, mag: 6, reserveStart: 36, reserveMax: 60, rate: .45, dmg: 62, head: 2.5, auto: false, spread: .003, moveSpread: .025, bloom: .02, recoil: .06, reload: 2.4, sfx: 'revolver' }
@@ -2441,7 +2441,7 @@ Object.keys(GUNS).forEach((k) => { GUNS[k].id = k; });
 function equipGun(key, keepAmmo) { // put a catalogue weapon into its slot
   const g = GUNS[key], slot = g.cls === 's' ? 1 : 0, w = WEAPONS[slot];
   if (w.vm && w.vm !== gunVM(key)) w.vm.visible = false;
-  const vmNew = gunVM(key); Object.keys(GUNS.ak).forEach((f) => { delete w[f]; }); ['pellets', 'range', 'zoom'].forEach((f) => { delete w[f]; });
+  const vmNew = gunVM(key); Object.keys(GUNS.ak).forEach((f) => { delete w[f]; }); Object.values(GUNS).forEach((d) => Object.keys(d).forEach((f) => { if (f !== 'id') delete w[f]; })); // every catalogue field, so a flamer / launcher flag never sticks to the next gun in the slot
   Object.assign(w, g, { vm: vmNew });
   P.ammo[slot] = keepAmmo ? keepAmmo[0] : g.mag; P.reserve[slot] = keepAmmo ? keepAmmo[1] : g.reserveStart;
   return slot;
@@ -2450,6 +2450,7 @@ function resetLoadout() { P.punchP = 0; P.punchY = 0; P.sprayN = 0; P.lastShotT 
   P.ammo = [30, 12, Infinity]; P.reserve = [90, Infinity, Infinity];
   if (WEAPONS[0].id !== 'ak') equipGun('ak'); if (WEAPONS[1].id !== 'glock') equipGun('glock');
   P.ammo = [30, 12, Infinity]; P.reserve = [90, Infinity, Infinity]; P.zoom = 0;
+  P.burnT = 0; P.burnRoll = 0; P.reloading = 0;
   P.hasPrim = true; P.armor = 0; P.helmet = false; P.gren = { frag: 2, smoke: 1, flash: 2, ext: 0 }; P.gsel = 'frag'; P.blind = 0; P.throwT = 0; P.lastW = undefined; const fo = $('#flashOv'); if (fo) fo.style.opacity = '0';
 }
 const wCode = () => Math.max(0, GUN_CODES.indexOf(P.w === 2 ? 'knife' : WEAPONS[P.w].id));
@@ -3182,7 +3183,7 @@ function setWeapon(i, instant) {
 function switchWeapon(i) { if (i === P.w || !P.alive) return; setWeapon(i); }
 function startReload() {
   const w = WEAPONS[P.w]; if (P.reloading > 0 || P.switching > 0 || P.ammo[P.w] >= w.mag || P.reserve[P.w] <= 0) return;
-  P.reloading = w.reload; SFX.reload(); vmPlay(w.vm, P.ammo[P.w] === 0 && w.vm.userData.actions.ReloadEmpty ? 'ReloadEmpty' : 'Reload', w.reload);
+  P.reloading = w.reload; SFX.reload(); if (!w.gl) vmPlay(w.vm, P.ammo[P.w] === 0 && w.vm.userData.actions.ReloadEmpty ? 'ReloadEmpty' : 'Reload', w.reload);
 }
 function finishReload() {
   const w = WEAPONS[P.w], need = w.mag - P.ammo[P.w], take = Math.min(need, P.reserve[P.w]);
@@ -4004,11 +4005,11 @@ function updatePlayer(dt) {
   // view model
   const w = WEAPONS[P.w], g = w.vm, base = g.userData.base;
   P.kick = Math.max(0, P.kick - dt * 12);
-  const swd = P.switching / .35, df = L.defusing ? 1 : 0, u = g.userData;
+  const swd = P.switching / .35, df = L.defusing ? 1 : 0, u = g.userData, rl = w.gl && P.reloading > 0 ? Math.sin(Math.PI * clamp(1 - P.reloading / w.reload, 0, 1)) : 0; // launcher: break open, tilt down, load, back up
   u.mixer.update(dt); if (u.hideL) u.hideL.scale.setScalar(1e-4); if (u.knife) knifePose(g, dt); if (u.cur && !u.cur.isRunning() && (u.cur.time >= u.cur.getClip().duration - .001 || P.reloading <= 0 && u.cur.getClip().name.includes('Reload'))) { u.cur.stop(); u.cur = null; u.actions.Idle.reset().play(); }
   camera.getWorldDirection(tmpV2); const near = rayWorld(eyeP, tmpV2, .9).t; P.wallK += (clamp((.75 - near) / .5, 0, 1) - P.wallK) * Math.min(1, dt * 12);
-  g.position.set(base.x + Math.sin(P.bob) * .004, base.y + Math.abs(Math.cos(P.bob)) * .003 - swd * .1 - df * .08 - P.wallK * .02, base.z + P.kick * .012 + P.wallK * .03);
-  g.rotation.set(P.kick * .03 - swd * .8 - P.wallK * .55 + (u.rx || 0), P.wallK * .25 + (u.ry || 0), u.rz || 0);
+  g.position.set(base.x + Math.sin(P.bob) * .004, base.y + Math.abs(Math.cos(P.bob)) * .003 - swd * .1 - df * .08 - P.wallK * .02 - rl * .035, base.z + P.kick * .012 + P.wallK * .03);
+  g.rotation.set(P.kick * .03 - swd * .8 - P.wallK * .55 - rl * .22 + (u.rx || 0), P.wallK * .25 + rl * .12 + (u.ry || 0), (u.rz || 0) + rl * .3);
   if (P.stabT > 0) P.stabT -= dt;
   if (P.slashT > 0) { P.slashT -= dt; if (!u.knife && !u.knife2) { const k = Math.sin((1 - P.slashT / .3) * Math.PI); g.position.x -= k * .06; g.position.z -= k * .1; g.rotation.z += k * .7; g.rotation.y += k * .35; } }
   if (u.knife2) { g.position.copy(base); g.rotation.set(0, 0, 0); knifePose2(g, dt); } // knife: no walk bob, kick or wall pull on the arm // after this frame's bob, kick and wall pull are on g: posing against last frame's g made the arm shake while walking or landing
@@ -4480,7 +4481,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218k'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218l'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
