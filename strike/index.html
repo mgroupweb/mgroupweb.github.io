@@ -2170,7 +2170,7 @@ function buildViewModels() {
     KNIFE_VM.userData.knife = true; } // old rig fallback: right fist holds the knife, the free left hand hangs low on the left (posed in knifePose)
   WEAPONS[0].vm = RIFLE_VM; WEAPONS[1].vm = PISTOL_VM; WEAPONS[2].vm = KNIFE_VM; GUNS.ak.vm = RIFLE_VM; GUNS.glock.vm = PISTOL_VM; GUNS.glock.vmSf = PISTOL_VM; GUNS.ak.vmSf = RIFLE_VM;
 }
-const SF_ARMS = { pump590: 1, autoshot: 1 }; // packs without usable arms (590: none, Benelli: arms collapse to a point): held by the M4 arms
+const SF_ARMS = { pump590: 1, autoshot: 1, shotgun: 1 }; // shotgun: its pack's left arm sat in the lens // packs without usable arms (590: none, Benelli: arms collapse to a point): held by the M4 arms
 function gunVM(key) { // first person model for a catalogue weapon, built on first use
   const g = GUNS[key]; if (g.vmSf) return g.vmSf;
   if (SF_ARMS[key] && MODELS.sf_m4 && MODELS[g.model]) { g.vmSf = buildSfVM('sf_m4', .14, key); vm.add(g.vmSf); g.vmSf.visible = false; return g.vmSf; }
@@ -3942,7 +3942,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217m'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217n'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
