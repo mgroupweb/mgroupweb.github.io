@@ -326,7 +326,6 @@ addEventListener('keydown',(e)=>{if(e.code==='KeyF'&&!e.repeat&&!/INPUT|TEXTAREA
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="meshmaps.js?v=20261216f"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
 (function () {
@@ -687,8 +686,6 @@ const MP_MAPS = {
   office: { name: 'Офіс: два крила', theme: 'office', half: MP_HALF, site: { x: 5.5, A: -7, B: 6 } },
   warehouse: { name: 'Склад: стелажі', theme: 'warehouse', half: MP_HALF_WH, code: 'W', site: { x: 3.5, A: -6, B: 6 } },
   parking: { name: 'Паркінг: колони', theme: 'parking', half: MP_HALF_PK, code: 'P', site: { x: 4.5, A: -5, B: 5 } },
-  // ghost: { name: 'Ghost City: вулиця і площа', theme: 'city', mesh: 'ghost', code: 'GC', fixed: MESH_MAPS.ghost.rows, site: MESH_MAPS.ghost.site }, // hidden: the model is a fragment with open edges and 75 cm steps, back after a rework
-  // arena: { name: 'Арена: платформи', theme: 'arena', mesh: 'arena', code: 'AR', fixed: MESH_MAPS.arena.rows, site: MESH_MAPS.arena.site }, // hidden: the model is a fragment with open edges and 75 cm steps, back after a rework
   // campaign stages as online maps: drawn whole (not mirrored), T = QA / defenders base, U = Null Crew / attackers base,
   // site = fixed [x, z] of A and B (keep in sync with SITE_DEF in worker/strike-worker.js)
   openspace: { name: 'Open space (етап 1)', lv: 0, code: 'OS', fixed: [
@@ -867,6 +864,31 @@ const MP_MAPS = {
 '#...qq.qq....qq.qq....qq.qq............#',
 '#...qq.qq....qq.qq....qq.qq......T...T.#',
 '########################################'], site: { A: [16.5, -8.5], B: [-0.5, 4.5] } },
+  showroom: { name: 'Автосалон Mgroup', theme: 'showroom', code: 'SH', wip: true, fixed: [
+'##################################',
+'#.U..U......c........c......U..U.#',
+'#...........c........c...........#',
+'#.U..U..........ll..........U..U.#',
+'#..........................a.....#',
+'####..gggggg..######..gggggg..####',
+'#................................#',
+'#...qq.....qq........qq.....qq...#',
+'#...qq..o..qq...bb...qq..o..qq...#',
+'#...qq.....qq........qq.....qq...#',
+'#...qq.....qq...m....qq.....qq...#',
+'#................................#',
+'#.......ll.......o........ll.....#',
+'#................................#',
+'#...qq.....qq........qq.....qq...#',
+'#...qq..o..qq...cc...qq..o..qq...#',
+'#...qq.....qq........qq.....qq...#',
+'#...qq.....qq........qq.....qq...#',
+'#................................#',
+'####..gggggg..######..gggggg..####',
+'#.....a..........ll..............#',
+'#.T..T......c........c......T..T.#',
+'#.T..T......c........c......T..T.#',
+'##################################'], site: { A: [-11.5, -0.5], B: [11.5, -0.5] } },
   dc: { name: 'Дата-центр (етап 8)', lv: 7, code: 'D', fixed: [
 '########################################',
 '#U..U#......r.r.r.r......#.............#',
@@ -892,7 +914,7 @@ const MP_MAPS = {
 '#.........#....................#...m...#',
 '########################################'], site: { A: [16.5, -8.0], B: [-2.5, 8.0] } }
 };
-const MP_MAP_IDS = Object.keys(MP_MAPS);
+const MP_MAP_IDS = Object.keys(MP_MAPS).filter((k) => !MP_MAPS[k].wip || /[?&]showroom\b/.test(location.search)); // wip: the worker does not know this map yet
 function mpLevel(id) {
   const m = MP_MAPS[id] || MP_MAPS.office;
   if (m.fixed) return { name: m.name, theme: m.theme || LEVELS[m.lv].theme, mode: 'mp', map: m.fixed, mesh: m.mesh };
@@ -910,6 +932,7 @@ const THEMES = {
   parking: { floor: 'garage_floor', floorTint: 0xb4b4b0, wall: 'concrete_wall_008', wallTint: 0xc4c4c0, wallH: 2.9, ceil: true, ceilPlain: 0x5c606a, bg: 0x07090f, fog: [0x07090f, 10, 40], hemi: [0xd6e2ff, 0x1a1c24, .5], sun: [0xd0dcff, .35] },
   city: { floor: 'asphalt_02', floorTint: 0x8e8e98, wall: 'plastered_wall', wallTint: 0x9aa3b8, wallH: 12, ceil: false, bg: 0x9db4cf, fog: [0xa9bcd2, 45, 160], hemi: [0xe8f0ff, 0x5a5246, 1.05], sun: [0xfff0d8, 1.15] },
   arena: { floor: 'smooth_concrete_floor', floorTint: 0xa9adb3, wall: 'plastered_wall', wallTint: 0x9aa3b8, wallH: 9, ceil: false, bg: 0x2b3552, fog: [0x2b3552, 40, 120], hemi: [0xeef2ff, 0x3a3f52, 1], sun: [0xffffff, 1.05] },
+  showroom: { floor: 'painted_concrete_02', floorTint: 0xe4e8ef, wall: 'white_stucco', wallTint: 0xeef0f4, wallH: 4.2, ceil: true, bg: 0x10131c, fog: [0x10131c, 26, 72], hemi: [0xffffff, 0x3a3f4c, .95], sun: [0xffffff, .6], carCols: [0x5a6fd8, 0x40d0ff, 0xffffff, 0x8f7bff, 0xe6e9f0, 0x2f3f8c] /* satin unveiling covers in brand colours */ },
   dc: { floor: 'rubber_tiles', floorTint: 0xb0b6c4, wall: 'concrete_wall_004', wallTint: 0xc8cdd8, wallH: 3.6, ceil: true, bg: 0x0a0f1d, fog: [0x0a0f1d, 14, 46], hemi: [0xb0c8ff, 0x161a26, .55], sun: [0x8fb4ff, .45] }
 };
 
@@ -2281,7 +2304,7 @@ function instances(key, list, tint) { // list of {x,z,w,h,d,rot,y[,col]}; tint(p
    Whole 3D scenes from Sketchfab (CC-BY, see assets/CREDITS.md). Their walk grid, floor heights, spawns and sites were
    baked offline into meshmaps.js by ray casts; here the model is placed on that grid. Walls are invisible boxes along
    the blocked cells, raised floor is boxes of the baked height, so movement, bullets, bots and bodies keep working. */
-const MESH_URL = { ghost: 'assets/models/maps/ghost.glb', arena: 'assets/models/maps/arena.glb' };
+const MESH_URL = {}; // mesh maps removed 17.12 (open edges, 75 cm steps); the loader stays for a future own model
 function meshMapLoad(key) { return MODELS['map_' + key] ? Promise.resolve(MODELS['map_' + key]) : loadModel('map_' + key, MESH_URL[key]).then(() => MODELS['map_' + key]); }
 function meshMapBuild(def, MM, W, H) {
   scene.background = canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, def.mesh === 'arena' ? '#1d2440' : '#5f86b8'); gr.addColorStop(.6, def.mesh === 'arena' ? '#3b4a74' : '#a9c1dc'); gr.addColorStop(1, def.mesh === 'arena' ? '#56658f' : '#e9e2d2'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
@@ -2378,7 +2401,7 @@ function placeLogos(map, W, H, wx, wz, wallH, furnish, darkWalls, windows) {
     const ph = new THREE.Mesh(gPhoto, t.mat || (t.mat = new THREE.MeshStandardMaterial({ map: t.tex, roughness: .55 }))); ph.position.set(x, .08, .037); g.add(ph);
     const nm = new THREE.Mesh(gName, t.nmat || (t.nmat = new THREE.MeshBasicMaterial({ map: nameTex(t.n) }))); nm.position.set(x, -.27, .037); g.add(nm); };
   // branding is rare: one lit Mgroup plate and one emblem per map; the other spots get team portraits (offices) or ordinary wayfinding signs
-  const th = (L.def && L.def.theme) || '', WAY = th === 'office' || th === 'lobby' ? ['ПЕРЕГОВОРНА 1', 'КУХНЯ', 'ІТ-ВІДДІЛ', 'ПЕРЕГОВОРНА 2'] : th === 'server' || th === 'dc' ? ['СЕРВЕРНА 2', 'ТІЛЬКИ ПЕРСОНАЛ', 'ЩИТОВА'] : th === 'parking' ? ['P1', 'ВИЇЗД', 'ЛІФТ', 'P2'] : th === 'warehouse' ? ['СЕКЦІЯ C', 'ВАНТАЖНА ЗОНА', 'СЕКЦІЯ D'] : ['ТІЛЬКИ ПЕРСОНАЛ', 'ТЕХНІЧНЕ ПРИМІЩЕННЯ'];
+  const th = (L.def && L.def.theme) || '', WAY = th === 'showroom' ? ['СЕРВІС', 'ВИДАЧА АВТО', 'ТЕСТ-ДРАЙВ', 'КАСА'] : th === 'office' || th === 'lobby' ? ['ПЕРЕГОВОРНА 1', 'КУХНЯ', 'ІТ-ВІДДІЛ', 'ПЕРЕГОВОРНА 2'] : th === 'server' || th === 'dc' ? ['СЕРВЕРНА 2', 'ТІЛЬКИ ПЕРСОНАЛ', 'ЩИТОВА'] : th === 'parking' ? ['P1', 'ВИЇЗД', 'ЛІФТ', 'P2'] : th === 'warehouse' ? ['СЕКЦІЯ C', 'ВАНТАЖНА ЗОНА', 'СЕКЦІЯ D'] : ['ТІЛЬКИ ПЕРСОНАЛ', 'ТЕХНІЧНЕ ПРИМІЩЕННЯ'];
   const plateAt = 0, embAt = signs.length > 3 ? Math.floor(signs.length / 2) : -1; let wn = 0, exits = 0;
   signs.forEach((p, i) => {
     const g = new THREE.Group(); g.position.set(p.x + p.nx * .012, Math.min(2.15, wallH - .9), p.z + p.nz * .012); g.rotation.y = Math.atan2(p.nx, p.nz);
@@ -2485,6 +2508,39 @@ const BROKEN_TEX = canvasTex(256, 256, (g, w, h) => { // what is left in the fra
 const EXIT_TEX = canvasTex(128, 48, (g, w, h) => { g.fillStyle = '#0f8a3c'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText('EXIT', w / 2 + 12, 34); g.fillRect(10, 14, 14, 20); g.fillStyle = '#0f8a3c'; g.fillRect(14, 18, 6, 12); });
 // warehouse racking, parking pillars and cars (all collision boxes come from the map letters)
 const STRIPE_TEX = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#1c1d22'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2c230'; for (let i = -2; i < 4; i++) { g.beginPath(); g.moveTo(i * 32, h); g.lineTo(i * 32 + 16, h); g.lineTo(i * 32 + 16 + h, 0); g.lineTo(i * 32 + h, 0); g.fill(); } });
+let STAND_MAT = null;
+function showroomStand(cx, cz, len, i) { // turntable under each car: dark disc, cyan glowing rim, a spotlight on every other bay
+  if (!STAND_MAT) STAND_MAT = { disc: new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: .25, metalness: .6 }), rim: new THREE.MeshBasicMaterial({ color: 0x40d0ff }) };
+  const r = len * .62, d = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .06, 40), STAND_MAT.disc); d.position.set(cx, .03, cz); d.receiveShadow = true; d.userData.ownGeo = true; levelGroup.add(d);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r, .025, 6, 48), STAND_MAT.rim); rim.rotation.x = Math.PI / 2; rim.position.set(cx, .06, cz); rim.userData.ownGeo = true; levelGroup.add(rim);
+  if (i % 2 === 0) { const sp = new THREE.SpotLight(0xffffff, 1.4, 9, .55, .5, 1.5); sp.position.set(cx, 4, cz); sp.target.position.set(cx, 0, cz); levelGroup.add(sp, sp.target); }
+}
+let HVAC_MAT = null;
+function roofDressing(vb, map, W, H, wx, wz, th) {
+  if (!HVAC_MAT) { const side = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#9aa1a8'; g.fillRect(0, 0, w, h); for (let y = 18; y < h - 14; y += 9) { g.fillStyle = '#5d646c'; g.fillRect(14, y, w - 28, 4); g.fillStyle = '#c3c9cf'; g.fillRect(14, y + 4, w - 28, 2); }
+      g.strokeStyle = '#6b727a'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6); g.fillStyle = '#e8b220'; g.fillRect(w - 46, 10, 30, 12); }); // louvred panel with a maker plate
+    HVAC_MAT = { side: new THREE.MeshStandardMaterial({ map: side, roughness: .55, metalness: .45 }), top: new THREE.MeshStandardMaterial({ color: 0x8d949b, roughness: .5, metalness: .5 }), dark: new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: .7 }), blade: new THREE.MeshStandardMaterial({ color: 0x3a3f45, roughness: .4, metalness: .6 }), rail: new THREE.MeshStandardMaterial({ color: 0xb9a24a, roughness: .5, metalness: .6 }) }; }
+  const M = HVAC_MAT;
+  vb.forEach((b) => { const w = b.maxx - b.minx, d = b.maxz - b.minz, cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, b.h, d), [M.side, M.side, M.top, M.dark, M.side, M.side]); box.position.set(cx, b.h / 2, cz); box.castShadow = box.receiveShadow = true; box.userData.ownGeo = true; levelGroup.add(box);
+    const n = Math.max(1, Math.round(Math.max(w, d) / 1.6)), along = w >= d; // round fans on top, one per 1.6 m
+    for (let k = 0; k < n; k++) { const t = (k + .5) / n - .5, fx = cx + (along ? t * w : 0), fz = cz + (along ? 0 : t * d), r = Math.min(.62, Math.min(w, d) * .38);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .16, 24, 1, true), M.dark); ring.position.set(fx, b.h + .08, fz); ring.userData.ownGeo = true; levelGroup.add(ring);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * .18, r * .18, .1, 12), M.blade); hub.position.set(fx, b.h + .06, fz); hub.userData.ownGeo = true; levelGroup.add(hub);
+      for (let j = 0; j < 4; j++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(r * 1.7, .015, r * .32), M.blade); bl.position.set(fx, b.h + .05, fz); bl.rotation.set(.35, j * Math.PI / 4 + k, 0); bl.userData.ownGeo = true; levelGroup.add(bl); }
+      const gr = new THREE.Mesh(new THREE.RingGeometry(r * .2, r, 24, 1), new THREE.MeshBasicMaterial({ color: 0x111316, wireframe: true })); gr.rotation.x = -Math.PI / 2; gr.position.set(fx, b.h + .165, fz); gr.userData.ownGeo = true; levelGroup.add(gr); }
+  });
+  // safety railing on the parapet
+  const rh = th.wallH + .55, posts = [], rails = []; const hw = W / 2 - .5, hh = H / 2 - .5;
+  [[-hw, -hh, hw, -hh], [-hw, hh, hw, hh], [-hw, -hh, -hw, hh], [hw, -hh, hw, hh]].forEach(([x0, z0, x1, z1]) => { const len = Math.hypot(x1 - x0, z1 - z0), nn = Math.ceil(len / 2.4);
+    for (let i = 0; i <= nn; i++) posts.push([x0 + (x1 - x0) * i / nn, z0 + (z1 - z0) * i / nn]); rails.push([(x0 + x1) / 2, (z0 + z1) / 2, Math.max(.05, Math.abs(x1 - x0)), Math.max(.05, Math.abs(z1 - z0))]); });
+  const pg = new THREE.CylinderGeometry(.03, .03, .55, 6), pm = new THREE.InstancedMesh(pg, M.rail, posts.length); posts.forEach(([x, z], i) => { tmpM.makeTranslation(x, th.wallH + .275, z); pm.setMatrixAt(i, tmpM); }); levelGroup.add(pm);
+  rails.forEach(([x, z, lx, lz]) => { [rh, th.wallH + .28].forEach((y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(lx, .045, lz), M.rail); m.position.set(x, y, z); m.userData.ownGeo = true; levelGroup.add(m); }); });
+  // warm deck lights so the units read at night
+  [[-.3, -.3], [.3, .3], [-.3, .3], [.3, -.3]].forEach(([fx, fz]) => { const lt = new THREE.PointLight(0xffc98a, .9, 16, 2); lt.position.set(fx * W, 3.2, fz * H); levelGroup.add(lt);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2b0 })); lamp.position.copy(lt.position); lamp.userData.ownGeo = true; levelGroup.add(lamp);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, 3.2, 6), M.dark); pole.position.set(lt.position.x, 1.6, lt.position.z); pole.userData.ownGeo = true; levelGroup.add(pole); });
+}
 function industrialProps(map, addSolid, th) {
   const groups = {}, put = (key, geo) => (groups[key] = groups[key] || []).push(geo);
   const box = (key, w, h, d, x, y, z) => { const g = boxGeo(w, h, d, 2.5); g.translate(x, y + h / 2, z); put(key, g); };
@@ -2517,7 +2573,8 @@ function industrialProps(map, addSolid, th) {
     const P2 = (a, o) => alongX ? [cx + a, cz + o] : [cx + o, cz + a], B = (key, l, h, ww, a, y, o) => { const [x, z] = P2(a, o); box(key, alongX ? l : ww, h, alongX ? ww : l, x, y, z); };
     const paint = van ? 'carW' : paints[(i * 7 + q.c) % paints.length];
     if (!van && MODELS.ccar) { // real car under a dust cover, tinted per bay
-      cars.push({ x: cx, z: cz, w: wid * 1.02, h: 1.4 * (len / 4.38), d: len * 1.05, rot: (alongX ? Math.PI / 2 : 0) + (R() < .5 ? Math.PI : 0), col: COVERS[(i * 5 + q.c) % COVERS.length], colK: 1.9 });
+      cars.push({ x: cx, z: cz, w: wid * 1.02, h: 1.4 * (len / 4.38), d: len * 1.05, rot: (alongX ? Math.PI / 2 : 0) + (R() < .5 ? Math.PI : 0), col: (th.carCols || COVERS)[(i * 5 + q.c) % (th.carCols || COVERS).length], colK: 1.9 });
+      if (th.carCols) showroomStand(cx, cz, len, i);
       for (const o of [-wid / 2 - .35, wid / 2 + .35]) { const [x, z] = P2(0, o); const g = new THREE.PlaneGeometry(alongX ? len + .6 : .08, alongX ? .08 : len + .6); g.rotateX(-Math.PI / 2); g.translate(x, .012, z); put('line', g); }
       return;
     }
@@ -2710,7 +2767,9 @@ function buildLevel(idx) {
       const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: .35, metalness: .8 })); m.userData.ownGeo = true; levelGroup.add(m); geos.forEach((g) => g.dispose()); } }
   if (th.ceil) decorInterior(map, W, H, wx, wz, th, def);
   mergeBoxes(rects(map, 'l').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, 1.1, .1); b.mat = 'thin'; return b; }), (['parking', 'warehouse', 'roof'].includes(def.theme) ? surfMat('concrete_wall_006', 0xc8c6c0, null) : new THREE.MeshStandardMaterial({ map: metalT, color: 0x9aa6c0, roughness: .55, metalness: .25 })), 1.5); // low cover: concrete barriers outside and in garages, painted steel counters inside
-  mergeBoxes(rects(map, 'v').map((q) => addSolid(q.c, q.r, q.w, q.h, 1.6, .05)), new THREE.MeshStandardMaterial({ map: metalT, color: 0xc0c6d4, roughness: .5, metalness: .6 }), 1);
+  { const vr = rects(map, 'v'), vb = vr.map((q) => addSolid(q.c, q.r, q.w, q.h, 1.6, .05));
+    if (def.theme === 'roof') roofDressing(vb, map, W, H, wx, wz, th); // rooftop air handlers, railing and deck lights
+    else mergeBoxes(vb, new THREE.MeshStandardMaterial({ map: metalT, color: 0xc0c6d4, roughness: .5, metalness: .6 }), 1); }
   industrialProps(map, addSolid, th);
   // models
   const crates = [], barrels = [], desks = [];
@@ -3676,7 +3735,7 @@ function menu() {
     <button class="cmdNav" id="bOnline"><i></i>Бій онлайн</button>
     <button class="cmdNav" id="bArsenal"><i></i>Арсенал</button>
     <button class="cmdNav" id="bSettings"><i></i>Налаштування</button>
-    <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Rzyas, Heart State Games, Harri Snellman, FJH, Sean Thomas, Hitansh 3D, Ruslan Koschey, Alexandr Chub, Charlie Tinley (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>
+    <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Harri Snellman, FJH, Sean Thomas, Hitansh 3D, Ruslan Koschey, Alexandr Chub, Charlie Tinley (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>
   </nav>
   <section class="cmdR" aria-live="polite"><div><div class="eyebrow" id="cmdEy"></div><h1 id="cmdName"></h1><p id="cmdBrief"></p><div class="cmdMeta" id="cmdMeta"></div>
     <button class="btn cmdGo" id="cmdGo">У бій</button>
@@ -3816,7 +3875,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217f'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217h'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
