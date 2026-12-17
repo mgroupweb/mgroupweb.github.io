@@ -1717,7 +1717,7 @@ function makeRB(key, team) {
   }
   const mixer = new THREE.AnimationMixer(body), actions = {};
   src.animations.forEach((clip) => { actions[clip.name] = mixer.clipAction(clip); });
-  const B = (n) => body.getObjectByName(n), bones = { ua: B('Bip01_R_UpperArm'), fa: B('Bip01_R_Forearm'), ha: B('Bip01_R_Hand'), ual: B('Bip01_L_UpperArm'), fal: B('Bip01_L_Forearm'), hal: B('Bip01_L_Hand'), sp: B('Bip01_Spine2') || B('Bip01_Spine1'), head: B('Bip01_Head') };
+  const B = (n) => body.getObjectByName(n), bones = { ua: B('Bip01_R_UpperArm'), fa: B('Bip01_R_Forearm'), ha: B('Bip01_R_Hand'), ual: B('Bip01_L_UpperArm'), fal: B('Bip01_L_Forearm'), hal: B('Bip01_L_Hand'), sp: B('Bip01_Spine2') || B('Bip01_Spine1'), head: B('Bip01_Head'), thL: B('Bip01_L_Thigh'), thR: B('Bip01_R_Thigh'), caL: B('Bip01_L_Calf'), caR: B('Bip01_R_Calf') };
   const armed = team !== 'c', weps = [];
   const gun = null, muzzle = null, gR = null, gL = null;
   const r = { o, mx: mixer, mixer: null, actions, cur: null, scale: 1, gun, muzzle, weps, wi: -1, armed, aimPitch: 0, hb: HB_HUMAN, human: true, rb: true, proc: true, team: team === 'q' ? 'q' : 'n', bones, gR, gL, t: Math.random() * 9, animT: 0, aim: 0, run: 0, hitK: 0, crouchK: 0, crouchOn: false, clip: null };
@@ -1749,6 +1749,14 @@ function setUnitWeapon(r, code) {
   r.weps.forEach((e, k) => { if (e) e.g.visible = k === code; }); const e = r.weps[code];
   r.wi = code; r.gun = e.g; r.gR = e.gR; r.gL = e.gL; r.muzzle = e.muzzle; r.wcls = e.cls; r.gh = e.h || 0; r.glen = e.len || 0;
 }
+const CROUCH_AX = new V3(0, 0, 1), crQ = new THREE.Quaternion();
+function crouchStep(r, dt, moving) { // crouched and moving: the Crouch clip is a still pose, so step the legs by hand (duck walk) instead of gliding
+  const b = r.bones, on = r.crouchK > .5 && moving; r.cw = (r.cw || 0) + ((on ? 1 : 0) - (r.cw || 0)) * Math.min(1, dt * 8); if (r.cw < .01 || !b.thL || !b.caL) return;
+  r.cph = (r.cph || 0) + dt * 7.5; const s = Math.sin(r.cph), w = r.cw;
+  const leg = (th, ca, ph) => { th.quaternion.multiply(crQ.setFromAxisAngle(CROUCH_AX, ph * .42 * w)); ca.quaternion.multiply(crQ.setFromAxisAngle(CROUCH_AX, -Math.max(0, -ph) * .5 * w)); };
+  leg(b.thL, b.caL, s); leg(b.thR, b.caR, -s);
+  if (b.sp) b.sp.quaternion.multiply(crQ.setFromAxisAngle(tmpV2.set(1, 0, 0), Math.sin(r.cph * 2) * .03 * w)); // small sway of the torso each step
+}
 const rbPole = new V3(), rbT = new V3(), rbSh = new V3(), rbHd = new V3(), rbRear = new V3(), rbOff = new V3(), rbEu = new THREE.Euler();
 function rbTick(r, dt, play, actions) {
   r.t += dt; r.animT += dt; const a = r.cur, dead = a === 'Death', k = Math.min(1, dt * 8);
@@ -1759,6 +1767,7 @@ function rbTick(r, dt, play, actions) {
   play(dead ? (actions.Crouch ? 'Crouch' : r.clip || 'Idle') : r.crouchK > .5 ? 'Crouch' : a === 'Running' ? 'Run' : a === 'Walking' ? 'Walk' : a === 'Wave' ? 'Cheer' : 'Idle');
   r.mx.update(dead && r.animT > .45 ? 0 : dt * (dead ? 1.6 : 1));
   if (dead) deathPose(r); else deathReset(r);
+  if (!dead) crouchStep(r, dt, a === 'Walking' || a === 'Running' || a === 'Shoot' && r.moving);
   if (!r.gun) return;
   r.o.updateMatrixWorld(true);
   // weapon: up and following the look pitch, low ready only while running; follows the chest
@@ -3494,7 +3503,7 @@ function updatePlayer(dt) {
   P.speed = Math.hypot(P.hv.x, P.hv.z);
   const targetEye = P.alive ? (P.crouch ? 1.05 : 1.62) : .35;
   P.eye += (targetEye - P.eye) * Math.min(1, dt * 10);
-  P.bob += P.speed * dt * 2.2;
+  P.bob += P.speed * dt * (P.crouch ? 3.8 : 2.2); // short duck-walk steps come faster
   if (P.onGround && P.speed > 3.2 && !P.crouch) { P.stepAcc = (P.stepAcc || 0) + P.speed * dt; if (P.stepAcc > 2.1) { P.stepAcc = 0; sfxStep(surfaceAt(P.pos.x, P.pos.z, P.pos.y), .75, 0); } }
   P.bloom = Math.max(0, P.bloom - dt * .06); updateRecoil(dt);
   // weapon timers
@@ -3504,7 +3513,7 @@ function updatePlayer(dt) {
   if (!input.fire) P.triggerUsed = false;
   if (save.autoRel && P.ammo[P.w] === 0 && P.reloading <= 0 && P.reserve[P.w] > 0 && !input.fire) startReload();
   // camera
-  const bobY = save.bob ? Math.sin(P.bob * 2) * .035 * Math.min(1, P.speed / 4) * (P.onGround ? 1 : 0) : 0, sh = P.shake > 0 ? (P.shake -= dt, rnd(-.012, .012) * (save.bob ? 1 : .3)) : 0;
+  const bobY = save.bob ? Math.sin(P.bob * 2) * (P.crouch ? .03 * Math.min(1, P.speed / 1.4) : .035 * Math.min(1, P.speed / 4)) * (P.onGround ? 1 : 0) : 0, sh = P.shake > 0 ? (P.shake -= dt, rnd(-.012, .012) * (save.bob ? 1 : .3)) : 0;
   camera.position.set(P.pos.x, P.pos.y + P.eye + bobY - P.land * .12, P.pos.z);
   camera.rotation.set(P.pitch + sh + P.punchP * VIEW_PUNCH, P.yaw + P.punchY * VIEW_PUNCH, P.alive ? 0 : .5);
   eyeP.set(P.pos.x, P.pos.y + P.eye, P.pos.z);
@@ -3933,7 +3942,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217l'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217m'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
