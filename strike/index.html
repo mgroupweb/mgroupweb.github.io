@@ -1950,15 +1950,15 @@ const KNIFE = { model: 'knife', axis: '+z', len: .35, grip: .17, inHand: { roll:
 // so a slash has wind up, weight, overshoot and a settle, the view lags a turn of the head, and walking sways the fist.
 const KN = { hand: [.15, -.14, -.3], pole: [.5, -.55, .35], tip: [-.3, .5, -.8], up: [.15, .2, .97], roll: 0, fo: [0, 0, 0], f: 6.5, z: .62, fs: 10, zs: .62, sway: [.02, .015], edge: 1, reach: .5 };
 const KNS = { // swings: [t 0..1, fist offset (m, camera space), blade direction]; slash A right to left, B backhand left to right, stab = draw back and thrust
-  a: [[0, [0, 0, 0], null], [.18, [.05, .05, .03], [.6, .7, -.35]], [.48, [-.22, .02, -.12], [-.95, -.1, -.35]], [.7, [-.2, -.01, -.08], [-.8, -.35, -.45]], [1, [0, 0, 0], null]],
-  b: [[0, [0, 0, 0], null], [.18, [-.11, .05, .0], [-.8, .55, -.25]], [.48, [.06, -.02, -.06], [.8, -.1, -.6]], [.7, [.05, -.04, -.02], [.6, -.3, -.7]], [1, [0, 0, 0], null]],
-  s: [[0, [0, 0, 0], null], [.3, [.03, .015, .07], [-.15, .35, -1]], [.52, [-.05, .04, -.2], [-.05, .12, -1]], [.72, [-.04, .03, -.16], [-.05, .1, -1]], [1, [0, 0, 0], null]]
+  a: [[0, [0, 0, 0], null], [.12, [.05, .05, .03], [.6, .7, -.35]], [.34, [-.22, .02, -.12], [-.95, -.1, -.35]], [.46, [-.2, -.01, -.08], [-.8, -.35, -.45]], [1, [0, 0, 0], null, 1]],
+  b: [[0, [0, 0, 0], null], [.12, [-.11, .05, .0], [-.8, .55, -.25]], [.34, [.06, -.02, -.06], [.8, -.1, -.6]], [.46, [.05, -.04, -.02], [.6, -.3, -.7]], [1, [0, 0, 0], null, 1]],
+  s: [[0, [0, 0, 0], null], [.22, [.03, .015, .07], [-.15, .35, -1]], [.38, [-.05, .04, -.2], [-.05, .12, -1]], [.5, [-.04, .03, -.16], [-.05, .1, -1]], [1, [0, 0, 0], null, 1]]
 };
 const knA = new V3(), knB = new V3(), knC = new V3(), knT = new V3(), knU = new V3(), knQ = new THREE.Quaternion(), knQ2 = new THREE.Quaternion(), knM = new THREE.Matrix4();
 function knSwing(keys, t, outP, outT) {
   outP.set(0, 0, 0); outT.fromArray(KN.tip).normalize();
   for (let i = 0; i < keys.length - 1; i++) { const [t0, h0, d0] = keys[i], [t1, h1, d1] = keys[i + 1]; if (t < t0 || t > t1) continue;
-    const k = (t - t0) / (t1 - t0); // linear: the target never stops at a key, the springs round it off (smoothstep per key made the fist halt between wind up and cut)
+    let k = (t - t0) / (t1 - t0); if (keys[i + 1][3]) k = k * k * (3 - 2 * k); // linear, the return eased: it starts and lands softly: the target never stops at a key, the springs round it off (smoothstep per key made the fist halt between wind up and cut)
     outP.fromArray(h0).lerp(knA.fromArray(h1), k);
     knA.fromArray(d0 || KN.tip).normalize(); knB.fromArray(d1 || KN.tip).normalize(); outT.copy(knA).lerp(knB, k).normalize(); return; }
 }
@@ -1986,8 +1986,12 @@ function buildKnifeM4() {
 }
 function knifePose2(g, dt) {
   const u = g.userData, b = u.kb, root = g.children[0]; if (!u.r0) { u.r0 = root.position.clone(); g.updateMatrixWorld(true); u.sh0 = camera.worldToLocal(b.up.getWorldPosition(new V3())); } const tt = L ? L.time : 0; if (!u.ks) u.ks = { p: new V3().fromArray(KN.hand), v: new V3(), t: new V3().fromArray(KN.tip).normalize(), tv: new V3(), e: new V3().fromArray(KN.up).normalize(), ev: new V3(), yaw: P.yaw, pitch: P.pitch };
-  const k = u.ks, swing = P.stabT > 0 || P.slashT > 0;
-  if (P.stabT > 0) knSwing(KNS.s, 1 - P.stabT / .55, knC, knT); else if (P.slashT > 0) knSwing(P.slashB ? KNS.b : KNS.a, 1 - P.slashT / .3, knC, knT); else { knC.set(0, 0, 0); knT.fromArray(KN.tip).normalize(); }
+  const k = u.ks;
+  // a new strike restarts the picture: the hit window (slashT .3 s, stabT .55 s) is shorter than the motion, which ends with a slow return
+  if (P.slashT > (k.sl || 0) + .05) { k.aK = P.slashB ? 'b' : 'a'; k.aT = 0; k.aD = .55; } if (P.stabT > (k.st || 0) + .05) { k.aK = 's'; k.aT = 0; k.aD = .8; } k.sl = P.slashT; k.st = P.stabT;
+  if (k.aK) { k.aT += dt; if (k.aT >= k.aD) k.aK = null; }
+  const swing = !!k.aK;
+  if (swing) knSwing(KNS[k.aK], k.aT / k.aD, knC, knT); else { knC.set(0, 0, 0); knT.fromArray(KN.tip).normalize(); }
   // target fist: rest pose + swing + breathing + walk sway + the lag of a turning head (the arm is mass, the camera is not)
   let dy = P.yaw - k.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const dp = P.pitch - k.pitch; k.yaw = P.yaw; k.pitch = P.pitch; const idt = 1 / Math.max(dt, 1e-3), lp = 1 - Math.exp(-dt * 14); k.yr = (k.yr || 0) + (clamp(dy * idt, -6, 6) - (k.yr || 0)) * lp; k.pr = (k.pr || 0) + (clamp(dp * idt, -6, 6) - (k.pr || 0)) * lp;
   knC.x += KN.hand[0]; // the knife stays still on screen: it moves only when it strikes (no breathing, walk sway or turn lag)
@@ -3734,7 +3738,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261216p'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261216q'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
