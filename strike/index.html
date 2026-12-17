@@ -2227,16 +2227,26 @@ const SFW = {
   mp5: { f: 'W_mp5', Idle: 'Arms_Idle', Shoot: 'Arms_Fire', Reload: 'Arms_notfullreload', ReloadEmpty: 'Arms_fullreload', Draw: 'Arms_Draw', len: .8, at: [.08, -.03, 0], arms: /^lambert1$/i, flash: .1, shift: true },
   lmg: { f: 'W_lmg', Idle: [12.6, 12.6], Shoot: [0, .34], Reload: [.37, 5.47], Draw: [11.03, 12.57], eye: [.057, .162, -.355], off: [.07, -.045, .06], arms: /^arms$/i, flash: .16 }, // keyframes from the pack page at 30 fps
   flamer: { f: 'W_flamer', Idle: [6.45, 6.45], Shoot: [6.38, 6.45], Reload: [.75, 5.6], Draw: [5.7, 6.45], eye: [6, 38, -64], s: .009, rot: [0, Math.PI - .22, 0], arms: /^arms$/i, flash: .01 }, // one 6.5 s take (cm units): rest pose at the end, canister swap 1.25-2.5 s; left hand on the nozzle, right on the grip
+  ak74: { f: 'W_ak74', Idle: [.3, .3], Shoot: [0, .3], Reload: [.35, 3.2], eye: [3, 28, -72], s: .01, rot: [0, Math.PI - .18, 0], arms: /^arms$/i, flash: .12 }, // one 8.1 s take (cm): fire 0-.3 ending in the rest pose, reload with charging .35-3.2, second reload, ready
+  minigun: { f: 'W_minigun', Idle: [.4, .4], Shoot: [0, .2], Reload: [2.03, 4.27], Draw: [4.67, 5.3], eye: [-.02, .34, .92], s: 1, rot: [0, 0, 0], arms: /^arms$/i, flash: .16 }, // keyframes from the pack page at 30 fps: fire 0-6, reload 61-128, ready 140-159
+  makarov: { f: 'W_makarov', Idle: 'MK_Idle', Shoot: 'MK_Shot', Reload: 'MK_ReloadFast', ReloadEmpty: 'MK_ReloadFull', cam: 'Head_Cam_014', off: [.08, -.12, -.3], arms: /^(arms|material)$/i, badArms: /^material$/i, armsFrom: 'glock', flash: .08 }, // its arm mesh ships broken (vertices thousands of units off): the Glock pack's arms ride the same rig
   revolver: { f: 'W_revolver', Idle: [0, 0], Shoot: [0, .35], Reload: [.75, 7.4], Draw: [9.7, 10.66], len: .4, at: [.06, -.035, -.2], arms: /^arms$/i, flash: .09 }
 };
 function sfwLoad(key) {
   const c = SFW[key]; if (!c || SF_ARMS[key]) return null; const mk = 'sfw_' + c.f; // weapons held by the M4 arms need no pack
-  if (!c.p) c.p = MODELS[mk] ? Promise.resolve(MODELS[mk]) : new Promise((res) => gltfLoader.load('assets/models/sfw/' + c.f + '.glb', (g) => { MODELS[mk] = g; res(g); }, null, () => res(null)));
+  if (!c.p) { c.p = MODELS[mk] ? Promise.resolve(MODELS[mk]) : new Promise((res) => gltfLoader.load('assets/models/sfw/' + c.f + '.glb', (g) => { MODELS[mk] = g; res(g); }, null, () => res(null))); if (c.armsFrom) c.p = Promise.all([c.p, sfwLoad(c.armsFrom)]).then(([g, a]) => (a ? g : null)); }
   c.p.then((g) => { if (!g) return; const nv = gunVM(key); WEAPONS.forEach((w) => { if (w.id === key && w.vm && w.vm !== nv) { const was = w.vm.visible; w.vm.visible = false; w.vm = nv; nv.visible = was; } }); });
   return c.p;
 }
 function buildSfwVM(key) {
   const c = SFW[key], src = MODELS['sfw_' + c.f], o = THREE.SkeletonUtils.clone(src.scene), g = new THREE.Group(), h = new THREE.Group(); h.add(o); g.add(h);
+  if (c.armsFrom) { // the pack's own arm mesh is broken: borrow the arms of a pack on the same rig, rebound to this pack's bones by name
+    const st = (n) => n.replace(/_\d+$/, ''), bones = {}, drop = []; o.traverse((m) => { if (m.isBone) bones[st(m.name)] = m; if (m.isMesh && (Array.isArray(m.material) ? m.material : [m.material]).some((x) => c.badArms.test(x.name))) drop.push(m); });
+    const host = drop[0] ? drop[0].parent : o; drop.forEach((m) => m.parent.remove(m));
+    const a = SFW[c.armsFrom], as = MODELS['sfw_' + a.f].scene; as.updateMatrixWorld(true);
+    as.traverse((m) => { if (!m.isSkinnedMesh || !(Array.isArray(m.material) ? m.material : [m.material]).some((x) => a.arms.test(x.name))) return; const alias = { PBody: 'Body', Rif: 'Slide', Rif_end: 'Slide_end', Trigger: 'Trig', Trigger_end: 'Trig_end', Pmag: 'Mag', Pmag_end: 'Mag_end' }, bs = m.skeleton.bones.map((b) => bones[st(b.name)] || bones[alias[st(b.name)]]); if (bs.some((b) => !b)) return;
+      const n = new THREE.SkinnedMesh(m.geometry, m.material); n.name = m.name; host.add(n); n.bind(new THREE.Skeleton(bs, m.skeleton.boneInverses.map((x) => x.clone())), m.bindMatrix.clone()); n.frustumCulled = false; });
+  }
   const isArm = (m) => (Array.isArray(m.material) ? m.material : [m.material]).some((x) => c.arms.test(x.name));
   const mats = new Map(); o.traverse((m) => { if (!m.isMesh) return; m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false;
     const one = (x) => { if (!mats.has(x)) { const y = x.clone(); if (y.metalness > .5) y.metalness = .5; if (x.name === 'Hand_D') y.color.setHex(0x22343c).convertSRGBToLinear(); else if (x.name !== 'Glove_D' && c.arms.test(x.name)) { y.map = null; y.color.setHex(/glove/i.test(x.name) ? SFW_GLOVE : SFW_SLEEVE).convertSRGBToLinear(); y.roughness = .85; y.metalness = 0; y.emissive && y.emissive.setHex(0); y.vertexColors = false; y.needsUpdate = true; } mats.set(x, y); } return mats.get(x); };
@@ -2430,13 +2440,19 @@ const GUNS = {
   smg2: { name: 'ПП «Шершень»', cls: 'p', model: 'g3_smg2', axis: '+z', len: .62, grip: .45, mag: 30, reserveStart: 120, reserveMax: 210, rate: .075, dmg: 20, head: 2.5, auto: true, spread: .01, moveSpread: .014, bloom: .003, recoil: .009, reload: 1.9, sfx: 'smg' },
   m79: { name: 'Гранатомет', cls: 'p', model: 'g3_m79', axis: '+x', len: .74, grip: .3, mag: 1, reserveStart: 4, reserveMax: 4, rate: .9, dmg: 0, head: 1, auto: false, spread: .002, moveSpread: .012, bloom: 0, recoil: .06, reload: 2.3, sfx: 'gl', gl: true, special: true },
   flamer: { name: 'Вогнемет', cls: 'p', model: 'g3_flamer', axis: '+z', len: .95, grip: .35, mag: 100, reserveStart: 100, reserveMax: 100, rate: .05, dmg: 9, head: 1, auto: true, spread: 0, moveSpread: 0, bloom: 0, recoil: .0015, reload: 3.4, sfx: 'flame', flame: true, special: true },
+  ak74: { name: 'АК-74', cls: 'p', model: 'g3_ak74', axis: '+z', len: .94, grip: .37, mag: 30, reserveStart: 90, reserveMax: 180, rate: .092, dmg: 31, head: 3, auto: true, spread: .0075, moveSpread: .034, bloom: .005, recoil: .016, reload: 2.4, sfx: 'rifle' },
+  minigun: { name: 'Мінімган', cls: 'p', model: 'g3_minigun', axis: '+z', len: 1.05, grip: .45, mag: 200, reserveStart: 200, reserveMax: 400, rate: .042, dmg: 21, head: 2, auto: true, spread: .02, moveSpread: .055, bloom: .002, recoil: .005, reload: 4.4, sfx: 'smg' },
+  makarov: { name: 'ПМ (Макаров)', cls: 's', model: 'g3_makarov', axis: '+z', len: .2, grip: .05, mag: 8, reserveStart: 32, reserveMax: 64, rate: .16, dmg: 30, head: 2.8, auto: false, spread: .005, moveSpread: .022, bloom: .012, recoil: .022, reload: 1.6, sfx: 'pistol' },
   lmg: { name: 'Кулемет', cls: 'p', model: 'g3_lmg', axis: '+z', len: 1.1, grip: .38, mag: 100, reserveStart: 200, reserveMax: 300, rate: .085, dmg: 30, head: 2.5, auto: true, spread: .012, moveSpread: .045, bloom: .004, recoil: .013, reload: 5.1, sfx: 'rifle' },
   mp5: { name: 'MP5', cls: 'p', model: 'g3_mp5', axis: '+z', len: .68, grip: .42, mag: 30, reserveStart: 120, reserveMax: 210, rate: .08, dmg: 22, head: 2.6, auto: true, spread: .008, moveSpread: .014, bloom: .0025, recoil: .009, reload: 2.0, sfx: 'smg' },
   revolver: { name: 'Револьвер .357', cls: 's', model: 'g3_revolver', axis: '+z', len: .3, grip: .18, top: .02, mag: 6, reserveStart: 36, reserveMax: 60, rate: .45, dmg: 62, head: 2.5, auto: false, spread: .003, moveSpread: .025, bloom: .02, recoil: .06, reload: 2.4, sfx: 'revolver' }
 };
-const LOOT = ['shotgun', 'sawedoff', 'double', 'pump590', 'autoshot', 'sniper', 'smg', 'smg2', 'mp5', 'revolver', 'lmg'];
+const LOOT = ['shotgun', 'sawedoff', 'double', 'pump590', 'autoshot', 'sniper', 'smg', 'smg2', 'mp5', 'revolver', 'lmg', 'ak74', 'minigun', 'makarov'];
+const LOOT_NEW = ['ak74', 'minigun', 'makarov']; // codes after the specials
 const SPECIAL = ['m79', 'flamer']; // one of each per map, back on its spot a while after the holder loses it
-const GUN_CODES = ['ak', 'glock', 'knife', ...LOOT, ...SPECIAL]; // network weapon id (state v[6]); 2 = knife
+const GUN_CODES = ['ak', 'glock', 'knife', ...LOOT.filter((k) => !LOOT_NEW.includes(k)), ...SPECIAL, ...LOOT_NEW]; // network weapon id (state v[6]); 2 = knife; old ids never move
+// a shot's 'f' message: ids 13+ mean grenades / flame there, so a gun from 13 up sends the first lower id with the same sound
+const shotCode = () => { const c = wCode(); if (c < 13) return c; const sx = WEAPONS[P.w].sfx, j = GUN_CODES.findIndex((k, i) => i < 13 && i !== 2 && GUNS[k] && GUNS[k].sfx === sx); return j >= 0 ? j : 0; };
 Object.keys(GUNS).forEach((k) => { GUNS[k].id = k; });
 function equipGun(key, keepAmmo) { // put a catalogue weapon into its slot
   const g = GUNS[key], slot = g.cls === 's' ? 1 : 0, w = WEAPONS[slot];
@@ -3262,7 +3278,7 @@ function fireWeapon() {
       else { const fn = new V3(0, wr.hit === 'floor' ? 1 : -1, 0); if (pi < 2) surfaceHit(hitP, fn, 'stone', 0x55586a, !w.pellets); else decal(hitP, fn); }
     }
   }
-  if (mpOn()) mpSend({ t: 'f', a: [P.pos.x, P.pos.y + P.eye - .25, P.pos.z], b: [firstHit.x, firstHit.y, firstHit.z], w: wCode() });
+  if (mpOn()) mpSend({ t: 'f', a: [P.pos.x, P.pos.y + P.eye - .25, P.pos.z], b: [firstHit.x, firstHit.y, firstHit.z], w: shotCode() });
   // recoil
   addRecoil(w); P.kick = 1;
   vmPlay(w.vm, 'Shoot', w.vm.userData.sfw ? Math.min(w.vm.userData.actions.Shoot.getClip().duration, w.vm.userData.keepShot ? w.rate * .95 : Math.max(.08, w.rate * .95)) : w.vm.userData.sf ? Math.max(.18, Math.min(.5, w.rate * 2.2)) : 0); flash.visible = true; flash.scale.setScalar(w.vm.userData.flash); flash.material.rotation = Math.random() * 6; flashT = .045; gunLight.intensity = 2.2;
@@ -4033,7 +4049,7 @@ const ICON = {
   flash: 'M43 11h14v19H43zM46 6h8v5h-8zM57 12l7-4 1 2-7 4z',
   ext: 'M44 11q0-5 6-5t6 5v19H44zM48 2h6v4h-6zM54 3l10 3-1 2-9-3z'
 };
-const GUN_ICON = { ak: 'rifle', glock: 'pistol', knife: 'knife', shotgun: 'shotgun', sawedoff: 'shotgun', double: 'shotgun', pump590: 'shotgun', autoshot: 'shotgun', sniper: 'sniper', smg: 'smg', smg2: 'smg', mp5: 'smg', revolver: 'revolver', lmg: 'rifle', m79: 'shotgun', flamer: 'rifle' };
+const GUN_ICON = { ak: 'rifle', glock: 'pistol', knife: 'knife', shotgun: 'shotgun', sawedoff: 'shotgun', double: 'shotgun', pump590: 'shotgun', autoshot: 'shotgun', sniper: 'sniper', smg: 'smg', smg2: 'smg', mp5: 'smg', revolver: 'revolver', lmg: 'rifle', m79: 'shotgun', flamer: 'rifle', ak74: 'rifle', minigun: 'rifle', makarov: 'pistol' };
 const icon = (k) => `<svg viewBox="0 0 100 32" aria-hidden="true"><path d="${ICON[k] || ICON.rifle}"/></svg>`;
 const wIcon = (w) => icon(w.melee ? 'knife' : GUN_ICON[w.id] || (w.cls === 's' ? 'pistol' : 'rifle'));
 let slotsT = 0;
@@ -4305,7 +4321,7 @@ function arsThumb(key) {
   const R = Math.max(sz.x, sz.y * 1.78) * .5; cam.position.set(0, 0, R / Math.tan(11 * Math.PI / 180) * .8); cam.lookAt(0, 0, 0);
   sc.add(g); r.render(sc, cam); sc.remove(g); return (ARS_IMG[key] = r.domElement.toDataURL());
 }
-const ARS_TYPE = { rifle: 'Автомат', pistol: 'Пістолет', revolver: 'Револьвер', smg: 'Пістолет-кулемет', shotgun: 'Дробовик', sniper: 'Снайперська гвинтівка', knife: 'Ближній бій', lmg: 'Ручний кулемет', m79: 'Гранатомет', flamer: 'Вогнемет' };
+const ARS_TYPE = { rifle: 'Автомат', pistol: 'Пістолет', revolver: 'Револьвер', smg: 'Пістолет-кулемет', shotgun: 'Дробовик', sniper: 'Снайперська гвинтівка', knife: 'Ближній бій', lmg: 'Ручний кулемет', m79: 'Гранатомет', flamer: 'Вогнемет', minigun: 'Кулемет Гатлінга' };
 function arsenalScreen(back) {
   const keys = ['ak', 'glock', 'knife', ...LOOT, ...SPECIAL], data = (k) => k === 'knife' ? Object.assign({ id: 'knife' }, WEAPONS[2]) : GUNS[k];
   showOv(`<div class="eyebrow">Арсенал · ${keys.length} видів зброї</div><h2>Зброя Mgroup Strike</h2><p class="small">Автомат, пістолет і ніж видають на старті. Решту можна підібрати на карті або купити в режимі «Підрив».</p>
@@ -4481,7 +4497,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218l'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218m'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4490,9 +4506,9 @@ const mpOn = () => !!(L && L.def.mode === 'mp');
 const bombOn = () => mpOn() && N.mode === 'bomb' && !!N.round && N.round.phase !== 'warm';
 const SITE = { r: 2.6 }, PLANT_S = 3, DEFUSE_S = 6, KIT_S = 3.5;
 const BUY_LIST = [
-  ['Пістолети', ['revolver']], ['Пістолети-кулемети', ['smg2', 'smg', 'mp5']], ['Дробовики', ['sawedoff', 'double', 'shotgun', 'pump590', 'autoshot']],
-  ['Гвинтівки', ['ak', 'lmg', 'sniper']], ['Спорядження', ['armor', 'helmet', 'kit', 'frag', 'flash', 'smoke']]];
-const PRICE = { revolver: 600, smg2: 1050, smg: 1250, mp5: 1500, sawedoff: 1100, double: 1050, shotgun: 1200, pump590: 1300, autoshot: 2000, ak: 2700, lmg: 5200, sniper: 4750, armor: 650, helmet: 1000, frag: 300, flash: 200, smoke: 300, kit: 400 };
+  ['Пістолети', ['makarov', 'revolver']], ['Пістолети-кулемети', ['smg2', 'smg', 'mp5']], ['Дробовики', ['sawedoff', 'double', 'shotgun', 'pump590', 'autoshot']],
+  ['Гвинтівки', ['ak', 'ak74', 'lmg', 'minigun', 'sniper']], ['Спорядження', ['armor', 'helmet', 'kit', 'frag', 'flash', 'smoke']]];
+const PRICE = { makarov: 400, ak74: 2500, minigun: 6400, revolver: 600, smg2: 1050, smg: 1250, mp5: 1500, sawedoff: 1100, double: 1050, shotgun: 1200, pump590: 1300, autoshot: 2000, ak: 2700, lmg: 5200, sniper: 4750, armor: 650, helmet: 1000, frag: 300, flash: 200, smoke: 300, kit: 400 };
 const GEAR = { armor: 'Бронежилет', helmet: 'Бронежилет і шолом', kit: 'Набір сапера', frag: 'Осколкова граната', flash: 'Світлошумова', smoke: 'Димова' };
 const NADE_MAX = { frag: 1, flash: 2, smoke: 1 };
 const BUY = { open: false };
