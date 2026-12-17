@@ -2752,6 +2752,7 @@ function industrialProps(map, addSolid, th) {
   const box = (key, w, h, d, x, y, z) => { const g = boxGeo(w, h, d, 2.5); g.translate(x, y + h / 2, z); put(key, g); };
   const R = seededRnd(map.length * 131 + map[0].length);
   // pallet racking: blue uprights, orange beams on three levels, pallets with boxes
+  const cartons = [];
   rects(map, 's').forEach((q) => {
     const b = addSolid(q.c, q.r, q.w, q.h, 4.6, .06); b.mat = 'rack'; const w = b.maxx - b.minx, d = b.maxz - b.minz, cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2, alongX = w >= d, len = Math.max(w, d), dep = Math.min(w, d);
     const P2 = (a, o) => alongX ? [cx + a, cz + o] : [cx + o, cz + a];
@@ -2762,7 +2763,9 @@ function industrialProps(map, addSolid, th) {
       if (R() < .12) continue; const a = -len / 2 + (i + .5) * bl;
       for (const o of [-dep / 4, dep / 4]) {
         const [x, z] = P2(a, o); box('pallet', alongX ? bl * .8 : dep * .45, .13, alongX ? dep * .45 : bl * .8, x, y, z);
-        const hh = .45 + R() * .7; box(R() < .5 ? 'carton' : 'carton2', alongX ? bl * .72 : dep * .4, hh, alongX ? dep * .4 : bl * .72, x, y + .13, z);
+        const sw = alongX ? bl * .72 : dep * .4, sd = alongX ? dep * .4 : bl * .72, nA = 2, layers = 1 + (R() < .55 ? 1 : 0), cw = (alongX ? sw : sd) / nA, cdp = alongX ? sd : sw, ch = .42 + R() * .12; // real cardboard boxes, stacked
+        for (let ly = 0; ly < layers; ly++) for (let n = 0; n < nA; n++) { if (ly && R() < .3) continue; const off = (n - (nA - 1) / 2) * cw, j = (R() - .5) * .04;
+          cartons.push({ x: x + (alongX ? off : j), z: z + (alongX ? j : off), y: y + .13 + ly * ch, w: (alongX ? cw : cdp) * .96, h: ch * .97, d: (alongX ? cdp : cw) * .96, rot: (R() < .5 ? 0 : Math.PI) + (R() - .5) * .08 }); }
       }
     }
   });
@@ -2807,7 +2810,7 @@ function industrialProps(map, addSolid, th) {
     trim: new THREE.MeshStandardMaterial({ color: 0x3a3d44, roughness: .6, metalness: .5 }),
     line: new THREE.MeshBasicMaterial({ color: 0xe8e4d4, transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   };
-  instances('ccar', cars, (part) => /cover/i.test(part.name || ''));
+  instances('ccar', cars, (part) => /cover/i.test(part.name || '')); instances('carton', cartons);
   Object.keys(groups).forEach((k) => { const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(groups[k]), mats[k]); m.castShadow = k !== 'line'; m.receiveShadow = true; m.userData.ownGeo = true; levelGroup.add(m); groups[k].forEach((g) => g.dispose()); });
 }
 // interior realism: baseboards, windows to the night city on outer walls, door frames with lintels, exit signs, extinguishers
@@ -2978,12 +2981,12 @@ function buildLevel(idx) {
     else mergeBoxes(vb, new THREE.MeshStandardMaterial({ map: metalT, color: 0xc0c6d4, roughness: .5, metalness: .6 }), 1); }
   industrialProps(map, addSolid, th);
   // models
-  const crates = [], barrels = [], desks = [];
+  const crates = [], crates2 = [], barrels = [], desks = [];
   rects(map, 'd').forEach((q) => { const b = addSolid(q.c, q.r, q.w, q.h, .78, .05); b.mat = 'wood'; const rot = q.h > q.w ? Math.PI / 2 : 0; const lw = Math.max(q.w, q.h), ld = Math.min(q.w, q.h); const n = Math.max(1, Math.round(lw / 1.6)); for (let k = 0; k < n; k++) { const t = (k + .5) / n - .5; desks.push({ x: (b.minx + b.maxx) / 2 + (rot ? 0 : t * lw), z: (b.minz + b.maxz) / 2 + (rot ? t * lw : 0), w: lw / n - .08, h: .78, d: ld - .1, rot }); } });
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const ch = map[r][c], x = wx(c), z = wz(r);
-    if (ch === 'c') { addSolid(c, r, 1, 1, 1, .02).mat = 'wood'; crates.push({ x, z, w: .96, h: 1, d: .96, rot: (r * 7 + c) % 4 * Math.PI / 2 }); }
-    else if (ch === 'C') { addSolid(c, r, 1, 1, 2, .02).mat = 'wood'; crates.push({ x, z, w: .96, h: 1, d: .96, rot: 0 }, { x, z, w: .9, h: .95, d: .9, rot: Math.PI / 2, y: 1 }); }
+    if (ch === 'c') { addSolid(c, r, 1, 1, 1, .02).mat = 'wood'; (((r * 7 + c) & 1) ? crates2 : crates).push({ x, z, w: .96, h: 1, d: .96, rot: (r * 7 + c) % 4 * Math.PI / 2 }); }
+    else if (ch === 'C') { addSolid(c, r, 1, 1, 2, .02).mat = 'wood'; crates.push({ x, z, w: .96, h: 1, d: .96, rot: 0 }); crates2.push({ x, z, w: .9, h: .95, d: .9, rot: Math.PI / 2, y: 1 }); }
     else if (ch === 'b') { addSolid(c, r, 1, 1, 1.05, .15).mat = 'thin'; barrels.push({ x, z, w: .7, h: 1.05, d: .7, rot: c }); }
     else if (ch === 'P') { P.pos.set(x, 0, z); }
     else if (ch === 'T' || ch === 'U') { L.tsp = L.tsp || { q: [], n: [] }; L.tsp[ch === 'T' ? 'q' : 'n'].push({ x, z }); }
@@ -2995,7 +2998,7 @@ function buildLevel(idx) {
     else if (ch === 'S') L.spawns.push({ x, z });
     else if (ch === 'a' || ch === 'm') L.pickups.push({ x, z, type: ch === 'a' ? 'ammo' : 'med' });
   }
-  instances('crate', crates); instances('barrel', barrels); instances('desk', desks);
+  instances('crate', crates); instances('crate2', crates2); instances('barrel', barrels); instances('desk', desks);
   if (LOGO_TEX && !MM) { const off = def.theme === 'office' || def.theme === 'lobby'; placeLogos(map, W, H, wx, wz, th.wallH, off, !off && def.theme !== 'server' && def.theme !== 'dc', !!th.windows); } // Mgroup branding and team portraits on every map; furniture only indoors
   // workstations on desks (office look): monitor on a stand with a live screen, keyboard, PC tower, a few plants
   if (def.theme === 'office' && desks.length) workstations(desks);
@@ -3513,7 +3516,11 @@ function updateHostage(dt) {
   if (h.rescued) return;
   const d = Math.hypot(P.pos.x - h.pos.x, P.pos.z - h.pos.z);
   if (!h.following) {
-    if (d < 2) { showPrompt(IS_TOUCH ? 'Натисни E, щоб вивести Mia' : 'Натисни [E], щоб вивести Mia'); if (input.use || keys[KB.use]) { h.following = true; playAnim(h.r, 'Standing', .2); setTimeout(() => playAnim(h.r, 'Idle'), 500); toast('Mia йде за тобою. До зони евакуації!', 2.2); SFX.pick(); } }
+    const HOLD = 2.2; /* hold E: untie her and talk her into moving, not an instant switch */
+    if (d < 2) { const hold = input.use || keys[KB.use]; L.freeP = hold ? (L.freeP || 0) + dt : 0; L.freeing = hold;
+      if (!hold) showPrompt(IS_TOUCH ? 'Утримуй E, щоб вивести Mia' : 'Утримуй [E], щоб вивести Mia');
+      else if (L.freeP >= HOLD) { L.freeP = 0; L.freeing = false; h.following = true; playAnim(h.r, 'Standing', .2); setTimeout(() => playAnim(h.r, 'Idle'), 500); toast('Mia йде за тобою. До зони евакуації!', 2.2); SFX.pick(); }
+    } else { L.freeP = 0; L.freeing = false; }
     return;
   }
   const ex = L.extract, pin = ex && Math.hypot(P.pos.x - ex.x, P.pos.z - ex.z) < ex.r + 1;
@@ -3767,6 +3774,7 @@ function updateHud(dt) {
   const pr = $('#prompt'); if (promptTxt) { pr.textContent = promptTxt; pr.classList.add('on'); } else pr.classList.remove('on'); promptTxt = '';
   const pg = $('#prog');
   if (mpOn() && N.act) { pg.classList.add('on'); $('#progLab').textContent = N.act === 'plant' ? 'Закладання бомби...' : 'Знешкодження...'; $('#progBar').style.width = Math.min(100, N.actP / (N.act === 'plant' ? PLANT_S : N.kit ? KIT_S : DEFUSE_S) * 100) + '%'; }
+  else if (L.freeing) { pg.classList.add('on'); $('#progLab').textContent = 'Звільнення заручниці...'; $('#progBar').style.width = Math.min(100, L.freeP / 2.2 * 100) + '%'; }
   else if (L.defusing) { pg.classList.add('on'); $('#progLab').textContent = 'Знешкодження...'; $('#progBar').style.width = (L.defuseP / 5 * 100) + '%'; }
   else if (L.def.mode === 'hold') { pg.classList.add('on'); $('#progLab').textContent = L.holdState === 'ok' ? 'Передача патчу' : L.holdState === 'contested' ? 'Зону атакують: передача на паузі' : 'Повернись у зону антени'; $('#progBar').style.width = (L.holdT / L.def.hold * 100) + '%'; }
   else pg.classList.remove('on');
@@ -4134,7 +4142,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217z'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218b'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4919,7 +4927,7 @@ Promise.all([
   loadModel('sf_knife', 'assets/models/sf/K1.glb'),
   loadModel('sf_frag', 'assets/models/sf/G6.glb'), loadModel('sf_flash', 'assets/models/sf/G7.glb'), loadModel('sf_smoke', 'assets/models/sf/G8.glb'),
   loadModel('fps_glock', 'assets/models/fps_glock.glb'),
-  loadModel('crate', 'assets/models/wooden_crate_01/wooden_crate_01.gltf'),
+  loadModel('crate', 'assets/models/wooden_crate_01/wooden_crate_01.gltf'), loadModel('crate2', 'assets/models/wooden_crate_02/wooden_crate_02.gltf'), loadModel('carton', 'assets/models/cardboard_box_01/cardboard_box_01.gltf'),
   loadModel('barrel', 'assets/models/barrel_03/barrel_03.gltf'),
   loadModel('ccar', 'assets/models/covered_car/covered_car.gltf'),
   loadModel('pk_med', 'assets/models/pickups/medkit_koschey.glb'), loadModel('pk_ammo', 'assets/models/pickups/ammocan_chub.glb'), loadModel('pk_bomb', 'assets/models/pickups/bomb_tinley.glb'),
