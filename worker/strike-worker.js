@@ -7,9 +7,11 @@
 
 const ORIGINS = [/^https:\/\/mgroupweb\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 const MAX_PLAYERS = 10;
-const GOAL = 30;                 // team kills to win
-const GOAL_FFA = 20;             // personal kills to win in free for all
-const MATCH_MS = 8 * 60 * 1000;  // time limit
+const GOAL = 50;                 // team kills to win
+const GOAL_FFA = 30;             // personal kills to win in free for all
+const MATCH_MS = 15 * 60 * 1000; // time limit
+// public room list: every live room reports a short summary to one registry instance (same class, special name that no room code can match)
+const LOBBY = '__lobby__', REPORT_MS = 10000, STALE_MS = 35000;
 const RESPAWN_MS = 3000;
 const BREAK_MS = 10000;          // pause between matches
 const SPAWNS = 4;
@@ -47,6 +49,10 @@ export default {
     const origin = req.headers.get('Origin') || '';
     const cors = { 'access-control-allow-origin': ORIGINS.some((r) => r.test(origin)) ? origin : 'https://mgroupweb.github.io', 'content-type': 'application/json' };
     if (url.pathname === '/' || url.pathname === '/health') return new Response(json({ ok: true, game: 'mgroup-strike' }), { headers: cors });
+    if (url.pathname === '/rooms') { // open rooms with players, scores and the total online count
+      try { const r = await env.ROOMS.get(env.ROOMS.idFromName(LOBBY)).fetch('https://lobby/list'); return new Response(await r.text(), { headers: Object.assign({ 'cache-control': 'no-store' }, cors) }); }
+      catch (e) { return new Response(json({ rooms: [], online: 0 }), { headers: cors }); }
+    }
     const m = url.pathname.match(/^\/room\/([A-Z0-9]{3,8})$/);
     if (!m) return new Response(json({ error: 'not found' }), { status: 404, headers: cors });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response(json({ error: 'expected websocket' }), { status: 426, headers: cors });
@@ -58,7 +64,7 @@ export default {
 
 export class Room {
   constructor(state, env) {
-    this.state = state;
+    this.state = state; this.env = env; this.code = ''; this.lastRep = 0; this.rooms = null;
     this.players = new Map();
     this.nextId = 1;
     this.score = { q: 0, n: 0 };
@@ -74,6 +80,8 @@ export class Room {
 
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.hostname === 'lobby') return this.lobby(url, req);
+    const cm = url.pathname.match(/^\/room\/([A-Z0-9]{3,8})$/); if (cm) this.code = cm[1];
     const pair = new WebSocketPair();
     const client = pair[0], ws = pair[1];
     ws.accept();
@@ -105,7 +113,31 @@ export class Room {
     ws.addEventListener('message', (e) => this.onMessage(p, e.data));
     const bye = () => this.leave(p);
     ws.addEventListener('close', bye); ws.addEventListener('error', bye);
+    this.report(true);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // registry instance: keeps the last summary of every room in memory; rooms re-report while they run, so a restart heals itself
+  async lobby(url, req) {
+    if (!this.rooms) this.rooms = new Map();
+    const now = Date.now();
+    if (url.pathname === '/report' && req.method === 'POST') {
+      const d = await req.json().catch(() => null);
+      if (d && /^[A-Z0-9]{3,8}$/.test(d.code || '')) { if (d.gone) this.rooms.delete(d.code); else this.rooms.set(d.code, Object.assign(d, { at: now })); }
+      return new Response('ok');
+    }
+    const rooms = [];
+    for (const [k, r] of this.rooms) { if (now - r.at > STALE_MS) this.rooms.delete(k); else rooms.push(r); }
+    rooms.sort((a, b) => b.humans - a.humans || a.code.localeCompare(b.code));
+    return new Response(json({ rooms: rooms.slice(0, 40), online: rooms.reduce((n, r) => n + r.humans, 0), now }));
+  }
+  report(force) { // tell the registry who plays here (throttled; immediate on join and leave)
+    if (!this.code) return; const now = Date.now(); if (!force && now - this.lastRep < REPORT_MS) return; this.lastRep = now;
+    const h = this.humans(), all = [...this.players.values()];
+    const body = h ? { code: this.code, mode: this.mode, map: this.map, humans: h, bots: all.length - h, max: MAX_PLAYERS, score: this.score, goal: this.goal(), phase: this.phase, endsAt: this.endsAt, now,
+      wins: this.mode === 'bomb' && this.r ? this.r.wins : null, rn: this.mode === 'bomb' && this.r ? this.r.n : 0,
+      players: all.sort((a, b) => b.k - a.k || a.d - b.d).slice(0, MAX_PLAYERS).map((p) => ({ n: p.name, t: p.team, k: p.k, d: p.d, b: p.bot ? 1 : 0 })) } : { code: this.code, gone: true };
+    try { this.env.ROOMS.get(this.env.ROOMS.idFromName(LOBBY)).fetch('https://lobby/report', { method: 'POST', body: json(body) }).catch(() => {}); } catch (e) {}
   }
 
   counts() { const c = { q: 0, n: 0 }; for (const p of this.players.values()) c[p.team]++; return c; }
@@ -338,6 +370,7 @@ export class Room {
     clearInterval(this.clock);
     this.clock = setInterval(() => {
       if (!this.humans()) { clearInterval(this.clock); this.clock = null; return; }
+      this.report(false);
       if (this.mode === 'bomb') { this.roundTick(Date.now()); return; }
       if (this.phase !== 'play' || Date.now() < this.endsAt) return;
       if (this.mode === 'ffa') { const top = [...this.players.values()].sort((a, b) => b.k - a.k || a.d - b.d); this.endMatch(!top.length || (top[1] && top[1].k === top[0].k) ? 'draw' : top[0].id); }
@@ -355,6 +388,7 @@ export class Room {
     clearTimeout(p.spawnTimer);
     this.players.delete(p.id);
     this.broadcast({ t: 'leave', id: p.id });
+    if (!p.bot) this.report(true);
     if (this.mode === 'bomb' && this.r) { const b = this.r.bomb; if (b.state === 'carried' && b.carrier === p.id) { b.state = 'dropped'; b.carrier = 0; b.x = p.v ? p.v[0] : 0; b.z = p.v ? p.v[1] : 0; this.broadcast({ t: 'bomb', b }); } this.checkRound(); }
     if (p.bot) return;
     if (!this.humans()) { for (const b of this.bots()) { clearTimeout(b.spawnTimer); this.players.delete(b.id); } this.host = 0; clearInterval(this.clock); this.clock = null; return; }

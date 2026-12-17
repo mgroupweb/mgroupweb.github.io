@@ -211,6 +211,11 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 .fld select option{background:#0d1124}
 .grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:12px 0}
 .teamcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.rooms{display:grid;gap:6px;max-height:260px;overflow:auto;margin:4px 0 10px}.rooms .none{font-size:13px;color:var(--muted);padding:10px 2px}
+.rm{display:grid;grid-template-columns:76px 1fr auto auto;align-items:center;gap:6px 14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(13,17,36,.75)}
+.rm b.code{font-size:15px;letter-spacing:.08em;color:var(--cyan)}.rm .mi{font-size:13px;line-height:1.35}.rm .mi span{color:var(--muted)}.rm .pl{grid-column:2/4;font-size:12px;color:var(--muted);line-height:1.45}.rm .pl em{font-style:normal;color:var(--ink)}
+.rm .cnt{font-weight:800;font-size:15px;text-align:right;white-space:nowrap}.rm .cnt small{display:block;font-size:11px;font-weight:600;color:var(--muted)}.rm .btn{padding:8px 14px;font-size:13px;grid-row:1/3;grid-column:4}
+.lab .onl{margin-left:8px;color:var(--green,#5be38b);font-weight:700;letter-spacing:.04em}
 .status{min-height:22px;font-size:14px;color:var(--amber);margin-top:8px}
 #rotate{position:fixed;inset:0;z-index:10;display:none;place-items:center;text-align:center;padding:24px;background:var(--deep);font-weight:700}
 @media (orientation:portrait) and (pointer:coarse){#rotate.need{display:grid}}
@@ -3799,7 +3804,7 @@ function menu() {
   showOv(`<nav class="cmdL" aria-label="Меню">
     <div class="cmdBrand"><img src="assets/img/mgroup-logo-white.svg" alt="Mgroup"><b>STRIKE</b></div>
     <button class="cmdNav on" id="bPlay"><i></i>Кампанія<small>${done}/${LEVELS.length}</small></button>
-    <button class="cmdNav" id="bOnline"><i></i>Бій онлайн</button>
+    <button class="cmdNav" id="bOnline"><i></i>Бій онлайн<small id="onN"></small></button>
     <button class="cmdNav" id="bArsenal"><i></i>Арсенал</button>
     <button class="cmdNav" id="bSettings"><i></i>Налаштування</button>
     <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Harri Snellman, FJH, Sean Thomas, Hitansh 3D, Ruslan Koschey, Alexandr Chub, Charlie Tinley, Leoskateman (Sketchfab, CC-BY 4.0), KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>
@@ -3821,6 +3826,7 @@ function menu() {
   if (!IS_TOUCH) $('#cmdGo').focus({ preventScroll: true });
   $('#bPlay').onclick = () => briefing(sel);
   $('#bOnline').onclick = () => mpScreen('');
+  mpRooms().then((d) => { const e = $('#onN'); if (e && d && d.online) e.textContent = d.online + ' онлайн'; });
   ovBox.querySelectorAll('.cmdStrip .lv').forEach((b) => { b.onclick = () => pick(+b.dataset.lv); b.ondblclick = () => briefing(+b.dataset.lv); });
   $('#bSettings').onclick = () => settingsScreen(() => menu());
   $('#bArsenal').onclick = () => arsenalScreen(() => menu());
@@ -3942,7 +3948,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217n'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217o'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4503,6 +4509,10 @@ function mpMsg(m) {
     case 'full': N.full = true; break;
   }
 }
+const plural = (n, one, few, many) => { const m = n % 100, k = n % 10; return m > 10 && m < 20 ? many : k === 1 ? one : k > 1 && k < 5 ? few : many; };
+function mpRooms() { // public room list from the server (null when the server is older or unreachable)
+  return fetch(NET_URL.replace(/^ws/, 'http') + '/rooms', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => d && Array.isArray(d.rooms) ? d : null).catch(() => null);
+}
 function quickRoom(n) { return 'PLAY' + n; } // quick play: everybody lands in the same rooms (the first player there picks mode and map), not one room per map and mode
 function mpConnect(room, quick) {
   mpClose();
@@ -4614,7 +4624,7 @@ function mpScreen(room) {
   mpClose(); state = 'mpmenu'; if (document.pointerLockElement) document.exitPointerLock();
   const nm = save.nick || ('MG-' + (100 + Math.random() * 900 | 0));
   showOv(`<div class="eyebrow">Онлайн · до 10 гравців у кімнаті</div><h2>Бій онлайн</h2>
-  <p><b>Командний бій</b>: <b class="tq">MGROUP SWAT</b> проти <b class="tn">MGROUP Terrorist</b>, перемагає команда, яка першою набере 30 знешкоджень. <b>Кожен сам за себе</b>: усі проти всіх, перемагає той, хто першим набере 20. Бій триває до 8 хвилин, відродження через 3 секунди. <b>Підрив</b>: раунди без відродження, <b class="tn">MGROUP Terrorist</b> закладають бомбу на точці A або B, <b class="tq">MGROUP SWAT</b> захищають; за перемоги й знешкодження нараховуються гроші на закупівлю (клавіша B), після 7 раундів команди міняються сторонами, перемагає та, що першою виграє 8. Режим кімнати обирає той, хто її відкрив.</p>
+  <p><b>Командний бій</b>: <b class="tq">MGROUP SWAT</b> проти <b class="tn">MGROUP Terrorist</b>, перемагає команда, яка першою набере 50 знешкоджень. <b>Кожен сам за себе</b>: усі проти всіх, перемагає той, хто першим набере 30. Бій триває до 15 хвилин, відродження через 3 секунди. <b>Підрив</b>: раунди без відродження, <b class="tn">MGROUP Terrorist</b> закладають бомбу на точці A або B, <b class="tq">MGROUP SWAT</b> захищають; за перемоги й знешкодження нараховуються гроші на закупівлю (клавіша B), після 7 раундів команди міняються сторонами, перемагає та, що першою виграє 8. Режим кімнати обирає той, хто її відкрив.</p>
   <div class="grid2">
     <label class="fld">Зброя на карті<select id="mpLoot"><option value="1">Так, 10 видів</option><option value="0">Ні</option></select></label>
     <label class="fld" style="display:none">Карта<select id="mpMap"><optgroup label="Онлайн-карти">${MP_MAP_IDS.filter((k) => !MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup><optgroup label="Карти кампанії">${MP_MAP_IDS.filter((k) => MP_MAPS[k].fixed).map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</optgroup></select></label>
@@ -4625,6 +4635,7 @@ function mpScreen(room) {
     <label class="fld">Код кімнати<input id="mpRoom" maxlength="8" placeholder="наприклад MG42" value="${esc(room || '')}" autocapitalize="characters"></label>
   </div>
   <div class="lab">Карта</div><div class="maps" id="mapCards">${MP_MAP_IDS.map((k) => { const lv = mpLevel(k); return `<button class="mc" data-k="${k}"><img alt="" src="${mapPlan('mp' + k, lv.map, lv.theme)}"><b>${esc(MP_MAPS[k].name.replace(/ \(етап \d+\)/, ''))}</b><span>${MP_MAPS[k].fixed ? 'карта кампанії' : 'онлайн-карта'}</span></button>`; }).join('')}</div>
+  <div class="lab">Відкриті кімнати<span class="onl" id="rmOnline"></span></div><div class="rooms" id="rmList"><div class="none">Шукаю кімнати...</div></div>
   <div class="row"><button class="btn" id="bQuick">${room ? 'Увійти в кімнату ' + esc(room) : 'Швидка гра'}</button><button class="btn ghost" id="bJoin">Увійти за кодом</button><button class="btn ghost" id="bNew">Нова кімната для друзів</button><button class="btn ghost" id="bRules">Правила «Підриву»</button><button class="btn ghost" id="bBack">Назад</button></div>
   <div class="status" id="mpStatus" role="status" aria-live="polite"></div>
   <p class="small">Нова кімната дає посилання, яке можна надіслати друзям. Швидка гра з'єднує з відкритою кімнатою для всіх. Карту, режим і ботів задає той, хто відкриває кімнату; живий гравець, що заходить, займає місце бота.</p>`);
@@ -4636,6 +4647,18 @@ function mpScreen(room) {
   $('#bJoin').onclick = () => { read(); const c = code(); if (c.length < 3) { $('#mpStatus').textContent = 'Введи код кімнати: від 3 до 8 латинських літер або цифр'; return; } mpConnect(c); };
   $('#bNew').onclick = () => { read(); const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[Math.random() * A.length | 0]; mpConnect(c); };
   $('#bRules').onclick = () => { read(); mpRules(() => mpScreen(room)); };
+  const draw = (d) => { const box = $('#rmList'); if (!box) return;
+    $('#rmOnline').textContent = d ? `зараз онлайн: ${d.online} у ${d.rooms.length} ${plural(d.rooms.length, 'кімнаті', 'кімнатах', 'кімнатах')}` : '';
+    if (!d) { box.innerHTML = '<div class="none">Список кімнат недоступний. Можна зайти за кодом або почати швидку гру.</div>'; return; }
+    if (!d.rooms.length) { box.innerHTML = '<div class="none">Зараз відкритих кімнат немає. Натисни «Швидка гра» або створи свою, і вона з\'явиться тут для всіх.</div>'; return; }
+    box.innerHTML = d.rooms.map((r) => { const left = Math.max(0, (r.endsAt || 0) - (r.now || d.now)) / 1000 | 0, mp = MP_MAPS[r.map];
+      const st = r.mode === 'bomb' ? `раунд ${r.rn || 0} · ${r.wins ? r.wins.q + ':' + r.wins.n : '0:0'}` : r.mode === 'ffa' ? `до ${r.goal} · ${left / 60 | 0}:${String(left % 60).padStart(2, '0')}` : `${r.score.q}:${r.score.n} до ${r.goal} · ${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`;
+      const pl = (r.players || []).filter((p) => !p.b).map((p) => `<em class="${r.mode === 'ffa' ? '' : p.t === 'q' ? 'tq' : 'tn'}">${esc(p.n)}</em> ${p.k}/${p.d}`).join(' · ');
+      return `<div class="rm"><b class="code">${esc(r.code)}</b><div class="mi">${esc(mp ? mp.name.replace(/ \(етап \d+\)/, '') : r.map)} · ${r.mode === 'bomb' ? 'Підрив' : r.mode === 'ffa' ? 'Кожен сам за себе' : 'Командний бій'}<br><span>${r.phase === 'end' ? 'перерва між боями' : st}</span></div>
+        <div class="cnt">${r.humans}/${r.max}<small>${r.bots ? '+ ботів ' + r.bots : 'гравців'}</small></div><button class="btn${r.humans >= r.max ? ' ghost' : ''}" data-c="${esc(r.code)}"${r.humans >= r.max ? ' disabled' : ''}>${r.humans >= r.max ? 'Повна' : 'Увійти'}</button>
+        <div class="pl">${pl || 'гравці: лише боти'}</div></div>`; }).join('');
+    box.querySelectorAll('button[data-c]').forEach((b) => { b.onclick = () => { read(); mpConnect(b.dataset.c); }; }); };
+  const poll = () => { if (state !== 'mpmenu' || !$('#rmList')) return; mpRooms().then(draw); setTimeout(poll, 5000); }; poll();
   $('#bBack').onclick = () => { try { history.replaceState(null, '', location.pathname); } catch (e) {} menu(); };
 }
 
