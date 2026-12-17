@@ -239,7 +239,8 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 #pAmmo #ammoVal svg{width:16px;height:30px;fill:currentColor}
 #pAmmo.empty #ammoVal{color:var(--red)}
 #moneyHud{display:none;justify-content:flex-end;align-items:center;gap:6px;color:#7dffb0;font-weight:800;font-size:30px;text-shadow:0 0 8px rgba(0,0,0,.9),0 2px 2px #000;margin-bottom:6px}
-#moneyHud.on{display:flex}#moneyHud.up{animation:mUp .5s}@keyframes mUp{0%{transform:translateY(-6px);color:#fff}}
+#moneyHud.on{display:flex}
+#buyBtn{pointer-events:auto;float:right;margin:0 0 6px 10px;width:42px;height:42px;border-radius:10px;border:1px solid rgba(125,255,176,.45);background:rgba(15,20,40,.55);color:#7dffb0;display:grid;place-items:center;cursor:pointer;padding:0}#buyBtn:hover{background:rgba(125,255,176,.15)}#buyBtn svg{width:22px;height:22px}#moneyHud.up{animation:mUp .5s}@keyframes mUp{0%{transform:translateY(-6px);color:#fff}}
 #timer{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:34px;color:var(--hudc,#40d0ff);text-shadow:0 0 8px rgba(0,0,0,.9),0 2px 2px #000;white-space:nowrap}
 #timer:empty{display:none}
 #timer::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm-1 2v6l5 3 1-1.6-4-2.4V7z'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -282,7 +283,7 @@ addEventListener('keydown',(e)=>{if(e.code==='KeyF'&&!e.repeat&&!/INPUT|TEXTAREA
   <div id="toast"></div>
   <div class="pan" id="pHp"><div class="hrow"><span class="hn hp"><svg viewBox="0 0 24 24"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/></svg><b id="hpVal">100</b></span><span class="hn none" id="arHud"><svg viewBox="0 0 24 24"><path d="M12 1l9 4v6c0 6-4 10.5-9 12-5-1.5-9-6-9-12V5zm0 3L6 6.6V11c0 4.2 2.6 7.6 6 9 3.4-1.4 6-4.8 6-9V6.6z"/></svg><b id="arVal">0</b></span></div><div id="hpBar"><i id="hpFill"></i></div><div class="lab" id="cashHud"></div></div>
   <div id="buyMenu" role="dialog" aria-label="Закупівля"></div>
-  <div class="pan" id="pAmmo"><div id="moneyHud"></div><div class="lab" id="wName">АКМ</div><div class="val" id="ammoVal">30 <small>/ 90</small></div><div class="lab" id="grenHud"></div></div>
+  <div class="pan" id="pAmmo"><button type="button" id="buyBtn" aria-label="Закупівля" title="Закупівля (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h11l2-8H6.3"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg></button><div id="moneyHud"></div><div class="lab" id="wName">АКМ</div><div class="val" id="ammoVal">30 <small>/ 90</small></div><div class="lab" id="grenHud"></div></div>
   <div class="pan" id="board"></div>
   <div id="slots"></div>
   <div id="fps"></div>
@@ -2159,7 +2160,7 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === KB.board && L && L.def.mode === 'mp') e.preventDefault();
   if (state !== 'play') return;
-  if (e.code === KB.buy && bombOn()) { buyToggle(); return; }
+  if (e.code === KB.buy) { buyToggle(); return; }
   if (BUY.open) { if (e.code === 'Escape') buyToggle(false); return; }
   if (e.code === 'Escape' && !locked) { pause(); return; }
   if (e.code === KB.reload) startReload();
@@ -2609,7 +2610,7 @@ function buildLevel(idx) {
   const map = def.map, H = map.length, W = map[0].length, th = THEMES[def.theme];
   map.forEach((row, i) => { if (row.length !== W) console.warn('map row width', idx, i, row.length); });
   L = { idx, def, theme: th, W, H, wins: [], panes: [], walk: new Uint8Array(W * H), gScore: new Float32Array(W * H), came: new Int32Array(W * H), closed: new Uint8Array(W * H),
-    bots: [], bombs: [], pickups: [], nades: [], smokes: [], booms: [], spawns: [], hostage: null, extract: null, zone: null, time: 0, timer: def.timer || 0, kills: 0, shots: 0, hits: 0, heads: 0, holdT: 0, waveT: 3, done: false, failed: false, boss: null, defuseP: 0, totalBots: 0 };
+    money: 1500, bots: [], bombs: [], pickups: [], nades: [], smokes: [], booms: [], spawns: [], hostage: null, extract: null, zone: null, time: 0, timer: def.timer || 0, kills: 0, shots: 0, hits: 0, heads: 0, holdT: 0, waveT: 3, done: false, failed: false, boss: null, defuseP: 0, totalBots: 0 };
   const wx = (c) => c - W / 2 + .5, wz = (r) => r - H / 2 + .5;
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) L.walk[r * W + c] = SOLID[map[r][c]] ? 0 : 1;
   const MM = def.mesh && window.MESH_MAPS && MESH_MAPS[def.mesh];
@@ -3050,7 +3051,7 @@ function damageBot(b, dmg, head) {
   else if (!b.boss && b.state !== 'cover' && L.time > b.coverT && (b.hp < b.maxHp * .7 || Math.random() < .4)) goCover(b);
 }
 function killBot(b, head) {
-  b.dead = true; b.deadT = 0; b.state = 'dead'; L.kills++; if (head) L.heads++;
+  b.dead = true; b.deadT = 0; b.state = 'dead'; L.kills++; if (!mpOn()) { L.money += 300; } if (head) L.heads++;
   b.r.dieHead = !!head; playAnim(b.r, 'Death', .1); deathFrom(b.r, P.pos.x, P.pos.z); if (b.r.gun && !b.r.human) b.r.gun.visible = false; SFX.kill();
   L.streak = L.time - (L.lastKillT || -9) < 4 ? (L.streak || 1) + 1 : 1; L.lastKillT = L.time; if (L.streak === 2) voice('multi_kill');
   feedKill(PNAME(), 'q', WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || (P.w === 1 ? 'pistol' : 'rifle'), b.name || 'MGROUP Terrorist', 'n', head, true);
@@ -3099,6 +3100,7 @@ function botShoot(b, dist) {
 }
 function hurtPlayer(dmg, b) {
   if (GOD || !P.alive || L.done) return;
+  if (P.armor > 0) { const ab = dmg * (P.helmet ? .55 : .45); P.armor = Math.max(0, P.armor - ab * .6); dmg -= ab; if (!P.armor) P.helmet = false; } // bought armor: takes about half of every hit
   P.hp -= dmg; P.shake = .25; P.tag = Math.max(P.tag || 0, clamp(dmg / 40, .25, .6)); SFX.hurt(); // tagging: a hit slows you down for a moment
   $('#vig').style.opacity = String(clamp(.35 + dmg / 25, 0, 1)); setTimeout(() => { $('#vig').style.opacity = '0'; }, 120);
   const a = Math.atan2(-(b.pos.x - P.pos.x), -(b.pos.z - P.pos.z)); const rel = angDiff(P.yaw, a);
@@ -3458,7 +3460,7 @@ function updateHud(dt) {
   const bd = $('#board'), showB = mpOn() ? (keys[KB.board] || !P.alive || N.phase !== 'play') : !!keys[KB.board]; bd.classList.toggle('on', showB); if (showB) bd.innerHTML = mpOn() ? mpBoardHtml() : spBoardHtml();
   if (slotsT > 0) { slotsT -= .1; if (slotsT <= 0) $('#slots').classList.remove('on'); } if (keys[KB.board] && slotsT < .2) showSlots(.3);
   const ch = $('#cashHud'), mh = $('#moneyHud'), ar = mpOn() ? (N.armor || 0) : (P.armor || 0), hel = mpOn() ? N.helmet : P.helmet;
-  if (bombOn()) { ch.innerHTML = N.kit ? 'набір сапера' : ''; if (mh._v !== N.money) { if (mh._v != null && N.money > mh._v) { mh.classList.remove('up'); void mh.offsetWidth; mh.classList.add('up'); } mh._v = N.money; mh.textContent = '$ ' + N.money; } mh.classList.add('on'); } else { if (ch.innerHTML) ch.innerHTML = ''; mh.classList.remove('on'); }
+  { const mo = cash(); ch.innerHTML = bombOn() && N.kit ? 'набір сапера' : ''; if (mh._v !== mo) { if (mh._v != null && mo > mh._v) { mh.classList.remove('up'); void mh.offsetWidth; mh.classList.add('up'); } mh._v = mo; mh.textContent = '$ ' + mo; } mh.classList.add('on'); }
   $('#arVal').textContent = ar; $('#arHud').classList.toggle('none', !ar); $('#arHud').title = hel ? 'броня + шолом' : 'броня';
   const tm = $('#timer'); if (bombOn()) { const left = (N.round.endsAt - serverNow()) / 1000; tm.textContent = (N.round.phase === 'buy' ? 'закупівля ' : '') + fmt(left) + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.toggle('urgent', N.round.phase === 'planted' || (N.round.phase === 'live' && left < 20)); }
   else if (mpOn() && N.mode === 'bomb') { tm.textContent = 'розминка' + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.remove('urgent'); }
@@ -3782,7 +3784,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261217b'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261217c'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -3799,21 +3801,33 @@ const NADE_MAX = { frag: 1, flash: 2, smoke: 1 };
 const BUY = { open: false };
 const defTeam = () => (N.round && N.round.atk === 'n' ? 'q' : 'n');
 function sitePos(name) { const st = (MP_MAPS[N.map] || MP_MAPS.office).site; if (mpFixed()) return { x: st[name][0], z: st[name][1] }; return { x: defTeam() === 'q' ? -st.x : st.x, z: st[name] }; }
-function canBuyNow() { const r = N.round; return !!r && P.alive && (r.phase === 'buy' || (r.phase === 'live' && serverNow() < (r.buyUntil || 0))); }
-function buyCost(k) { return k === 'helmet' && N.armor >= 100 ? 350 : PRICE[k]; }
-function buyOwned(k) { if (k === 'armor') return N.armor >= 100; if (k === 'helmet') return N.armor >= 100 && N.helmet; if (k === 'kit') return N.kit || N.team !== defTeam(); if (NADE_MAX[k]) return (P.gren[k] || 0) >= NADE_MAX[k]; return GUNS[k] && WEAPONS[GUNS[k].cls === 's' ? 1 : 0].id === k && (GUNS[k].cls === 's' || P.hasPrim !== false); }
+const buyLocal = () => !bombOn(); // campaign and online team/free-for-all: own wallet from kills, buy any time
+const cash = () => buyLocal() ? (L ? L.money : 0) : N.money;
+function canBuyNow() { if (buyLocal()) return state === 'play' && P.alive; const r = N.round; return !!r && P.alive && (r.phase === 'buy' || (r.phase === 'live' && serverNow() < (r.buyUntil || 0))); }
+const myArmor = () => buyLocal() ? (P.armor || 0) : N.armor, myHelmet = () => buyLocal() ? P.helmet : N.helmet;
+function buyCost(k) { return k === 'helmet' && myArmor() >= 100 ? 350 : PRICE[k]; }
+function buyOwned(k) { if (k === 'armor') return myArmor() >= 100; if (k === 'helmet') return myArmor() >= 100 && myHelmet(); if (k === 'kit') return N.kit || N.team !== defTeam(); if (NADE_MAX[k]) return (P.gren[k] || 0) >= NADE_MAX[k]; return GUNS[k] && WEAPONS[GUNS[k].cls === 's' ? 1 : 0].id === k && (GUNS[k].cls === 's' || P.hasPrim !== false); }
 function buyRender() {
   const el = $('#buyMenu'); if (!BUY.open) { el.classList.remove('on'); return; }
   const can = canBuyNow();
-  el.innerHTML = `<div class="bm-top"><h3>Закупівля</h3><span class="bm-cash">$${N.money}</span></div>
-  <div class="small">${can ? 'Клікни, щоб купити. B або Esc: закрити.' : 'Зараз купувати не можна: лише на початку раунду.'}</div>
-  <div class="bm-grid">${BUY_LIST.map(([cat, ks]) => `<div class="bm-cat">${cat}</div>` + ks.filter((k) => k !== 'kit' || N.team === defTeam()).map((k) => {
-    const nm = GUNS[k] ? GUNS[k].name : GEAR[k], c = buyCost(k), off = !can || c > N.money || buyOwned(k);
+  el.innerHTML = `<div class="bm-top"><h3>Закупівля</h3><span class="bm-cash">$${cash()}</span></div>
+  <div class="small">${can ? `Клікни, щоб купити. ${esc(KB.buy.replace(/^Key|^Digit/, ''))} або Esc: закрити.${buyLocal() ? ' Гроші: $300 за кожного ворога.' : ''}` : 'Зараз купувати не можна: лише на початку раунду.'}</div>
+  <div class="bm-grid">${BUY_LIST.map(([cat, ks]) => `<div class="bm-cat">${cat}</div>` + ks.filter((k) => k === 'kit' ? bombOn() && N.team === defTeam() : (k === 'armor' || k === 'helmet') ? !mpOn() || bombOn() : true).map((k) => {
+    const nm = GUNS[k] ? GUNS[k].name : GEAR[k], c = buyCost(k), off = !can || c > cash() || buyOwned(k);
     return `<button data-k="${k}"${off ? ' disabled' : ''}><span>${esc(nm)}</span><b>$${c}</b></button>`;
   }).join('')).join('')}</div>`;
   el.classList.add('on');
-  el.querySelectorAll('button[data-k]').forEach((b) => { b.onclick = () => { mpSend({ t: 'buy', item: b.dataset.k }); }; });
+  el.querySelectorAll('button[data-k]').forEach((b) => { b.onclick = () => { if (buyLocal()) buyLocalDo(b.dataset.k); else mpSend({ t: 'buy', item: b.dataset.k }); }; });
 }
+function buyLocalDo(k) {
+  const c = buyCost(k); if (!canBuyNow() || buyOwned(k)) return; if (c > L.money) { toast('Не вистачає грошей', 1.4); return; }
+  L.money -= c; SFX.pick();
+  if (GUNS[k]) { const slot = equipGun(k); if (slot === 0) P.hasPrim = true; setWeapon(slot); feed(`Куплено: ${GUNS[k].name}`); }
+  else if (NADE_MAX[k]) { P.gren[k] = (P.gren[k] || 0) + 1; P.gsel = k; feed(`Куплено: ${GEAR[k]}`); }
+  else { P.armor = 100; if (k === 'helmet') P.helmet = true; feed(`Куплено: ${GEAR[k]}`); }
+  updateAmmoHud(); updateHpHud(); buyRender();
+}
+{ const bb = document.getElementById('buyBtn'); ['mousedown', 'pointerdown', 'touchstart'].forEach((t) => bb.addEventListener(t, (e) => e.stopPropagation(), { passive: true })); bb.addEventListener('click', (e) => { e.stopPropagation(); if (state === 'play') buyToggle(); bb.blur(); }); }
 function buyToggle(open) {
   BUY.open = open === undefined ? !BUY.open : open;
   if (BUY.open) { input.fire = false; if (document.pointerLockElement) document.exitPointerLock(); }
@@ -4288,7 +4302,7 @@ function mpMsg(m) {
       { const kp2 = N.players.get(m.by), vp2 = N.players.get(m.id), tq = (p, mine) => (mine ? N.team : p && p.team) === 'n' ? 'n' : 'q';
         const gk = m.by === N.id ? (WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || 'rifle') : m.by === 0 ? 'frag' : kp2 && kp2.w != null ? GUN_ICON[GUN_CODES[kp2.w]] || 'rifle' : 'rifle';
         feedKill(m.by === N.id ? PNAME() : kn, tq(kp2, m.by === N.id), gk, m.id === N.id ? PNAME() : vn, tq(vp2, m.id === N.id), m.head, m.by === N.id || m.id === N.id); }
-      if (m.by === N.id) { N.k = m.k; L.kills++; if (m.head) L.heads++; SFX.kill(); N.streak = L.time - (N.lastKillT || -9) < 4 ? (N.streak || 1) + 1 : 1; N.lastKillT = L.time; if (N.streak === 2) voice('multi_kill'); }
+      if (m.by === N.id) { N.k = m.k; L.kills++; if (!bombOn()) L.money += 300; if (m.head) L.heads++; SFX.kill(); N.streak = L.time - (N.lastKillT || -9) < 4 ? (N.streak || 1) + 1 : 1; N.lastKillT = L.time; if (N.streak === 2) voice('multi_kill'); }
       if (m.id === N.id) { N.d = m.d; P.alive = false; P.hp = 0; input.fire = false; N.armor = 0; N.helmet = false; N.kit = false; P.hasPrim = false; if (BUY.open) buyToggle(false); updateHpHud(); toast(bombOn() ? `${m.by === 0 ? 'Тебе накрило вибухом' : 'Тебе знешкодив ' + kn}. Чекай наступного раунду` : `Тебе знешкодив ${kn}. Відродження через 3 с`, 2.6); }
       else if (rp) { rp.alive = false; rp.d = m.d; rp.deadT = L.time; playAnim(rp.unit, 'Death', .1); const kp = m.by === N.id ? P.pos : killer && killer.pos; if (rp.unit.o) deathFrom(rp.unit, kp ? kp.x : null, kp ? kp.z : null); }
       if (isHost() && (NB.get(m.id) || NB.get(m.by))) nbLearn(m);
