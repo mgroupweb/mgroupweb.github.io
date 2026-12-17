@@ -2857,7 +2857,7 @@ function roofDressing(vb, map, W, H, wx, wz, th) {
   // warm deck lights so the units read at night
   [[-.3, -.3], [.3, .3], [-.3, .3], [.3, -.3]].forEach(([fx, fz]) => { const lt = new THREE.PointLight(0xffc98a, .9, 16, 2); lt.position.set(fx * W, 3.2, fz * H); levelGroup.add(lt);
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2b0 })); lamp.position.copy(lt.position); lamp.userData.ownGeo = true; levelGroup.add(lamp);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, 3.2, 6), M.dark); pole.position.set(lt.position.x, 1.6, lt.position.z); pole.userData.ownGeo = true; levelGroup.add(pole); });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, 3.2, 6), M.dark); pole.position.set(lt.position.x, 1.6, lt.position.z); pole.userData.ownGeo = true; levelGroup.add(pole); const px = lt.position.x, pz = lt.position.z; solids.push({ minx: px - .08, maxx: px + .08, minz: pz - .08, maxz: pz + .08, h: 3.2, mat: 'thin' }); }); // the light pole is solid: no walking through it
 }
 function industrialProps(map, addSolid, th) {
   const groups = {}, put = (key, geo) => (groups[key] = groups[key] || []).push(geo);
@@ -4497,7 +4497,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218o'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218p'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
