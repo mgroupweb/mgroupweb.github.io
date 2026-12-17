@@ -227,7 +227,8 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 #loading::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 120%,rgba(90,88,226,.35),transparent 60%)}
 .ldbox{position:relative;z-index:1;width:min(560px,88vw)}
 .ldbrand{display:flex;align-items:center;gap:16px;margin-bottom:26px}.ldbrand img{height:34px;width:auto}
-.ldbrand b{font-weight:900;font-size:30px;letter-spacing:.28em;color:#e9fbff;border-left:2px solid rgba(64,208,255,.5);padding-left:16px}
+.ldbrand{gap:20px}.ldbrand img{display:block;height:32px;width:auto}
+.ldbrand b{display:block;font-size:24px;line-height:1;font-weight:900;letter-spacing:.34em;padding:11px 13px 11px 22px;background:var(--cyan);color:#07122a;clip-path:polygon(11px 0,100% 0,calc(100% - 11px) 100%,0 100%)} /* same brand lock-up as the menu header, scaled up */
 .ldsub{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--cyan);margin:-14px 0 22px}
 .ldbar{height:10px;border-radius:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 14px,transparent 14px 17px)}
 .ldbar i{background:repeating-linear-gradient(90deg,var(--cyan) 0 14px,transparent 14px 17px);box-shadow:0 0 12px rgba(64,208,255,.5)}
