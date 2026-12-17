@@ -2365,7 +2365,7 @@ function resetLoadout() { P.punchP = 0; P.punchY = 0; P.sprayN = 0; P.lastShotT 
   P.ammo = [30, 12, Infinity]; P.reserve = [90, Infinity, Infinity];
   if (WEAPONS[0].id !== 'ak') equipGun('ak'); if (WEAPONS[1].id !== 'glock') equipGun('glock');
   P.ammo = [30, 12, Infinity]; P.reserve = [90, Infinity, Infinity]; P.zoom = 0;
-  P.hasPrim = true; P.gren = { frag: 2, smoke: 1, flash: 2, ext: 0 }; P.gsel = 'frag'; P.blind = 0; P.throwT = 0; P.lastW = undefined; const fo = $('#flashOv'); if (fo) fo.style.opacity = '0';
+  P.hasPrim = true; P.armor = 0; P.helmet = false; P.gren = { frag: 2, smoke: 1, flash: 2, ext: 0 }; P.gsel = 'frag'; P.blind = 0; P.throwT = 0; P.lastW = undefined; const fo = $('#flashOv'); if (fo) fo.style.opacity = '0';
 }
 const wCode = () => Math.max(0, GUN_CODES.indexOf(P.w === 2 ? 'knife' : WEAPONS[P.w].id));
 function lootMesh(key) {
@@ -3505,9 +3505,9 @@ function moveBot(b, dt, speed) {
   b.moveYaw = Math.atan2(dx, dz);
   return true;
 }
-function hurtPlayer(dmg, b) {
+function hurtPlayer(dmg, b, head) {
   if (GOD || !P.alive || L.done) return;
-  if (P.armor > 0) { const ab = dmg * (P.helmet ? .55 : .45); P.armor = Math.max(0, P.armor - ab * .6); dmg -= ab; if (!P.armor) P.helmet = false; } // bought armor: takes about half of every hit
+  if (P.armor > 0 && (!head || P.helmet)) { const ab = dmg * (head ? .6 : .5); P.armor = Math.max(0, P.armor - ab * .6); dmg -= ab; if (!P.armor) P.helmet = false; } // vest takes half of a body hit; the head is covered only by the helmet
   P.hp -= dmg; P.shake = .25; P.tag = Math.max(P.tag || 0, clamp(dmg / 40, .25, .6)); SFX.hurt(); // tagging: a hit slows you down for a moment
   $('#vig').style.opacity = String(clamp(.35 + dmg / 25, 0, 1)); setTimeout(() => { $('#vig').style.opacity = '0'; }, 120);
   const a = Math.atan2(-(b.pos.x - P.pos.x), -(b.pos.z - P.pos.z)); const rel = angDiff(P.yaw, a);
@@ -3637,7 +3637,7 @@ function botShoot(b, dist) { // the same bullet as the player's: a ray along the
   if (!hp && wEye < 60) { const wr = shotTrace(botEye, dir, 60).wr, n = new V3(); if (wr.hit && typeof wr.hit === 'object') { const e = .03; if (Math.abs(end.x - wr.hit.minx) < e) n.set(-1, 0, 0); else if (Math.abs(end.x - wr.hit.maxx) < e) n.set(1, 0, 0); else if (Math.abs(end.z - wr.hit.minz) < e) n.set(0, 0, -1); else n.set(0, 0, 1); surfaceHit(end, n, surfOf(wr.hit), null, false); } }
   const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, pan = Math.sin(angDiff(P.yaw, Math.atan2(-dx, -dz)) * -1);
   SFX.bot(dist, -pan); noise(b.pos, 28, 'shot'); L.bst.shots++; if (hp) { L.bst.hits++; if (hp.head) L.bst.heads++; }
-  if (hp) hurtPlayer(L.def.diff.dmg * (hp.head ? 2.5 : 1) * (b.boss ? 1.4 : 1), b); // where it lands is physics; how much it hurts stays the stage's balance
+  if (hp) hurtPlayer(L.def.diff.dmg * (hp.head ? 2.5 : 1) * (b.boss ? 1.4 : 1), b, hp.head); // where it lands is physics; how much it hurts stays the stage's balance
 }
 
 /* ================= HOSTAGE ================= */
@@ -3925,7 +3925,7 @@ function updateHud(dt) {
   if (slotsT > 0) { slotsT -= .1; if (slotsT <= 0) $('#slots').classList.remove('on'); } if (keys[KB.board] && slotsT < .2) showSlots(.3);
   const ch = $('#cashHud'), mh = $('#moneyHud'), ar = mpOn() ? (N.armor || 0) : (P.armor || 0), hel = mpOn() ? N.helmet : P.helmet;
   { const mo = cash(); ch.innerHTML = bombOn() && N.kit ? 'набір сапера' : ''; if (mh._v !== mo) { if (mh._v != null && mo > mh._v) { mh.classList.remove('up'); void mh.offsetWidth; mh.classList.add('up'); } mh._v = mo; mh.textContent = '$ ' + mo; } mh.classList.add('on'); }
-  $('#arVal').textContent = ar; $('#arHud').classList.toggle('none', !ar); $('#arHud').title = hel ? 'броня + шолом' : 'броня';
+  $('#arVal').textContent = Math.ceil(ar); $('#arHud').classList.toggle('none', !ar); $('#arHud').style.display = mpOn() && !bombOn() ? 'none' : ''; // team / free for all: no armor on sale, no armor counter $('#arHud').title = hel ? 'броня + шолом' : 'броня';
   const tm = $('#timer'); if (bombOn()) { const left = (N.round.endsAt - serverNow()) / 1000; tm.textContent = (N.round.phase === 'buy' ? 'закупівля ' : '') + fmt(left) + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.toggle('urgent', N.round.phase === 'planted' || (N.round.phase === 'live' && left < 20)); }
   else if (mpOn() && N.mode === 'bomb') { tm.textContent = 'розминка' + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.remove('urgent'); }
   else if (mpOn()) { const left = (N.endsAt - serverNow()) / 1000; tm.textContent = fmt(left) + (N.ping ? ` · ${N.ping} мс` : ''); tm.classList.toggle('urgent', left < 30); }
@@ -4283,7 +4283,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218g'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218h'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4312,8 +4312,9 @@ function buyRender() {
   el.innerHTML = `<div class="bm-top"><h3>Закупівля</h3><span class="bm-cash">$${cash()}</span></div>
   <div class="small">${can ? `Клікни, щоб купити. ${esc(KB.buy.replace(/^Key|^Digit/, ''))} або Esc: закрити.${buyLocal() ? ' Гроші: $300 за кожного ворога.' : ''}` : 'Зараз купувати не можна: лише на початку раунду.'}</div>
   <div class="bm-grid">${BUY_LIST.map(([cat, ks]) => `<div class="bm-cat">${cat}</div>` + ks.filter((k) => k === 'kit' ? bombOn() && N.team === defTeam() : (k === 'armor' || k === 'helmet') ? !mpOn() || bombOn() : true).map((k) => {
-    const nm = GUNS[k] ? GUNS[k].name : GEAR[k], c = buyCost(k), off = !can || c > cash() || buyOwned(k);
-    return `<button data-k="${k}"${off ? ' disabled' : ''}><span>${esc(nm)}</span><b>$${c}</b></button>`;
+    const nm = GUNS[k] ? GUNS[k].name : GEAR[k], c = buyCost(k), own = buyOwned(k), off = !can || c > cash() || own;
+    const tag = own ? (NADE_MAX[k] ? 'макс' : 'є') : '$' + c, why = own ? (NADE_MAX[k] ? 'Більше не влізе' : 'Вже є') : c > cash() ? 'Не вистачає грошей' : '';
+    return `<button data-k="${k}"${off ? ' disabled' : ''}${why ? ` title="${why}"` : ''}><span>${esc(nm)}</span><b>${tag}</b></button>`;
   }).join('')).join('')}</div>`;
   el.classList.add('on');
   el.querySelectorAll('button[data-k]').forEach((b) => { b.onclick = () => { if (buyLocal()) buyLocalDo(b.dataset.k); else mpSend({ t: 'buy', item: b.dataset.k }); }; });
@@ -4377,7 +4378,7 @@ function bombBoom() {
   if (N.bombG) N.bombG.visible = false;
 }
 function roundUpdate(dt) { // plant / defuse with E, bomb beeps, pick up a dropped bomb
-  if (!bombOn()) { N.act = ''; if (BUY.open) buyToggle(false); return; }
+  if (!bombOn()) { N.act = ''; return; } // team / free for all: the shop stays open (own wallet, buy any time)
   if (BUY.open && !canBuyNow()) { buyToggle(false); toast('Час закупівлі минув', 1.4); }
   const r = N.round, b = N.bomb || {}, mine = b.state === 'carried' && b.carrier === N.id, atk = N.team === r.atk;
   if (N.siteAtk !== r.atk) siteMarks();
@@ -4995,7 +4996,7 @@ function mpRulesHtml() {
   <li>Закласти або знешкодити бомбу: +$300. Максимум на рахунку $16000.</li></ul>
   <h3>Закупівля (клавіша B)</h3><ul>
   <li>Під час закупівлі й ще 15 с після старту раунду.</li>
-  <li>Револьвер $600, пістолети-кулемети $1050–1500, дробовики $1050–2000, АКМ $2700, снайперська гвинтівка $4750.</li>
+  <li>Револьвер $600, пістолети-кулемети $1050–1500, дробовики $1050–2000, M4A1 $2700, кулемет $5200, снайперська гвинтівка $4750.</li>
   <li>Бронежилет $650, з шоломом $1000 (шолом до наявного бронежилета $350), набір сапера $400 (лише захист).</li>
   <li>Гранати: осколкова $300 (до 1), світлошумова $200 (до 2), димова $300 (до 1).</li>
   <li>Бронежилет поглинає половину шкоди в тулуб, у голову захищає лише з шоломом.</li>
@@ -5109,6 +5110,7 @@ window.__strike = {
     while (t < 12) { thinkT -= fdt; if (thinkT <= 0) { thinkT += THINK_DT; const w = pathWish(b, MOVE.run); b.cmd = w ? { x: w.x, z: w.z, s: w.s } : { x: 0, z: 0, s: 0 }; if (!w && stopAt == null) stopAt = { t: +t.toFixed(3), x: +b.pos.x.toFixed(3) }; } botBody(b, fdt); peak = Math.max(peak, b.speedNow); t += fdt; if (stopAt && b.speedNow < .01) break; }
     return { arrive: stopAt, rest: +b.pos.x.toFixed(3), peak: +peak.toFixed(2), t: +t.toFixed(3) }; },
   get bst() { return L && L.bst; },
+  hurt(d, head) { hurtPlayer(d, { pos: new V3(P.pos.x + 5, 0, P.pos.z), name: "QA" }, head); return { hp: +P.hp.toFixed(1), armor: +(P.armor || 0).toFixed(1), helmet: !!P.helmet }; }, // QA: a hit on the player
   noise(r, k) { noise(P.pos, r || 38, k || 'shot'); return L.bots.map(b => b.dead ? 'x' : b.state); }, // QA: the player makes a noise
   hostTick(t) { for (let k = 0; k < t; k += 1 / 60) updateHostage(1 / 60); return L.hostage && { following: L.hostage.following, p: +(L.freeP || 0).toFixed(2) }; }, // QA helper: run the hostage logic t seconds
   nade(p, t) { detonate('frag', p, false); if (t == null) return; state = 'pause'; for (let k = 0; k < t; k += 1 / 60) { blastTick(1 / 60); updateFx(1 / 60); } renderer.render(scene, camera); }, // QA helper: a frag blast at p (no damage), optionally frozen t seconds in
