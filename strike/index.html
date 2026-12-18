@@ -1589,7 +1589,7 @@ function rayBox(o, d, b, maxT) {
   return tmin;
 }
 // bullets go through soft or thin things (and the very corner of a wall), losing damage on the way
-const PEN = { fabric: [2.6, .08, .15], plant: [1.6, .05, .1], wood: [1.3, .2, .35], thin: [.7, .35, .6], car: [2.4, .3, .25], rack: [1.6, .3, .3], wall: [.4, .35, .8] };
+const PEN = { fabric: [2.6, .08, .15], plant: [1.6, .05, .1], wood: [1.3, .2, .35], thin: [.7, .35, .6], car: [2.4, .3, .25], rack: [1.6, .3, .3], wall: [.4, .35, .8], sill: [2, .12, .12] }; // sill: the wall under an upstairs window and the lift room floor, so nobody is safe above the street
 const ptO = new V3();
 function rayExit(o, d, b) { // where a ray that is inside (or entering) a box leaves it
   let t = 1e9; const ax = (oo, dd, mn, mx) => { if (Math.abs(dd) < 1e-9) return; t = Math.min(t, Math.max((mn - oo) / dd, (mx - oo) / dd)); };
@@ -3126,10 +3126,10 @@ function decorInterior(map, W, H, wx, wz, th, def) {
     const body = new THREE.InstancedMesh(new THREE.CylinderGeometry(.075, .075, .48, 14), red, ext.length), head = new THREE.InstancedMesh(new THREE.CylinderGeometry(.03, .045, .1, 10), blk, ext.length);
     ext.forEach((e, i) => { tmpM.makeTranslation(e.x, .24, e.z); body.setMatrixAt(i, tmpM); tmpM.makeTranslation(e.x, .53, e.z); head.setMatrixAt(i, tmpM); }); body.castShadow = true; levelGroup.add(body); levelGroup.add(head); }
 }
-const HOUSE = { rise: .28, floor: 3.08, sill: 3.98, top: 5.7, roof: 6.2, corners: [[0, 0], [1, 0], [0, 1], [1, 1]] }; // metres; corners: mirrored columns, mirrored rows
+const HOUSE = { rise: .28, floor: 3.08, sill: 3.68, top: 5.7, roof: 6.2, corners: [[0, 0], [1, 0], [0, 1], [1, 1]] }; // metres; corners: mirrored columns, mirrored rows
 function buildWindows(map, W, H, wallLow, frames) { // wall cells with a glazed opening on the second floor
   const gm = new THREE.MeshStandardMaterial({ color: 0xbfe2ff, transparent: true, opacity: .34, roughness: .04, metalness: .5, depthWrite: false });
-  rects(map, 'w').forEach((q) => { const b = { minx: q.c - W / 2, maxx: q.c + q.w - W / 2, minz: q.r - H / 2, maxz: q.r + q.h - H / 2 }, low = Object.assign({}, b, { h: HOUSE.sill, mat: 'wall' }), up = Object.assign({}, b, { y0: HOUSE.top, h: L.theme.wallH, mat: 'wall' });
+  rects(map, 'w').forEach((q) => { const b = { minx: q.c - W / 2, maxx: q.c + q.w - W / 2, minz: q.r - H / 2, maxz: q.r + q.h - H / 2 }, low = Object.assign({}, b, { h: HOUSE.sill, mat: 'sill' }), up = Object.assign({}, b, { y0: HOUSE.top, h: L.theme.wallH, mat: 'wall' });
     solids.push(low, up); wallLow.push(low, up);
     const ax = q.w > q.h, cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2, p = { minx: ax ? b.minx : cx - .03, maxx: ax ? b.maxx : cx + .03, minz: ax ? cz - .03 : b.minz, maxz: ax ? cz + .03 : b.maxz, y0: HOUSE.sill, h: HOUSE.top, glass: true };
     const m = new THREE.Mesh(new THREE.BoxGeometry(p.maxx - p.minx, p.h - p.y0, p.maxz - p.minz), gm); m.position.set(cx, (p.y0 + p.h) / 2, cz); m.userData.ownGeo = true; m.renderOrder = 1; levelGroup.add(m); p.mesh = m; solids.push(p); L.panes.push(p);
@@ -3169,12 +3169,12 @@ function buildLifts(mergeBoxes) {
     for (const q of [[F.x0, F.x0 + t, F.z0, F.z1], [F.x0, F.x1, F.z0, F.z0 + t], [F.x0, F.x1, F.z1 - t, F.z1], [F.x1 - t, F.x1, F.z0, F.d0], [F.x1 - t, F.x1, F.d1, F.z1]]) S(walls, B(...q, 0, wt, W_));
     S(walls, B(F.x1 - t, F.x1, F.d0, F.d1, F.door, F.top, W_)); S(walls, B(F.x1 - t, F.x1, F.d0, F.d1, F.top + F.door, wt, W_)); S(walls, B(F.x0, F.x1, F.z0, F.z1, wt - .3, wt, { mat: 'wall', roof: true }));
     // the room on top: floor, ceiling, parapet with windows that break like the others
-    const R = F.room; S(slabs, B(R.x0, R.x1, R.z0, R.z1, F.top - .28, F.top, { mat: 'concrete', floor: true, roof: true })); S(slabs, B(R.x0, R.x1, R.z0, R.z1, R.ceil, R.ceil + .25, { mat: 'concrete', roof: true }));
+    const R = F.room; S(slabs, B(R.x0, R.x1, R.z0, R.z1, F.top - .28, F.top, { mat: 'sill', floor: true, roof: true })); S(slabs, B(R.x0, R.x1, R.z0, R.z1, R.ceil, R.ceil + .25, { mat: 'concrete', roof: true }));
     for (const [x0, x1, z0, z1] of [[-2, -1.86, -7.5, -5.5], [1.86, 2, -7.5, -5.5], [-2, 0, -3.64, -3.5], [0, 2, -3.64, -3.5], [-2, -1, -9.5, -9.36], [1, 2, -9.5, -9.36]]) {
-      S(walls, B(x0, x1, z0, z1, F.top, F.top + .9, W_)); S(walls, B(x0, x1, z0, z1, F.top + 2.3, R.ceil, W_));
-      const ax = x1 - x0 > z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, p = ax ? B(x0, x1, cz - .03, cz + .03, F.top + .9, F.top + 2.3, { glass: true }) : B(cx - .03, cx + .03, z0, z1, F.top + .9, F.top + 2.3, { glass: true }); p.mesh = mesh(p, glass); p.mesh.renderOrder = 1; S(null, p); L.panes.push(p);
-      for (const y of [F.top + .9, F.top + 2.23]) frames.push(ax ? B(x0, x1, cz - .08, cz + .08, y, y + .07) : B(cx - .08, cx + .08, z0, z1, y, y + .07));
-      for (const e of [0, 1]) frames.push(ax ? B(e ? x1 - .03 : x0, e ? x1 : x0 + .03, cz - .05, cz + .05, F.top + .9, F.top + 2.3) : B(cx - .05, cx + .05, e ? z1 - .03 : z0, e ? z1 : z0 + .03, F.top + .9, F.top + 2.3)); }
+      S(walls, B(x0, x1, z0, z1, F.top, F.top + .6, { mat: 'sill' })); S(walls, B(x0, x1, z0, z1, F.top + 2.45, R.ceil, W_));
+      const ax = x1 - x0 > z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, p = ax ? B(x0, x1, cz - .03, cz + .03, F.top + .6, F.top + 2.45, { glass: true }) : B(cx - .03, cx + .03, z0, z1, F.top + .6, F.top + 2.45, { glass: true }); p.mesh = mesh(p, glass); p.mesh.renderOrder = 1; S(null, p); L.panes.push(p);
+      for (const y of [F.top + .6, F.top + 2.38]) frames.push(ax ? B(x0, x1, cz - .08, cz + .08, y, y + .07) : B(cx - .08, cx + .08, z0, z1, y, y + .07));
+      for (const e of [0, 1]) frames.push(ax ? B(e ? x1 - .03 : x0, e ? x1 : x0 + .03, cz - .05, cz + .05, F.top + .6, F.top + 2.45) : B(cx - .05, cx + .05, e ? z1 - .03 : z0, e ? z1 : z0 + .03, F.top + .6, F.top + 2.45)); }
     mesh(B(-.6, .6, -6.6, -6.45, R.ceil - .06, R.ceil), lamp);
     // door frames, signs and call buttons on both floors
     const doors = [];
@@ -3197,16 +3197,20 @@ function liftPose(T, dt) { const at = Math.abs(T.y - (T.to ? LIFT.top : LIFT.low
 function liftStep(dt) { // before the player moves: the cabin carries whoever stands in it
   for (const T of L.lifts) { const ty = T.to ? LIFT.top : LIFT.low, was = T.y, ride = P.alive && inShaft(T, P.pos.x, P.pos.z) && Math.abs(P.pos.y - was) < .35 && P.vy <= 0;
     if (T.y !== ty && T.doors.every((D) => D.k === 0)) T.y = Math.abs(ty - T.y) <= LIFT.sp * dt ? ty : T.y + Math.sign(ty - T.y) * LIFT.sp * dt;
-    if (ride) { P.pos.y = T.y; P.vy = 0; P.onGround = true; } if (T.y === ty && was !== ty) liftSound(T, true); liftPose(T, dt); }
-  if (N.liftSay && mpOn() && P.alive) { N.liftSay = false; L.lifts.forEach((T) => { if (T.to) mpSend({ t: 'f', a: [T.i, 122, 1], b: [0, 0, 0], w: 16 }); }); } // somebody joined: tell which cabins are up
+    if (ride) { P.pos.y = T.y; P.vy = 0; P.onGround = true; } if (T.y === ty && was !== ty) { T.at = L.time; liftSound(T, true); }
+    if (T.q != null && T.y === ty && L.time - (T.at || -9) >= 2.5) { const q = T.q; T.q = null; liftGo(T.i, q, false, true); } liftPose(T, dt); }
+  if (N.liftSay && mpOn() && P.alive) { N.liftSay = false; L.lifts.forEach((T) => { if (T.to) mpSend({ t: 'f', a: [T.i, 122, 1], b: [1, 0, 0], w: 16 }); }); } // somebody joined: tell which cabins are up
 }
 function liftSound(T, ding) { const d = Math.hypot(P.pos.x - T.sg * -3, P.pos.z - T.sg * -8.5), v = clamp(1 - d / 18, 0, 1); if (v < .05) return; if (ding) { sfxTone(1180, .35, .09 * v, 'sine', 1170); setTimeout(() => sfxTone(880, .5, .08 * v, 'sine', 870), 160); } else { sfxTone(70, 2.6, .06 * v, 'sawtooth', 78); sfxNoise(.08 * v, 500, .3); } }
-function liftGo(i, to, mine) { if (N.lifts) N.lifts[i] = to; const T = L && L.lifts && L.lifts[i]; if (!T || T.to === to) return; T.to = to; liftSound(T, false); if (mine && mpOn()) mpSend({ t: 'f', a: [i, 122, to], b: [0, 0, 0], w: 16 }); }
+function liftGo(i, to, mine, ins) { // ins: pressed inside the cabin. A call from a landing never turns a moving cabin around: it waits until the passenger has arrived and had time to step out
+  const T = L && L.lifts && L.lifts[i]; if (!T) { if (N.lifts) N.lifts[i] = to; return; } if (T.to === to || T.q === to) return;
+  if (!ins && (T.y !== (T.to ? LIFT.top : LIFT.low) || L.time - (T.at || -9) < 2.5)) T.q = to; else { T.q = null; T.to = to; if (N.lifts) N.lifts[i] = to; liftSound(T, false); }
+  if (mine && mpOn()) mpSend({ t: 'f', a: [i, 122, to], b: [ins ? 1 : 0, 0, 0], w: 16 }); }
 function liftUse() { if (!P.alive) return; const E = IS_TOUCH ? 'E' : '[E]';
   for (const T of L.lifts) { const still = T.y === (T.to ? LIFT.top : LIFT.low), ins = inShaft(T, P.pos.x, P.pos.z), fl = Math.abs(P.pos.y) < 1 ? 0 : Math.abs(P.pos.y - LIFT.top) < 1 ? 1 : -1; let to = -1;
     if (ins) { if (!still) return; to = 1 - T.to; showPrompt(to ? `${E}: нагору` : `${E}: вниз`); }
-    else { if (fl < 0 || Math.hypot(P.pos.x * T.sg + 1.4, P.pos.z * T.sg + 8.5) > 1.5) continue; if (T.to === fl) { showPrompt(still ? `Заходь у ліфт, всередині ${E}` : 'Ліфт їде'); return; } to = fl; showPrompt(`${E}: викликати ліфт`); }
-    if ((input.use || keys[KB.use]) && !P.useLatch) { P.useLatch = true; liftGo(T.i, to, true); } return; } }
+    else { if (fl < 0 || Math.hypot(P.pos.x * T.sg + 1.4, P.pos.z * T.sg + 8.5) > 1.5) continue; if (T.to === fl) { showPrompt(still ? `Заходь у ліфт, всередині ${E}` : 'Ліфт їде'); return; } to = fl; if (T.q === fl) { showPrompt('Ліфт викликано, він приїде, щойно звільниться'); return; } showPrompt(`${E}: викликати ліфт`); }
+    if ((input.use || keys[KB.use]) && !P.useLatch) { P.useLatch = true; liftGo(T.i, to, true, ins); } return; } }
 function liftY(x, y, z) { // the server passes heights up to 4 m: above that a body is in a cabin or in a lift room
   if (!L || !L.lifts) return y; for (const T of L.lifts) { if (inShaft(T, x, z)) return y > 3.98 || Math.abs(y - T.y) < .7 ? T.y : y; const a = x * T.sg, b = z * T.sg, R = LIFT.room; if (y > 3.98 && a > R.x0 - .1 && a < R.x1 + .1 && b > R.z0 - .1 && b < R.z1 + .1) return LIFT.top; } return y; }
 const TRAMP = { r: 1.28, y: .3, top: 3.95 }; // a trampoline in the middle of the map: step on it and it throws you up; 3.95 m is the highest point the server passes on to other players
@@ -4769,7 +4773,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218za'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218zb'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4989,7 +4993,7 @@ function mpUpdate(dt) {
     playAnim(rp.unit, spd > 3.4 ? 'Running' : spd > .4 ? 'Walking' : L.time - rp.firedT < .5 ? 'Shoot' : 'Idle', .15);
     if (doLos) rp.vis = hasLOS(eyeP, tmpV.set(x, y + (rp.crouch ? 1.1 : 1.55), z));
     if (rp.vis && foe(rp)) rp.seenT = L.time;
-    rp.tag.position.set(x, rp.crouch ? 1.55 : 2.12, z);
+    rp.tag.position.set(x, y + (rp.crouch ? 1.55 : 2.12), z);
     rp.tag.visible = !foe(rp) || !!rp.vis;
     syncGun(rp.unit);
   }
@@ -5058,7 +5062,7 @@ function nbSpawn(id, sp, team) {
   team = team || rp.team; const b = NB.get(id) || { id, pos: new V3() }; NB.set(id, b); b.alive = false; const s = mpSpawnPoint(team, sp, id);
   const role = nbRole();
   rp.hp = 100; b.lastHp = 100;
-  Object.assign(b, { role, wcode: role === 'knife' ? 2 : 0, hasSniper: false, perch: null, perchT: 0, hide: null, hideCd: 0, crouch: false, moveSpd: 0, team, alive: true, path: null, pathI: 0, repathT: 0, tgt: null, seeT: -9, nextFire: 0, burst: 0, sendT: 0, speed: 0, act: '', actEnd: 0, scanT: 0, strafeT: 0, strafe: 1, pitch: 0, hv: { x: 0, z: 0 }, cmd: { x: 0, z: 0, s: 0 }, s: 1, contact: 0, cand: null, aimF: null, lastSeen: null, lastSeenT: -99, heard: null, heardT: -99, roam: null, alertT: 0, simAcc: 0, site: Math.random() < .5 ? 'A' : 'B' });
+  Object.assign(b, { lift: null, lp: 0, up: false, role, wcode: role === 'knife' ? 2 : 0, hasSniper: false, perch: null, perchT: 0, hide: null, hideCd: 0, crouch: false, moveSpd: 0, team, alive: true, path: null, pathI: 0, repathT: 0, tgt: null, seeT: -9, nextFire: 0, burst: 0, sendT: 0, speed: 0, act: '', actEnd: 0, scanT: 0, strafeT: 0, strafe: 1, pitch: 0, hv: { x: 0, z: 0 }, cmd: { x: 0, z: 0, s: 0 }, s: 1, contact: 0, cand: null, aimF: null, lastSeen: null, lastSeenT: -99, heard: null, heardT: -99, roam: null, alertT: 0, simAcc: 0, site: Math.random() < .5 ? 'A' : 'B' });
   b.pos.set(s.x, hAt(s.x, s.z), s.z); b.yaw = mpFixed() ? Math.atan2(s.base.x, s.base.z) : s.base.z < 0 ? Math.PI : 0; b.lookYaw = b.yaw; nbSend(b);
 }
 function nbAdoptAll() { // this browser just became the host: carry on with the bots where they stand
@@ -5070,12 +5074,12 @@ function nbAdoptAll() { // this browser just became the host: carry on with the 
 }
 function nbFree(x, z) { return walkAt(x + .28, z + .28) && walkAt(x - .28, z + .28) && walkAt(x + .28, z - .28) && walkAt(x - .28, z - .28); }
 function nbStep(b, dx, dz, d) { const l = Math.hypot(dx, dz) || 1, nx = b.pos.x + dx / l * d, nz = b.pos.z + dz / l * d; if (nbFree(nx, b.pos.z) && stepOk(b.pos.x, b.pos.z, nx, b.pos.z)) b.pos.x = nx; if (nbFree(b.pos.x, nz) && stepOk(b.pos.x, b.pos.z, b.pos.x, nz)) b.pos.z = nz; }
-function nbSend(b) { mpSend({ t: 's', bot: b.id, v: [+b.pos.x.toFixed(2), +b.pos.z.toFixed(2), +b.yaw.toFixed(3), +b.pitch.toFixed(2), b.crouch ? 1 : 0, +b.speed.toFixed(2), b.wcode || 0, +hAt(b.pos.x, b.pos.z).toFixed(2)] }); }
+function nbSend(b) { mpSend({ t: 's', bot: b.id, v: [+b.pos.x.toFixed(2), +b.pos.z.toFixed(2), +b.yaw.toFixed(3), +b.pitch.toFixed(2), b.crouch ? 1 : 0, +b.speed.toFixed(2), b.wcode || 0, +b.pos.y.toFixed(2)] }); }
 function nbTargets() {
   const t = []; if (P.alive) t.push({ id: N.id, team: N.team, x: P.pos.x, y: P.pos.y, z: P.pos.z, crouch: P.crouch, moving: P.speed > 1, yaw: P.yaw });
   for (const rp of N.players.values()) {
     if (!rp.alive || !rp.pos) continue; const nb = NB.get(rp.id);
-    if (nb) { if (nb.alive) t.push({ id: rp.id, team: rp.team, x: nb.pos.x, y: hAt(nb.pos.x, nb.pos.z), z: nb.pos.z, crouch: nb.crouch, moving: nb.speed > 1, yaw: nb.yaw }); }
+    if (nb) { if (nb.alive) t.push({ id: rp.id, team: rp.team, x: nb.pos.x, y: nb.pos.y, z: nb.pos.z, crouch: nb.crouch, moving: nb.speed > 1, yaw: nb.yaw }); }
     else if (rp.unit && rp.unit.o.visible) t.push({ id: rp.id, team: rp.team, x: rp.pos.x, y: rp.pos.y, z: rp.pos.z, crouch: rp.crouch, moving: true, yaw: rp.unit.o.rotation.y - Math.PI });
   }
   return t;
@@ -5169,7 +5173,7 @@ function nbAim(b, dt) { // smooth aim with a drifting error; returns true when t
   er.t -= dt; if (er.t <= 0) { er.t = rnd(.3, .5); er.ty = rnd(-1, 1) * E; er.tp = rnd(-.7, .7) * E; }
   er.y += (er.ty - er.y) * Math.min(1, dt * 4); er.p += (er.tp - er.p) * Math.min(1, dt * 4);
   if (b.aimF == null) b.aimF = b.yaw - Math.PI; const rate = b.turn * 1.4 * dt;
-  b.aimF += clamp(angDiff(b.aimF, wantF + er.y), -rate, rate); b.pitch += clamp(clamp(wantP + er.p, -.6, .6) - b.pitch, -rate, rate);
+  b.aimF += clamp(angDiff(b.aimF, wantF + er.y), -rate, rate); b.pitch += clamp(clamp(wantP + er.p, -1.25, 1.25) - b.pitch, -rate, rate);
   b.lookYaw = b.aimF + Math.PI;
   return Math.abs(angDiff(b.aimF, wantF)) + Math.abs(b.pitch - wantP) < (sn ? .05 : .09) + E * 1.5;
 }
@@ -5212,13 +5216,43 @@ function nbCover(b, t) { // nearest open cell (within 6 m) that the foe cannot s
   }
   return best;
 }
+// nobody is safe upstairs: a foe who stays in a lift room gets a visitor
+const upIn = (T, t) => t.y > 3.9 && (inShaft(T, t.x, t.z) || (t.x * T.sg > LIFT.room.x0 && t.x * T.sg < LIFT.room.x1 && t.z * T.sg > LIFT.room.z0 && t.z * T.sg < LIFT.room.z1));
+const campT = new Map(); // foe id -> since when on a second floor, and when the last bot was sent
+function nbStairsCheck(targets) { // the same for houses and galleries: after 6 s the nearest free bot climbs the stairs to look, then another every 8 s
+  for (const t of targets) { if (NB.has(t.id)) continue; if (t.y < 2 || t.y > 3.9) { campT.delete(t.id); continue; } const c = campT.get(t.id) || { since: L.time, sent: 0 }; campT.set(t.id, c); if (c.since > L.time) c.since = L.time;
+    if (L.time - c.since < 6 || (c.sent <= L.time && L.time - c.sent < 8)) continue; let best = null, bd = 1e9;
+    for (const b of NB.values()) { if (!b.alive || b.lift || b.act || b.tgt || (N.bomb && N.bomb.carrier === b.id) || (!isFfa() && t.team === b.team)) continue; const d = Math.hypot(b.pos.x - t.x, b.pos.z - t.z); if (d < bd) { bd = d; best = b; } }
+    if (best) { best.heard = { x: t.x, z: t.z }; best.heardT = L.time + 6; best.lastSeen = null; best.alertT = 0; best.path = null; c.sent = L.time; } }
+}
+function nbLiftCall(targets) {
+  for (const T of L.lifts) { const up = targets.filter((t) => upIn(T, t) && !NB.has(t.id)); if (!up.length) { T.upT = 0; continue; }
+    if (!T.upT) T.upT = L.time; if (L.time - T.upT < 4 || L.time < (T.nextBot || 0) || [...NB.values()].some((b) => b.alive && b.lift === T)) continue;
+    let best = null, bd = 1e9; for (const b of NB.values()) { if (!b.alive || b.lift || b.act || b.role === 'knife' || (N.bomb && N.bomb.carrier === b.id) || !up.some((t) => isFfa() || t.team !== b.team)) continue; const d = Math.hypot(b.pos.x + T.sg * 1.2, b.pos.z + T.sg * 8.5); if (d < bd) { bd = d; best = b; } }
+    if (best) { best.lift = T; best.lp = 0; best.liftT = L.time; T.nextBot = L.time + 7; } }
+}
+function nbRide(b, dt, targets) { // 0 walk to the door, 1 wait for the cabin, 2 step in, 3 go up, 4 fight in the room, 5 back to the door, 6 wait, 7 step in, 8 go down, 9 step out
+  const T = b.lift, sg = T.sg, open = (n) => T.doors[n].k > .6, next = (n) => { b.lp = n; b.liftT = L.time; }; b.speedNow = 0;
+  const go = (lx, lz, v) => { const dx = lx * sg - b.pos.x, dz = lz * sg - b.pos.z, d = Math.hypot(dx, dz); if (d < .05) return true; const k = Math.min(d, v * dt) / d; b.pos.x += dx * k; b.pos.z += dz * k; b.speedNow = v; if (!b.tgt) b.lookYaw = Math.atan2(-dx, -dz); return false; };
+  const foe = targets.find((t) => upIn(T, t) && t.id !== b.id && (isFfa() || t.team !== b.team)), outward = Math.atan2(-sg, 0);
+  if (b.lp < 2) { if (!foe || L.time - b.liftT > 25) { b.lift = null; return; } b.moveSpd = NB_SPEED;
+    if (b.lp === 0) { if (!nbWalkTo(b, -1.2 * sg, -8.5 * sg, dt, .6)) next(1); } else { b.lookYaw = Math.atan2(sg, 0); if (T.to !== 0) liftGo(T.i, 0, true); else if (open(0)) { b.hv = { x: 0, z: 0 }; b.path = null; next(2); } } return; }
+  if (b.lp === 2) { if (go(-3, -8.5, 3.2)) { liftGo(T.i, 1, true, true); next(3); } }
+  else if (b.lp === 3) { if (!b.tgt) b.lookYaw = outward; if (T.to !== 1) liftGo(T.i, 1, true, true); else if (open(1)) next(4); }
+  else if (b.lp === 4) { b.up = true; if (foe) b.liftT = L.time; else if (L.time - b.liftT > 3) return next(5); if (inShaft(T, b.pos.x, b.pos.z)) go(-1.2, -8.5, 3.2); else if (foe && !b.tgt && !inShaft(T, foe.x, foe.z)) go(clamp(foe.x * sg, -1.4, 1.4), clamp(foe.z * sg, -8.9, -4.1), 2.4); }
+  else if (b.lp === 5) { if (go(-1.2, -8.5, 2.4)) next(6); }
+  else if (b.lp === 6) { if (T.to !== 1) liftGo(T.i, 1, true); else if (open(1)) next(7); }
+  else if (b.lp === 7) { if (go(-3, -8.5, 3.2)) { b.up = false; liftGo(T.i, 0, true, true); next(8); } }
+  else if (b.lp === 8) { if (!b.tgt) b.lookYaw = outward; if (T.to !== 0) liftGo(T.i, 0, true, true); else if (open(0)) next(9); }
+  else if (go(-1.2, -8.5, 3.2)) { b.lift = null; b.lp = 0; b.path = null; b.hv = { x: 0, z: 0 }; b.simAcc = 0; }
+}
 function nbUpdate(dt) {
-  const frozen = bombOn() && N.round && (N.round.phase === 'buy' || N.round.phase === 'over'), targets = nbTargets();
+  const frozen = bombOn() && N.round && (N.round.phase === 'buy' || N.round.phase === 'over'), targets = nbTargets(); if (L.hf && !frozen) nbStairsCheck(targets); if (L.lifts && !frozen) nbLiftCall(targets);
   for (const b of NB.values()) {
     if (!b.alive) continue;
     const rp = N.players.get(b.id); if (!rp) { NB.delete(b.id); continue; }
     if (b.turn == null) { b.turn = 4.2; b.hv = { x: 0, z: 0 }; b.s = 1; b.lookYaw = b.yaw; b.contact = 0; }
-    b.team = rp.team; b.cmd = { x: 0, z: 0, s: 0 }; b.crouch = false; b.moveSpd = 0; b.pos.y = hAt(b.pos.x, b.pos.z); botEye.set(b.pos.x, (b.crouchPrev ? MOVE.eyeCrouch : 1.5) + b.pos.y, b.pos.z);
+    b.team = rp.team; b.cmd = { x: 0, z: 0, s: 0 }; b.crouch = false; b.moveSpd = 0; b.pos.y = b.lift && b.lp > 1 ? (inShaft(b.lift, b.pos.x, b.pos.z) ? b.lift.y : b.up ? LIFT.top : 0) : hAt(b.pos.x, b.pos.z); botEye.set(b.pos.x, (b.crouchPrev ? MOVE.eyeCrouch : 1.5) + b.pos.y, b.pos.z);
     const hp = rp.hp == null ? 100 : rp.hp;
     if (hp < b.lastHp && b.role !== 'knife' && !b.hide && !b.act && L.time > b.hideCd && (hp < 50 || Math.random() < .5) && !frozen) { // hit: break line of sight, crouch, peek later
       const t = b.tgt || targets.find((o) => o.id === rp.lastBy); const c = t && nbCover(b, t); if (c) { b.hide = { x: c.x, z: c.z, until: L.time + rnd(1.6, 3), give: L.time + 4 }; b.hideCd = L.time + 5; }
@@ -5236,6 +5270,10 @@ function nbUpdate(dt) {
         b.tgt = best; b.aimPt = vis.includes(1) ? 1 : vis.includes(2) ? 2 : 0; b.lastSeen = { x: best.x, z: best.z }; b.lastSeenT = L.time;
       } else if (!best) b.tgt = null;
     } else if (b.tgt) { const t = targets.find((o) => o.id === b.tgt.id); b.tgt = t || null; }
+    if (b.lift && b.lp > 1) { // on the lift or in the room on top: a scripted walk, the aim and the gun work as usual
+      if (b.tgt) { if (nbAim(b, dt) && L.time - b.seeT > (b.react || NB_REACT) && L.time >= b.nextFire && !frozen) { b.shotT = L.time; nbShoot(b); } } else b.aimF = null;
+      nbRide(b, dt, targets); b.yaw += clamp(angDiff(b.yaw, b.lookYaw), -b.turn * dt, b.turn * dt); b.speed = b.speedNow; b.crouchPrev = false; b.sendT -= dt; if (b.sendT <= 0) { b.sendT = .1; nbSend(b); } continue;
+    }
     if (b.act && ((!b.actOk && L.time - b.actT > .8) || (b.tgt && L.time - b.seeT > (b.react || NB_REACT)))) { // refused by the room, or a foe showed up: stop and fight
       if (b.actOk) mpSend({ t: 'act', bot: b.id, a: 'stop' }); b.act = ''; b.actRetry = L.time + 1;
     }
@@ -5265,7 +5303,7 @@ function nbUpdate(dt) {
         else { b.strafeT -= dt; if (b.strafeT <= 0) { b.strafeT = rnd(.5, 1.3); b.strafe = Math.random() < .5 ? -1 : 1; }
           const fx = Math.sin(b.aimF), fz = Math.cos(b.aimF), sx = fz * b.strafe, sz = -fx * b.strafe; if (walkAt(b.pos.x + sx * .6, b.pos.z + sz * .6)) b.cmd = { x: sx, z: sz, s: 1.8 }; else b.strafe = -b.strafe; }
       }
-    } else if (!frozen) nbObjective(b, dt);
+    } else if (!frozen) { if (b.lift) nbRide(b, dt, targets); else nbObjective(b, dt); }
     if (!b.tgt) b.aimF = null;
     if (frozen) b.cmd = { x: 0, z: 0, s: 0 };
     botBody(b, dt); b.speed = b.speedNow; b.crouchPrev = b.crouch; // the same fixed-step body as the player: acceleration, braking, walls, steps
@@ -5327,7 +5365,7 @@ function mpMsg(m) {
     case 's': if (rp) mpPush(rp, m.v); break;
     case 'f':
       if (rp && isHost() && !NB.has(rp.id) && m.a && m.w < 13) nbHear(m.a[0], m.a[2], rp.id);
-      if (rp && m.w === 16 && m.a[1] === 122) { if (m.a[0] === 0 || m.a[0] === 1) liftGo(m.a[0], m.a[2] ? 1 : 0, false); break; }
+      if (rp && m.w === 16 && m.a[1] === 122) { if (m.a[0] === 0 || m.a[0] === 1) liftGo(m.a[0], m.a[2] ? 1 : 0, false, !!m.b[0]); break; }
       if (rp && m.w === 16 && m.a[1] >= 119) { const pk = L.pickups.find((q) => q.special && Math.hypot(q.x - m.a[0], q.z - m.a[2]) < .6); if (pk) { if (m.a[1] < 120.5) { pk.taken = true; pk.mine = false; pk.holder = rp.id; pk.back = L.time + 90; if (pk.mesh) pk.mesh.visible = false; } else { pk.holder = 0; pk.back = Math.min(pk.back || 1e9, L.time + 20); } } break; }
       if (rp && m.w === 16 && m.a[1] >= 40) { flameJet(new V3(m.a[0], m.a[1] - 50, m.a[2]), new V3(m.b[0], m.b[1], m.b[2]), rp); break; }
       if (rp && m.w === 16) { sprayExt(new V3(m.a[0], m.a[1], m.a[2]), new V3(m.b[0], m.b[1], m.b[2]), false); break; }
