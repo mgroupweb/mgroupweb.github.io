@@ -776,7 +776,15 @@ const MP_HALF_WH = [
 '#.T..T..#..ssssss.',
 '#.......#.........',
 '##################'];
-const MP_HALF_PK = [ // 40 x 23: galleries on the second floor along both long walls, ^ = stairs, w = window onto the hall
+const MP_HALF_PK = [ // 40 x 39: a hall with second-floor galleries along both long walls (^ = stairs, w = window) and a big room behind the south one; 8 solid rows on top keep the hall and the bomb sites centred
+'####################',
+'####################',
+'####################',
+'####################',
+'####################',
+'####################',
+'####################',
+'####################',
 '####################',
 '#.......#.^^^^^.....',
 '#.T..T..#.^^^^^.....',
@@ -799,13 +807,21 @@ const MP_HALF_PK = [ // 40 x 23: galleries on the second floor along both long w
 '#.......#.^^^^^.....',
 '#.T..T..#.^^^^^.....',
 '#.......#.^^^^^.....',
+'#####..##.#####ww###',
+'#...................',
+'#..qq....o....cc....',
+'#..qq.............o.',
+'#..qq.....ll........',
+'#..qq....o..qqqq....',
+'#...........qqqq..a.',
+'#....c..............',
 '####################'];
 // online maps: one half is drawn, the other half is its mirror (T = QA spawn, U = Null Crew spawn).
 // site: bomb sites A/B of the defending half, x is mirrored for the other team (keep in sync with SITE_DEF in worker/strike-worker.js)
 const MP_MAPS = {
   office: { name: 'Офіс: два крила', theme: 'office', half: MP_HALF, site: { x: 5.5, A: -7, B: 6 } },
   warehouse: { name: 'Склад: стелажі', theme: 'warehouse', half: MP_HALF_WH, code: 'W', site: { x: 3.5, A: -6, B: 6 } },
-  parking: { name: 'Паркінг: колони', theme: 'parking', half: MP_HALF_PK, wallH: 6.2, mezz: true, code: 'P', site: { x: 4.5, A: -5, B: 5 } },
+  parking: { name: 'Паркінг: колони', theme: 'parking', half: MP_HALF_PK, wallH: 6.2, mezz: true, pad: 8, code: 'P', site: { x: 4.5, A: -5, B: 5 } },
   // campaign stages as online maps: drawn whole (not mirrored), T = QA / defenders base, U = Null Crew / attackers base,
   // site = fixed [x, z] of A and B (keep in sync with SITE_DEF in worker/strike-worker.js)
   openspace: { name: 'Open space (етап 1)', lv: 0, code: 'OS', fixed: [
@@ -985,30 +1001,30 @@ const MP_MAPS = {
 '#...qq.qq....qq.qq....qq.qq......T...T.#',
 '########################################'], site: { A: [16.5, -8.5], B: [-0.5, 4.5] } },
   showroom: { name: 'Автосалон Mgroup', theme: 'showroom', code: 'SH', fixed: [
-'##################################',
-'#.U..U......c........c......U..U.#',
-'#...........c........c...........#',
-'#.U..U..........ll..........U..U.#',
-'#..........................a.....#',
-'####..gggggg..######..gggggg..####',
-'#................................#',
-'#...qq.....qq........qq.....qq...#',
-'#...qq..o..qq...bb...qq..o..qq...#',
-'#...qq.....qq........qq.....qq...#',
-'#...qq.....qq...m....qq.....qq...#',
-'#................................#',
-'#.......ll.......o........ll.....#',
-'#................................#',
-'#...qq.....qq........qq.....qq...#',
-'#...qq..o..qq...cc...qq..o..qq...#',
-'#...qq.....qq........qq.....qq...#',
-'#...qq.....qq........qq.....qq...#',
-'#................................#',
-'####..gggggg..######..gggggg..####',
-'#.....a..........ll..............#',
-'#.T..T......c........c......T..T.#',
-'#.T..T......c........c......T..T.#',
-'##################################'], site: { A: [-11.5, -0.5], B: [11.5, -0.5] } },
+'####################################################',
+'##########.U..U......c........c......U..U.##########',
+'##########...........c........c...........##########',
+'##########.U..U..........ll..........U..U.##########',
+'##########..........................a.....##########',
+'#############..gggggg..######..gggggg..#############',
+'##########................................#........#',
+'##########...qq.....qq........qq.....qq......qq....#',
+'##########...qq..o..qq...bb...qq..o..qq...#..qq..c.#',
+'##########...qq.....qq........qq.....qq...g..qq..c.#',
+'##########...qq.....qq...m....qq.....qq...#..qq....#',
+'##########.........................................#',
+'##########.......ll.......o........ll..........o.m.#',
+'##########................................#..qq....#',
+'##########...qq.....qq........qq.....qq...g..qq..b.#',
+'##########...qq..o..qq...cc...qq..o..qq...#..qq..b.#',
+'##########...qq.....qq........qq.....qq......qq....#',
+'##########...qq.....qq........qq.....qq...#........#',
+'##########................................##########',
+'#############..gggggg..######..gggggg..#############',
+'##########.....a..........ll..............##########',
+'##########.T..T......c........c......T..T.##########',
+'##########.T..T......c........c......T..T.##########',
+'####################################################'], site: { A: [-11.5, -0.5], B: [11.5, -0.5] } },
   block: { name: 'Квартал', theme: 'city', code: 'BK', fresh: true, houses: true, fixed: [
 '####################################',
 '#......#.....U..U..U..U.....#......#',
@@ -1100,7 +1116,7 @@ const MP_MAP_IDS = Object.keys(MP_MAPS).filter((k) => !MP_MAPS[k].wip || /[?&]sh
 function mpLevel(id) {
   const m = MP_MAPS[id] || MP_MAPS.office;
   if (m.fixed) return { name: m.name, theme: m.theme || LEVELS[m.lv].theme, mode: 'mp', map: m.fixed, mesh: m.mesh, houses: m.houses };
-  return { name: m.name, theme: m.theme, mode: 'mp', wallH: m.wallH, mezz: m.mezz, map: m.half.map((r) => r + r.split('').reverse().join('').replace(/T/g, 'U')) };
+  return { name: m.name, theme: m.theme, mode: 'mp', wallH: m.wallH, mezz: m.mezz, pad: m.pad, map: m.half.map((r) => r + r.split('').reverse().join('').replace(/T/g, 'U')) };
 }
 const mpFixed = () => !!(MP_MAPS[N.map] && MP_MAPS[N.map].fixed);
 
@@ -3046,8 +3062,8 @@ function buildWindows(map, W, H, wallLow, frames) { // wall cells with a glazed 
     const e = ax ? [0, .05] : [.05, 0]; for (const y of [HOUSE.sill, HOUSE.top - .07]) frames.push({ minx: p.minx - e[0], maxx: p.maxx + e[0], minz: p.minz - e[1], maxz: p.maxz + e[1], y0: y, h: y + .07 });
     for (const sd of [0, 1]) frames.push(ax ? { minx: sd ? b.maxx - .07 : b.minx, maxx: sd ? b.maxx : b.minx + .07, minz: cz - .08, maxz: cz + .08, y0: HOUSE.sill, h: HOUSE.top } : { minx: cx - .08, maxx: cx + .08, minz: sd ? b.maxz - .07 : b.minz, maxz: sd ? b.maxz : b.minz + .07, y0: HOUSE.sill, h: HOUSE.top }); });
 }
-function buildMezz(map, W, H, mergeBoxes, crates, th) { // second floor galleries inside a hall (the floor is solid down to the ground)
-  const walls = [], frames = [], steps = [], floors = [], edges = [], rails = []; buildWindows(map, W, H, walls, frames);
+function buildMezz(map, W, HH, mergeBoxes, crates, th, pad) { // second floor galleries inside a hall (the floor is solid down to the ground)
+  const walls = [], frames = [], steps = [], floors = [], edges = [], rails = []; buildWindows(map, W, HH, walls, frames); const H = HH - 2 * pad; // the hall itself, centred on the map
   for (const mr of [0, 1]) {
     const z0 = mr ? H / 2 - 4 : 1 - H / 2, z1 = z0 + 3, add = (list, x0, x1, o) => { const q = Object.assign({ minx: Math.min(x0, x1), maxx: Math.max(x0, x1), minz: z0, maxz: z1, floor: true }, o); solids.push(q); list.push(q); return q; };
     for (const sg of [1, -1]) for (let k = 0; k < 10; k++) { const x0 = sg * (10 + k * .5 - W / 2), q = add(steps, x0, x0 + sg * .5, { h: HOUSE.rise * (k + 1), mat: 'concrete' }); edges.push({ minx: sg > 0 ? q.minx - .004 : q.maxx - .05, maxx: sg > 0 ? q.minx + .05 : q.maxx + .004, minz: z0, maxz: z1, y0: q.h - .05, h: q.h + .004 }); }
@@ -3060,7 +3076,7 @@ function buildMezz(map, W, H, mergeBoxes, crates, th) { // second floor gallerie
       put(walls, X(15, 16), zr(4, 5), { y0: 5.45, h: th.wallH, mat: 'wall' });
       for (const [x, z] of [[X(15, 16), zr(5.95, 6)], [X(15.95, 16), zr(5, 6)]]) { solids.push(Object.assign({}, x, z, { h: HOUSE.floor + .95, mat: 'thin', floor: true })); rails.push(Object.assign({}, x, z, { y0: HOUSE.floor + .9, h: HOUSE.floor + .95 }), Object.assign({}, x, z, { y0: HOUSE.floor + .45, h: HOUSE.floor + .48 })); }
       rails.push(Object.assign({}, X(15.95, 16), zr(5.95, 6), { y0: HOUSE.floor, h: HOUSE.floor + .95 })); }
-    for (const [c, rr] of [[18, 1], [W - 19, 1]]) { const r = mr ? H - 1 - rr : rr, x = c - W / 2 + .5, z = r - H / 2 + .5; L.walk[r * W + c] = 0; crates.push({ x, z, w: .96, h: 1, d: .96, rot: 0, y: HOUSE.floor }); solids.push({ minx: x - .48, maxx: x + .48, minz: z - .48, maxz: z + .48, h: HOUSE.floor + 1, mat: 'wood' }); } // cover by the back wall
+    for (const [c, rr] of [[18, 1], [W - 19, 1]]) { const r = mr ? H - 1 - rr : rr, x = c - W / 2 + .5, z = r - H / 2 + .5; L.walk[(r + pad) * W + c] = 0; crates.push({ x, z, w: .96, h: 1, d: .96, rot: 0, y: HOUSE.floor }); solids.push({ minx: x - .48, maxx: x + .48, minz: z - .48, maxz: z + .48, h: HOUSE.floor + 1, mat: 'wood' }); } // cover by the back wall
   }
   mergeBoxes(walls, surfMat(th.wall, th.wallTint), TEX_M[th.wall] || 2.5); mergeBoxes(steps, surfMat('concrete_wall_006', 0xc8c6c0, null), 2); mergeBoxes(floors, surfMat('painted_concrete_02', 0xb8bcc4, null), 2.5);
   mergeBoxes(rails, detMat('paint', 0xe8b020, { roughness: .45, metalness: .35 }), 1); mergeBoxes(frames, detMat('paint', 0x2c5aa8, { roughness: .45, metalness: .3 }), 1); mergeBoxes(edges, new THREE.MeshStandardMaterial({ color: 0xe8b020, roughness: .7 }), 1); // yellow step edges, as in a real car park
@@ -3106,8 +3122,8 @@ function buildLevel(idx) {
   if (MM) { L.hf = new Float32Array(W * H); MM.h.forEach((row, r) => row.split(',').forEach((v, c) => { if (v) L.hf[r * W + c] = parseInt(v, 36) / 20; })); }
   if (def.mezz) { // galleries: five stair cells up from a landing, then the second floor; the mirrored half climbs the other way
     L.hf = new Float32Array(W * H); L.stair = new Int8Array(W * H);
-    for (let r = 1; r < H - 1; r++) { if (r > 3 && r < H - 4) continue; for (let c = 10; c < W - 10; c++) { const i = r * W + c, k = Math.min(c, W - 1 - c); if (k < 15) { L.hf[i] = HOUSE.rise * 2 * (k - 9); L.stair[i] = c < W / 2 ? 1 : -1; } else L.hf[i] = HOUSE.floor; } }
-    for (const r of [5, H - 6]) for (let c = 10; c < W - 10; c++) { const k = Math.min(c, W - 1 - c), i = r * W + c; if (k < 15) { L.hf[i] = HOUSE.rise * 2 * (k - 9); L.stair[i] = c < W / 2 ? 1 : -1; } else if (k === 15) L.hf[i] = L.hf[(r === 5 ? 4 : H - 5) * W + c] = HOUSE.floor; } // open stairs in the hall, a landing and a doorway into the gallery
+    const pd = def.pad || 0; for (let r = pd + 1; r < H - pd - 1; r++) { if (r > pd + 3 && r < H - pd - 4) continue; for (let c = 10; c < W - 10; c++) { const i = r * W + c, k = Math.min(c, W - 1 - c); if (k < 15) { L.hf[i] = HOUSE.rise * 2 * (k - 9); L.stair[i] = c < W / 2 ? 1 : -1; } else L.hf[i] = HOUSE.floor; } }
+    for (const r of [pd + 5, H - pd - 6]) for (let c = 10; c < W - 10; c++) { const k = Math.min(c, W - 1 - c), i = r * W + c; if (k < 15) { L.hf[i] = HOUSE.rise * 2 * (k - 9); L.stair[i] = c < W / 2 ? 1 : -1; } else if (k === 15) L.hf[i] = L.hf[(r === pd + 5 ? r - 1 : r + 1) * W + c] = HOUSE.floor; } // open stairs in the hall, a landing and a doorway into the gallery
   }
   if (def.houses) { // corner houses: the door opens on a staircase, the second floor is a raised part of the height field, so bots, bodies and grenades use it like any other floor
     L.hf = new Float32Array(W * H); L.stair = new Int8Array(W * H);
@@ -3194,7 +3210,7 @@ function buildLevel(idx) {
   industrialProps(map, addSolid, th);
   // models
   const crates = [], crates2 = [], barrels = [], desks = [];
-  if (def.houses) buildHouses(map, W, H, mergeBoxes, crates); if (def.mezz) buildMezz(map, W, H, mergeBoxes, crates, th);
+  if (def.houses) buildHouses(map, W, H, mergeBoxes, crates); if (def.mezz) buildMezz(map, W, H, mergeBoxes, crates, th, def.pad || 0);
   rects(map, 'd').forEach((q) => { const b = addSolid(q.c, q.r, q.w, q.h, .78, .05); b.mat = 'wood'; const rot = q.h > q.w ? Math.PI / 2 : 0; const lw = Math.max(q.w, q.h), ld = Math.min(q.w, q.h); const n = Math.max(1, Math.round(lw / 1.6)); for (let k = 0; k < n; k++) { const t = (k + .5) / n - .5; desks.push({ x: (b.minx + b.maxx) / 2 + (rot ? 0 : t * lw), z: (b.minz + b.maxz) / 2 + (rot ? t * lw : 0), w: lw / n - .08, h: .78, d: ld - .1, rot }); } });
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const ch = map[r][c], x = wx(c), z = wz(r);
@@ -4602,7 +4618,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218u'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218v'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
