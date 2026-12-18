@@ -2496,7 +2496,9 @@ function scatterLoot(map, W, H, seed) { // weapons lying around the level, same 
   const R = seededRnd(seed), cells = [], mp = L.def.mode === 'mp', n = mp ? LOOT.length : Math.min(12, Math.max(6, Math.round(W * H / 75))); // online: every gun lies on the map
   for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) {
     if (map[r][c] !== '.') continue; let open = 0; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (map[r + dr][c + dc] === '.') open++;
-    if (open >= 8) cells.push([c - W / 2 + .5, r - H / 2 + .5]);
+    if (open < 8) continue; const x = c - W / 2 + .5, z = r - H / 2 + .5;
+    if (mp && N.mode === 'bomb') { const st = (MP_MAPS[N.map] || MP_MAPS.office).site, sites = Array.isArray(st.A) ? [st.A, st.B] : [[st.x, st.A], [st.x, st.B], [-st.x, st.A], [-st.x, st.B]]; if (sites.some((q) => Math.hypot(q[0] - x, q[1] - z) < SITE.r + 1.5)) continue; } // [E] on a bomb site is for the bomb, not for a gun
+    cells.push([x, z]);
   }
   const order = LOOT.slice(); for (let i = order.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [order[i], order[j]] = [order[j], order[i]]; } // every gun type gets a chance, not only the first n of the list
   if (!order.slice(0, n).includes('lmg')) order.splice(Math.min(n - 1, (R() * n) | 0), 0, 'lmg'); // the machine gun lies on every map
@@ -3139,7 +3141,7 @@ function buildLevel(idx) {
     const city = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), new THREE.MeshBasicMaterial({ map: WIN_TEX, fog: false })); city.userData.ownGeo = true; levelGroup.add(city);
   }
   // pickups
-  if (save.loot !== false && !(def.mode === 'mp' && N.mode === 'bomb')) scatterLoot(map, W, H, (idx + 1) * 7919 + (def.mode === 'mp' ? [...(N.room || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) : 0));
+  if (save.loot !== false) scatterLoot(map, W, H, (idx + 1) * 7919 + (def.mode === 'mp' ? [...(N.room || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) : 0));
   { const R = seededRnd((idx + 3) * 104729 + (def.mode === 'mp' ? [...(N.room || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 11) : 0)), cells = [];
     for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) if (map[r][c] === '.' && (map[r - 1][c] === '#' || map[r + 1][c] === '#' || map[r][c - 1] === '#' || map[r][c + 1] === '#')) cells.push([c - W / 2 + .5, r - H / 2 + .5]);
     const got = []; for (let k = 0; k < 300 && got.length < 3 && cells.length; k++) { const [x, z] = cells[(R() * cells.length) | 0]; if (got.some((p) => Math.hypot(p.x - x, p.z - z) < 8) || L.pickups.some((p) => Math.hypot(p.x - x, p.z - z) < 2)) continue; got.push({ x, z, type: 'ext' }); }
@@ -4517,7 +4519,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218r'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218s'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4643,6 +4645,7 @@ function roundMsg(m) {
   if (m.sp !== undefined) { // a new round: everybody alive again, back to the base
     BUY.open = false; buyRender();
     mpSpawnMe(m.sp, N.team, m.keep);
+    L.pickups.forEach((p) => { if (p.type !== 'gun' || p.special) return; p.taken = !!p.dropped; p.back = 0; p.mesh.visible = !p.taken; }); // the guns are back on their spots, dropped ones are gone
     if (!m.keep) { P.hasPrim = false; P.gren = { frag: 0, smoke: 0, flash: 0, ext: 0 }; setWeapon(1, true); updateAmmoHud(); }
     const atk = N.team === r.atk, half = r.n === 8, last = r.wins && (r.wins.q === 7 || r.wins.n === 7 || r.n === 15);
     voice(last ? 'final_round' : r.n <= 5 ? 'round_' + r.n : 'prepare');
