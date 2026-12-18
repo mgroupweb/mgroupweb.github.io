@@ -434,6 +434,7 @@ const kl=()=>{try{const k=navigator.keyboard;if(!k||!k.lock)return;if(on())k.loc
 <div id="rotate">Поверни телефон горизонтально, щоб грати</div>
 <div id="loading"><div class="ldbox"><div class="ldbrand"><img src="assets/img/mgroup-logo-white.svg" alt="Mgroup"><b>STRIKE</b></div><div class="ldsub">MGROUP SWAT проти MGROUP Terrorist</div><div class="ldbar"><i id="ldFill"></i></div><div class="ldrow"><span id="ldNow">Підготовка...</span><b id="ldPct">0%</b></div><ul id="ldGroups"></ul><div class="ldtip" id="ldTip"></div></div></div>
 
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
@@ -1216,22 +1217,22 @@ addEventListener('resize', resize); resize(); setGfx(save.gfx || (IS_TOUCH ? 'no
 const texLoader = new THREE.TextureLoader();
 const TEX = {};
 const TEXN = {}, TEXR = {};
-function loadTex(name) {
-  const one = (file, srgb, into) => new Promise((res) => texLoader.load('assets/tex/' + (IS_TOUCH ? '' : '2k/') + file + '.jpg', (t) => { // desktop: 2K sets with ambient occlusion baked into the colour; phones keep the light 512 px ones
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.encoding = THREE.sRGBEncoding;
-    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); into[name] = t; res();
-  }, undefined, () => { console.warn('texture missing', file); res(); }));
-  return ldTask('tex', LD_NAME[name] || name, () => Promise.all([one(name, true, TEX), one(name + '_nor', false, TEXN), one(name + '_rough', false, TEXR)]));
+const texFile = (file, srgb, into, name, dir) => new Promise((res) => texLoader.load('assets/tex/' + dir + file + '.webp', (t) => {
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.encoding = THREE.sRGBEncoding; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const ok = () => { into[name] = t; res(); }; t.image.decode ? t.image.decode().then(ok, ok) : ok(); // decoded off the main thread, so the swap never stalls a frame
+}, undefined, () => { console.warn('texture missing', file); res(); }));
+const texSet = (name, dir, A, B, C) => Promise.all([texFile(name, true, A, name, dir), texFile(name + '_nor', false, B, name, dir), texFile(name + '_rough', false, C, name, dir)]);
+function loadTex(name) { return ldTask('tex', LD_NAME[name] || name, () => texSet(name, '', TEX, TEXN, TEXR)); } // the light 512 px set (1 MB for all themes) starts the game
+// desktop: the 2K sets with baked ambient occlusion follow in the background, the surfaces of the current map first; materials already on screen swap over
+const TEX_MATS = {}, TEX_HI = {}; let hiBusy = false;
+function hiNext() {
+  if (IS_TOUCH || hiBusy || !READY) return; const all = Object.keys(TEX), name = Object.keys(TEX_MATS).find((n) => TEX_MATS[n].length && !TEX_HI[n]) || all.find((n) => !TEX_HI[n]); if (!name) return;
+  hiBusy = true; TEX_HI[name] = 1; const A = {}, B = {}, C = {};
+  texSet(name, '2k/', A, B, C).then(() => { if (A[name]) TEX[name] = A[name]; if (B[name]) TEXN[name] = B[name]; if (C[name]) TEXR[name] = C[name]; (TEX_MATS[name] || []).forEach((f) => f()); TEX_MATS[name] = []; hiBusy = false; setTimeout(hiNext, 60); });
 }
 // real world size of one texture tile in metres (Poly Haven 'dimensions'); walls and floors tile at that size
 const TEX_M = { dirty_carpet: 1.2, plastered_wall: 2.5, smooth_concrete_floor: 3, interior_tiles: 3, metal_plate: 3, corrugated_iron: 2.5, asphalt_02: 3,
   beige_wall_001: 3, white_stucco: 2, marble_01: 1.5, painted_concrete_02: 4, ribbed_block_wall: 1.9, tarred_gravel: 2.2, concrete_wall_006: 2, concrete_floor_worn_001: 3, corrugated_iron_03: 2, garage_floor: 1.9, concrete_wall_008: 2.7, rubber_tiles: 2, concrete_wall_004: 2 };
-const TEX_LATE = {}; // name -> [materials waiting for it]
-function texLate(name) { // theme sets load in the background after the start, phones get the 512 px versions
-  if (TEX[name] || TEX_LATE[name]) return; TEX_LATE[name] = [];
-  const one = (file, srgb, into) => new Promise((res) => texLoader.load('assets/tex/' + (IS_TOUCH ? '' : '2k/') + file + '.jpg', (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.encoding = THREE.sRGBEncoding; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); into[name] = t; res(); }, undefined, () => res()));
-  Promise.all([one(name, true, TEX), one(name + '_nor', false, TEXN), one(name + '_rough', false, TEXR)]).then(() => { (TEX_LATE[name] || []).forEach((f) => f()); TEX_LATE[name] = null; });
-}
 let FACADE = null; // city walls: brick, plaster and concrete panels; windows, doors, shutters and dirt are separate geometry (cityDressing)
 const cityStyle = (c, r, W, H) => { const side = c <= 9 || c >= W - 10; return r >= 12 && r <= H - 13 && (c <= 10 || c >= W - 11) ? 2 : side ? 0 : 1; };
 function facadeMat(style) {
@@ -1309,9 +1310,11 @@ function cityDressing(map, W, H, wallH) { // everything that sits on the house f
 function surfMat(name, color, rep, extra) { // PBR surface: colour, normal and roughness maps share one repeat
   const cl = (t) => { if (!t) return null; const c = t.clone(); c.needsUpdate = true; if (rep) c.repeat.set(rep[0], rep[1]); return c; };
   const m = new THREE.MeshStandardMaterial(Object.assign({ map: cl(TEX[name]), normalMap: cl(TEXN[name]), roughnessMap: cl(TEXR[name]), color, roughness: 1, metalness: 0, envMapIntensity: .35, normalScale: new THREE.Vector2(.9, .9) }, extra || {}));
-  if (!TEX[name]) { texLate(name); const keep = m.color.getHex(); if (TEX_LATE[name]) { m.color.setHex(0x8a8a8a).multiply(new THREE.Color(keep)); TEX_LATE[name].push(() => { m.map = cl(TEX[name]); m.normalMap = cl(TEXN[name]); m.roughnessMap = cl(TEXR[name]); m.color.setHex(keep); m.needsUpdate = true; }); } }
+  if (!TEX_HI[name] && !IS_TOUCH) (TEX_MATS[name] || (TEX_MATS[name] = [])).push(() => { for (const [k, src] of [['map', TEX], ['normalMap', TEXN], ['roughnessMap', TEXR]]) { const was = m[k]; m[k] = cl(src[name]); if (was) was.dispose(); } });
   return m;
 }
+let READY = false; const READY_Q = [];
+function whenReady(fn) { if (READY) return fn(); READY_Q.length = 0; READY_Q.push(fn); const el = $('#loading'); el.style.display = ''; ldRender(); } // a map was chosen before the models arrived: show the progress, then go on
 const LD = { tasks: [], groups: {}, order: ['tex', 'ppl', 'gun', 'prop', 'snd'] }, LD_G = { tex: 'Текстури поверхонь', ppl: 'Бійці та персонажі', gun: 'Зброя', prop: 'Меблі та предмети', snd: 'Звуки та озвучка' };
 const LD_NAME = { smooth_concrete_floor: 'бетонна підлога', interior_tiles: 'плитка', plastered_wall: 'штукатурка', metal_plate: 'металеві плити', corrugated_iron: 'профнастил', asphalt_02: 'асфальт', dirty_carpet: 'ковролін',
   sfw_W_glock: 'Glock 19 у руках', rb_ncop: 'боєць MGROUP Terrorist', rb_swat: 'боєць MGROUP SWAT', rb_mil01: 'боєць MGROUP Terrorist', rb_mil04: 'Kernel Panic', rb_pol01: 'боєць MGROUP SWAT', rb_biz01: 'оператор MGROUP Terrorist', rb_bizf01: 'Мія', suit: 'оператор у костюмі', woman: 'Мія (запасна модель)', fighter: 'боєць (запасна модель)',
@@ -2698,6 +2701,7 @@ function clearLevel() {
     scene.remove(levelGroup);
     levelGroup.traverse((o) => { if (o.isMesh || o.isInstancedMesh) { if (o.userData.ownGeo) o.geometry.dispose(); } });
   }
+  for (const k in TEX_MATS) TEX_MATS[k] = []; 
   levelGroup = new THREE.Group(); scene.add(levelGroup); solids.length = 0; if (L) { L.wins = []; L.panes = []; }
   for (const m of shards) m.visible = false;
   for (const s of sparks) s.visible = false; for (const d of decals) d.visible = false;
@@ -4589,6 +4593,7 @@ function arsThumb(key) {
 }
 const ARS_TYPE = { rifle: 'Автомат', pistol: 'Пістолет', revolver: 'Револьвер', smg: 'Пістолет-кулемет', shotgun: 'Дробовик', sniper: 'Снайперська гвинтівка', knife: 'Ближній бій', lmg: 'Ручний кулемет', m79: 'Гранатомет', flamer: 'Вогнемет', minigun: 'Кулемет Гатлінга' };
 function arsenalScreen(back) {
+  if (!READY) return whenReady(() => arsenalScreen(back));
   const keys = ['ak', 'glock', 'knife', ...LOOT, ...SPECIAL], data = (k) => k === 'knife' ? Object.assign({ id: 'knife' }, WEAPONS[2]) : GUNS[k];
   showOv(`<div class="eyebrow">Арсенал · ${keys.length} видів зброї</div><h2>Зброя Mgroup Strike</h2><p class="small">Автомат, пістолет і ніж видають на старті. Решту можна підібрати на карті або купити в режимі «Підрив».</p>
   <div class="ars">${keys.map((k) => `<button class="ac" data-k="${k}"><img alt="" src="${arsThumb(k)}"><b>${esc(data(k).name)}</b><span>${ARS_TYPE[k] || ARS_TYPE[GUN_ICON[k]] || ''}</span></button>`).join('')}</div>
@@ -4647,6 +4652,7 @@ function menu() {
   $('#aRules').onclick = () => mpRules(() => menu());
 }
 function briefing(i) {
+  if (!READY) return whenReady(() => briefing(i));
   audio(); state = 'brief'; const l = LEVELS[i];
   buildLevel(i);
   const modeTxt = { elim: 'Зачистка', defuse: 'Знешкодження бомби', rescue: 'Порятунок', hold: 'Утримання точки', final: 'Фінал' }[l.mode];
@@ -4763,7 +4769,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218z'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218za'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -5388,8 +5394,9 @@ const plural = (n, one, few, many) => { const m = n % 100, k = n % 10; return m 
 function mpRooms() { // public room list from the server (null when the server is older or unreachable)
   return fetch(NET_URL.replace(/^ws/, 'http') + '/rooms', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => d && Array.isArray(d.rooms) ? d : null).catch(() => null);
 }
-function quickRoom(n) { return 'PLAY' + n; } // quick play: everybody lands in the same rooms (the first player there picks mode and map), not one room per map and mode
+const quickRoom = (n) => 'MG' + ({ ffa: 'F', bomb: 'B' }[N.wantMode] || 'T') + String(Math.max(0, MP_MAP_IDS.indexOf(N.wantMap))).padStart(2, '0') + n; // quick play: one line of rooms per mode and map, so the chosen map is always the one that loads
 function mpConnect(room, quick) {
+  if (!READY) return whenReady(() => mpConnect(room, quick));
   mpClose();
   N.room = room; N.closing = false; N.full = false; N.quick = quick || 0; N.phase = 'play';
   const st = $('#mpStatus'); if (st) st.textContent = `Підключення до кімнати ${room}...`;
@@ -5520,7 +5527,7 @@ function mpScreen(room) {
   <div class="lbFoot"><button class="btn ghost" id="bBack">Назад</button><button class="btn ghost" id="bRules">Правила</button><button class="btn ghost" id="bNew">Нова кімната для друзів</button><button class="btn lbGo" id="bQuick">${room ? 'Увійти в ' + esc(room) : 'Грати'}</button></div>`);
   ov.classList.add('wide');
   const TIP = { team: '<b class="tq">MGROUP SWAT</b> проти <b class="tn">MGROUP Terrorist</b>. Перемагає команда, що першою набере 50 знешкоджень; бій до 15 хвилин, відродження через 3 с.', ffa: 'Усі проти всіх. Перемагає той, хто першим набере 30 знешкоджень; бій до 15 хвилин, відродження через 3 с.', bomb: 'Раунди без відродження й закупівля (клавіша B). <b class="tn">MGROUP Terrorist</b> закладають бомбу на A або B, <b class="tq">MGROUP SWAT</b> захищають; після 7 раундів зміна сторін, до 8 перемог.' };
-  $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpMap').value = MP_MAPS[save.map] ? save.map : 'office'; const selMap = () => ovBox.querySelectorAll('.mc').forEach((b) => b.classList.toggle('sel', b.dataset.k === $('#mpMap').value)); ovBox.querySelectorAll('.mc').forEach((b) => { b.onclick = () => { $('#mpMap').value = b.dataset.k; selMap(); }; }); selMap(); { const sc = ovBox.querySelector('.mc.sel'); if (sc) setTimeout(() => sc.scrollIntoView({ block: 'nearest', inline: 'center' }), 50); } $('#mpBots').value = String(save.bots || 0); $('#mpLoot').value = save.loot === false ? '0' : '1';
+  $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpMap').value = MP_MAPS[save.map] ? save.map : 'office'; const selMap = () => ovBox.querySelectorAll('.mc').forEach((b) => b.classList.toggle('sel', b.dataset.k === $('#mpMap').value)); ovBox.querySelectorAll('.mc').forEach((b) => { b.onclick = () => { $('#mpMap').value = b.dataset.k; selMap(); if (room) { room = ''; $('#mpRoom').value = ''; $('#bQuick').textContent = 'Грати'; } /* another map means another room, not the one from the link */ }; }); selMap(); { const sc = ovBox.querySelector('.mc.sel'); if (sc) setTimeout(() => sc.scrollIntoView({ block: 'nearest', inline: 'center' }), 50); } $('#mpBots').value = String(save.bots || 0); $('#mpLoot').value = save.loot === false ? '0' : '1';
   const syncMode = () => { const m = $('#mpMode').value; $('#mpTeam').disabled = m === 'ffa'; $('#modeTip').innerHTML = TIP[m] + ' Карту, режим і ботів задає той, хто відкриває кімнату.'; ovBox.querySelectorAll('.modeTabs button').forEach((b) => { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-selected', b.dataset.m === m); }); }; $('#mpMode').onchange = syncMode; ovBox.querySelectorAll('.modeTabs button').forEach((b) => { b.onclick = () => { $('#mpMode').value = b.dataset.m; syncMode(); }; }); syncMode();
   const read = () => { N.name = ($('#mpName').value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || nm; N.want = $('#mpTeam').value; N.wantMode = ['ffa', 'bomb'].includes($('#mpMode').value) ? $('#mpMode').value : 'team'; N.wantMap = MP_MAPS[$('#mpMap').value] ? $('#mpMap').value : 'office'; save.map = N.wantMap; N.wantBots = clamp(+$('#mpBots').value || 0, 0, 9); save.bots = N.wantBots; save.mode = N.wantMode; save.loot = $('#mpLoot').value === '1'; save.nick = N.name; save.team = N.want; persist(); audio(); };
   const code = () => ($('#mpRoom').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -5617,6 +5624,19 @@ window.__strike = {
     levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); state = 'pause'; updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
   }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, KP, KSW, KN, KNS, meleeAttack, get NB() { return NB; }, get vm() { return vm; }, get cam() { return camera; }, get scene() { return scene; }, get RV() { return { RIFLE_VM, PISTOL_VM, KNIFE_VM }; }
 };
+// animated arms packs: fetched one by one, but unpacked only between fights (menu, waiting to respawn), because a 5 MB pack costs a visible hitch
+async function warmPacks() {
+  const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (const k of Object.keys(SFW).filter((q) => !SF_ARMS[q])) { const c = SFW[k]; if (c.p || MODELS['sfw_' + c.f]) { sfwLoad(k); continue; }
+    try { await (await fetch('assets/models/sfw/' + c.f + '.glb')).arrayBuffer(); } catch (e) { continue; }
+    while (state === 'play' && P.alive && !c.p) await nap(600); await sfwLoad(k); await nap(50); }
+}
+// the second visit starts from disk: sw.js keeps every asset and asks the server about each one only once per release
+function swStart() {
+  if (!('serviceWorker' in navigator) || (/^(localhost|127\.)/.test(location.hostname) && !params.has('sw'))) return;
+  navigator.serviceWorker.register('sw.js?v=' + CLIENT_VER).then(() => navigator.serviceWorker.ready).then((reg) => setTimeout(() => reg.active && reg.active.postMessage({ keep: performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.includes('/strike/assets/')) }), 3000)).catch(() => {});
+}
+if (!AUTOTEST) { $('#loading').style.display = 'none'; if (/^[A-Za-z0-9]{3,8}$/.test(params.get('room') || '')) mpScreen(params.get('room').toUpperCase()); else menu(); } // the menu needs no models
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),
   ...[...new Set(Object.values(THEMES).flatMap((t) => [t.floor, t.wall]))].filter((n) => !['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].includes(n)).map(loadTex), // every theme's floor and wall load behind the loading screen, so no map starts flat
@@ -5655,12 +5675,11 @@ Promise.all([
   { const ak = MODELS.ak47.scene, c = new THREE.Box3().setFromObject(ak).getCenter(new V3()); // AK47 local (X barrel, Y up) -> the soldier's M4 mesh space (-Y barrel, Z up)
     AK_ALIGN.makeTranslation(.0005, .0045, -.034).multiply(new THREE.Matrix4().makeBasis(new V3(0, 1, 0), new V3(0, 0, 1), new V3(1, 0, 0))).multiply(new THREE.Matrix4().makeScale(.106, .106, .106)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)); }
   buildViewModels();
-  $('#loading').remove();
-  setTimeout(() => Object.keys(SFW).filter((k) => !SF_ARMS[k]).reduce((q, k) => q.then(() => sfwLoad(k)), Promise.resolve()), 4000); // warm every animated arms pack one by one, so a bought gun never shows a stand-in
+  READY = true; $('#loading').style.display = 'none'; READY_Q.splice(0).forEach((f) => f()); hiNext();
+  setTimeout(warmPacks, 2500);
+  swStart();
   requestAnimationFrame(frame);
   if (AUTOTEST) { const lv = Math.max(1, Math.min(LEVELS.length, +params.get('autotest') || 1)); briefing(lv - 1); setTimeout(start, 300); }
-  else if (/^[A-Za-z0-9]{3,8}$/.test(params.get('room') || '')) mpScreen(params.get('room').toUpperCase());
-  else menu();
 }).catch((e) => { console.error(e); $('#loading').textContent = 'Не вдалося завантажити гру. Онови сторінку.'; });
 })();
 </script>
