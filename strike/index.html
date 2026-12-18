@@ -1569,7 +1569,8 @@ function hAt(x, z) { // floor height of a mesh map cell (flat maps: 0)
   if (!L || !L.hf) return 0; const c = Math.floor(x + L.W / 2), r = Math.floor(z + L.H / 2); if (c < 0 || r < 0 || c >= L.W || r >= L.H) return 0; return L.hf[r * L.W + c];
 }
 const stepH = () => (L && L.hf ? .55 : .06); // mesh maps have kerbs, ramps and stairs: walk up small steps
-const wallTop = () => (L ? L.theme.wallH - .05 : 99); // anything as tall as the walls is a wall: never stood on, never jumped over (roof parapets are only 1.25 m)
+const wallTop = () => (L ? (L.theme.ceil ? L.theme.wallH - MOVE.eyeCrouch - .12 : L.theme.wallH - .05) : 99); // under a ceiling a top without room for a crouched body (vans in the garage) is a wall too
+// anything as tall as the walls is a wall: never stood on, never jumped over (roof parapets are only 1.25 m)
 function groundUnder(x, z, r, feet) {
   let g = 0; const wt = wallTop();
   for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (b.h > feet + stepH() || b.h <= g || b.h >= wt) continue; if (x > b.minx - r && x < b.maxx + r && z > b.minz - r && z < b.maxz + r) g = b.h; }
@@ -1590,6 +1591,21 @@ function hasLOS(a, b) {
     const cx = a.x + losDir.x * t - s.pos.x, cy = a.y + losDir.y * t, cz = a.z + losDir.z * t - s.pos.z; if (cx * cx + cz * cz < s.R * s.R && cy < 3) return false;
   }
   return true;
+}
+function bodyFree(x, z, r, feet) { // nothing solid inside the body circle (2 cm of slack)
+  const wt = wallTop(), q = (r - .02) * (r - .02);
+  for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (b.h <= feet + stepH() && b.h < wt) continue; const dx = x - clamp(x, b.minx, b.maxx), dz = z - clamp(z, b.minz, b.maxz); if (dx * dx + dz * dz < q) return false; }
+  return true;
+}
+function segClear(x0, z0, x1, z1, feet) { // the body centre did not cross a solid on the way
+  const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / .05); for (let i = 1; i < n; i++) if (!bodyFree(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, .04, feet)) return false; return true;
+}
+function keepInside(p, ox, oz, r, feet) { // safety net: never end a step inside a wall or on its other side
+  const was = bodyFree(ox, oz, r, feet), now = bodyFree(p.x, p.z, r, feet);
+  if (now && (!was || Math.hypot(p.x - ox, p.z - oz) < .3 || segClear(ox, oz, p.x, p.z, feet))) return;
+  if (was) { p.x = ox; p.z = oz; return; }
+  if (Math.abs(p.x - ox) + Math.abs(p.z - oz) > .02 && bodyFree(p.x, p.z, .1, feet)) return; // still being pushed out, the centre is in the open
+  const i = nearestWalk(p.x, p.z); if (i < 0) return; const c = cellCenter(i); p.x = c.x; p.z = c.z; // trapped: back to the nearest open floor
 }
 function pushOut(p, r, feet) { for (let k = 0; k < 3; k++) if (!pushOnce(p, r, feet)) break; }
 function pushOnce(p, r, feet) {
@@ -3986,6 +4002,7 @@ function updatePlayer(dt) {
   const tuck = !P.onGround && P.crouch && P.alive ? TUCK : 0; // legs pulled up in the air: obstacles below the tucked feet do not block
   bodyBlock(P.pos, P.pos.y + tuck); pushOut(P.pos, .34, P.pos.y + tuck);
   P.pos.x = clamp(P.pos.x, -L.W / 2 + .4, L.W / 2 - .4); P.pos.z = clamp(P.pos.z, -L.H / 2 + .4, L.H / 2 - .4); // hard map bounds: whatever happens, never outside
+  if (P.alive) keepInside(P.pos, ox, oz, .34, P.pos.y + tuck);
   if (dt > 0) { if (Math.abs(P.pos.x - tx) > 1e-4) hv.x = (P.pos.x - ox) / dt; if (Math.abs(P.pos.z - tz) > 1e-4) hv.z = (P.pos.z - oz) / dt; }
   // vertical: gravity, landing on props, head against the ceiling
   const prevY = P.pos.y; P.vy -= GRAVITY * dt; P.pos.y += P.vy * dt;
@@ -4497,7 +4514,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218p'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218q'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
