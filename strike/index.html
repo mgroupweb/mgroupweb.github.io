@@ -2935,12 +2935,12 @@ const BROKEN_TEX = canvasTex(256, 256, (g, w, h) => { // what is left in the fra
 const EXIT_TEX = canvasTex(128, 48, (g, w, h) => { g.fillStyle = '#0f8a3c'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText('EXIT', w / 2 + 12, 34); g.fillRect(10, 14, 14, 20); g.fillStyle = '#0f8a3c'; g.fillRect(14, 18, 6, 12); });
 // warehouse racking, parking pillars and cars (all collision boxes come from the map letters)
 const STRIPE_TEX = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#1c1d22'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2c230'; for (let i = -2; i < 4; i++) { g.beginPath(); g.moveTo(i * 32, h); g.lineTo(i * 32 + 16, h); g.lineTo(i * 32 + 16 + h, 0); g.lineTo(i * 32 + h, 0); g.fill(); } });
-const SPORT = ['goblin', 'p72', 'p930', 'rx7', 'saba'], SPORT_LEN = 4.2, SPORT_H = 1.15; let SPORT_P = null; // showroom sports cars (Sketchfab, CC-BY, see assets/CREDITS.md): loaded only when a showroom map opens
+const SPORT = ['goblin', 'p72', 'p930', 'rx7', 'saba'], SPORT_LEN = 4.2, SPORT_H = 1.15; let SPORT_P = null; // showroom sports cars (Sketchfab, CC-BY, see assets/CREDITS.md): loaded only when a map with parked cars opens
 function sportLoad() { return SPORT_P || (SPORT_P = Promise.all(SPORT.map((k) => new Promise((res) => gltfLoader.load('assets/models/cars/' + k + '.glb', (g) => { MODELS['car_' + k] = g; res(); }, null, () => res()))))); }
 function sportCars(list) { const lg = levelGroup; // list of {x, z, rot, i}
   sportLoad().then(() => { if (levelGroup !== lg) return;
     SPORT.forEach((k, n) => { const key = 'car_' + k, at = list.filter((q) => q.i % SPORT.length === n); if (!MODELS[key] || !at.length) return;
-      const d = dimsBy(key, 'z', SPORT_LEN); prepModel(key).parts.forEach((q) => { q.mat.side = THREE.DoubleSide; q.mat.envMapIntensity = /paint|body|chrome|rim/.test(q.mat.name) ? 1.2 : .8; }); instances(key, at.map((q) => Object.assign({ y: .06 }, q, d))); });
+      prepModel(key).parts.forEach((q) => { q.mat.side = THREE.DoubleSide; q.mat.envMapIntensity = /paint|body|chrome|rim/.test(q.mat.name) ? 1.2 : .8; }); instances(key, at.map((q) => Object.assign({}, q, dimsBy(key, 'z', q.len)))); });
     renderer.shadowMap.needsUpdate = true; });
 }
 let STAND_MAT = null;
@@ -3010,9 +3010,10 @@ function industrialProps(map, addSolid, th) {
     const van = Math.max(q.w, q.h) >= 5, b = addSolid(q.c, q.r, q.w, q.h, van ? 2.2 : 1.5, .12); b.mat = 'car'; const w = b.maxx - b.minx, d = b.maxz - b.minz, cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2, alongX = w >= d, len = Math.max(w, d), wid = Math.min(w, d);
     const P2 = (a, o) => alongX ? [cx + a, cz + o] : [cx + o, cz + a], B = (key, l, h, ww, a, y, o) => { const [x, z] = P2(a, o); box(key, alongX ? l : ww, h, alongX ? ww : l, x, y, z); };
     const paint = van ? 'carW' : paints[(i * 7 + q.c) % paints.length];
-    if (!van && th.carCols) { b.h = SPORT_H; sport.push({ x: cx, z: cz, rot: (alongX ? Math.PI / 2 : 0) + (R() < .5 ? Math.PI : 0), i }); showroomStand(cx, cz, len, i); return; } // showroom: a sports car on a turntable
-    if (!van && MODELS.ccar) { // real car under a dust cover, tinted per bay
-      cars.push({ x: cx, z: cz, w: wid * 1.02, h: 1.4 * (len / 4.38), d: len * 1.05, rot: (alongX ? Math.PI / 2 : 0) + (R() < .5 ? Math.PI : 0), col: COVERS[(i * 5 + q.c) % COVERS.length], colK: 1.9 });
+    const sporty = !van && (th.carCols || i % 4 === 0 || i % 4 === 3); // half of the parked cars are sports cars, evenly for both sides of a mirrored map; in the showroom all of them; the choice is the same for everyone in a room
+    if (sporty) { b.h = SPORT_H; sport.push({ x: cx, z: cz, y: th.carCols ? .06 : 0, len: Math.min(SPORT_LEN, len + .45), rot: (alongX ? Math.PI / 2 : 0) + (R() < .5 ? Math.PI : 0), i: th.carCols ? i : (i >> 1) + map[0].length }); if (th.carCols) { showroomStand(cx, cz, len, i); return; } }
+    if (!van && (sporty || MODELS.ccar)) { // real car under a dust cover, tinted per bay
+      if (!sporty) cars.push({ x: cx, z: cz, w: wid * 1.02, h: 1.4 * (len / 4.38), d: len * 1.05, rot: (alongX ? Math.PI / 2 : 0) + (R() < .5 ? Math.PI : 0), col: COVERS[(i * 5 + q.c) % COVERS.length], colK: 1.9 });
       for (const o of [-wid / 2 - .35, wid / 2 + .35]) { const [x, z] = P2(0, o); const g = new THREE.PlaneGeometry(alongX ? len + .6 : .08, alongX ? .08 : len + .6); g.rotateX(-Math.PI / 2); g.translate(x, .012, z); put('line', g); }
       return;
     }
@@ -4706,7 +4707,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218x'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218y'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
