@@ -776,34 +776,36 @@ const MP_HALF_WH = [
 '#.T..T..#..ssssss.',
 '#.......#.........',
 '##################'];
-const MP_HALF_PK = [
-'##################',
-'#.......#..qq.qq..',
-'#.T..T..#..qq.qq..',
-'#.......#..qq.qq..',
-'#..........qq.qq..',
-'#.....o.....qq....',
-'###..####...qq....',
-'#.........o.qq.o..',
-'#..qq.......qq....',
-'#..qq.......qq....',
-'#..qq......b...a..',
-'#..qq.......qq....',
-'#.........o.qq.o..',
-'#...........qq....',
-'###..####...qq....',
-'#.....o.....qq....',
-'#..........qq.qq..',
-'#.......#..qq.qq..',
-'#.T..T..#..qq.qq..',
-'#.......#..qq.qq..',
-'##################'];
+const MP_HALF_PK = [ // 40 x 23: galleries on the second floor along both long walls, ^ = stairs, w = window onto the hall
+'####################',
+'#.......#.^^^^^.....',
+'#.T..T..#.^^^^^.....',
+'#.......#.^^^^^.....',
+'#.........#####.#ww#',
+'#.....o...^^^^^.....',
+'#............qq.....',
+'###..#####...qq..o..',
+'#............qq.....',
+'#..qq........qq..qq.',
+'#..qq......o.....qq.',
+'#..qq......b...a.qq.',
+'#..qq......o.....qq.',
+'#..qq........qq..qq.',
+'#............qq.....',
+'###..#####...qq..o..',
+'#............qq.....',
+'#.....o...^^^^^.....',
+'#.........#####.#ww#',
+'#.......#.^^^^^.....',
+'#.T..T..#.^^^^^.....',
+'#.......#.^^^^^.....',
+'####################'];
 // online maps: one half is drawn, the other half is its mirror (T = QA spawn, U = Null Crew spawn).
 // site: bomb sites A/B of the defending half, x is mirrored for the other team (keep in sync with SITE_DEF in worker/strike-worker.js)
 const MP_MAPS = {
   office: { name: 'Офіс: два крила', theme: 'office', half: MP_HALF, site: { x: 5.5, A: -7, B: 6 } },
   warehouse: { name: 'Склад: стелажі', theme: 'warehouse', half: MP_HALF_WH, code: 'W', site: { x: 3.5, A: -6, B: 6 } },
-  parking: { name: 'Паркінг: колони', theme: 'parking', half: MP_HALF_PK, code: 'P', site: { x: 4.5, A: -5, B: 5 } },
+  parking: { name: 'Паркінг: колони', theme: 'parking', half: MP_HALF_PK, wallH: 6.2, mezz: true, code: 'P', site: { x: 4.5, A: -5, B: 5 } },
   // campaign stages as online maps: drawn whole (not mirrored), T = QA / defenders base, U = Null Crew / attackers base,
   // site = fixed [x, z] of A and B (keep in sync with SITE_DEF in worker/strike-worker.js)
   openspace: { name: 'Open space (етап 1)', lv: 0, code: 'OS', fixed: [
@@ -1098,7 +1100,7 @@ const MP_MAP_IDS = Object.keys(MP_MAPS).filter((k) => !MP_MAPS[k].wip || /[?&]sh
 function mpLevel(id) {
   const m = MP_MAPS[id] || MP_MAPS.office;
   if (m.fixed) return { name: m.name, theme: m.theme || LEVELS[m.lv].theme, mode: 'mp', map: m.fixed, mesh: m.mesh, houses: m.houses };
-  return { name: m.name, theme: m.theme, mode: 'mp', map: m.half.map((r) => r + r.split('').reverse().join('').replace(/T/g, 'U')) };
+  return { name: m.name, theme: m.theme, mode: 'mp', wallH: m.wallH, mezz: m.mezz, map: m.half.map((r) => r + r.split('').reverse().join('').replace(/T/g, 'U')) };
 }
 const mpFixed = () => !!(MP_MAPS[N.map] && MP_MAPS[N.map].fixed);
 
@@ -3014,6 +3016,7 @@ function decorInterior(map, W, H, wx, wz, th, def) {
       for (let t = 0; t < 4; t++) { const list = spots.filter((p) => p.t === t); if (!list.length) continue; const g2 = geo.clone(), u2 = g2.attributes.uv; for (let i = 0; i < u2.count; i++) u2.setXY(i, (t % 2) * .5 + uv.getX(i) * .5, (t < 2 ? .5 : 0) + uv.getY(i) * .5);
         const im = new THREE.InstancedMesh(g2, new THREE.MeshBasicMaterial({ map: GRIME_TEX, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, opacity: def.theme === 'lobby' ? .45 : .85 }), list.length);
         list.forEach((p, i) => { tmpM.compose(tmpV.set(p.x, .003, p.z), tmpQ.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, p.a)), new V3(p.s, p.s, 1)); im.setMatrixAt(i, tmpM); }); im.renderOrder = 1; levelGroup.add(im); } } }
+  if (def.mezz) lintels.forEach((q) => solids.push({ minx: q.x - q.w / 2, maxx: q.x + q.w / 2, minz: q.z - q.d / 2, maxz: q.z + q.d / 2, y0: q.y, h: wallH, mat: 'wall' })); // a tall hall: the wall over a door stops bullets
   boxes(lintels, surfMat(th.wall, th.wallTint), true); // same wall texture over the doors
   boxes(jambs, def.theme === 'office' || def.theme === 'lobby' ? detMat('wood', 0xa88c78, { roughness: .5 }) : detMat('paint', 0x5a606a, { roughness: .5, metalness: .3 }), true);
   boxes(frames, detMat('brushed', 0x5a5f68, { roughness: .35, metalness: .75 }));
@@ -3034,14 +3037,37 @@ function decorInterior(map, W, H, wx, wz, th, def) {
     ext.forEach((e, i) => { tmpM.makeTranslation(e.x, .24, e.z); body.setMatrixAt(i, tmpM); tmpM.makeTranslation(e.x, .53, e.z); head.setMatrixAt(i, tmpM); }); body.castShadow = true; levelGroup.add(body); levelGroup.add(head); }
 }
 const HOUSE = { rise: .28, floor: 3.08, sill: 3.98, top: 5.7, roof: 6.2, corners: [[0, 0], [1, 0], [0, 1], [1, 1]] }; // metres; corners: mirrored columns, mirrored rows
-function buildHouses(map, W, H, mergeBoxes, crates) {
-  const wallLow = [], steps = [], floors = [], roofs = [], rails = [], lining = [], frames = [], lamps = [], signs = [], gm = new THREE.MeshStandardMaterial({ color: 0xbfe2ff, transparent: true, opacity: .34, roughness: .04, metalness: .5, depthWrite: false });
+function buildWindows(map, W, H, wallLow, frames) { // wall cells with a glazed opening on the second floor
+  const gm = new THREE.MeshStandardMaterial({ color: 0xbfe2ff, transparent: true, opacity: .34, roughness: .04, metalness: .5, depthWrite: false });
   rects(map, 'w').forEach((q) => { const b = { minx: q.c - W / 2, maxx: q.c + q.w - W / 2, minz: q.r - H / 2, maxz: q.r + q.h - H / 2 }, low = Object.assign({}, b, { h: HOUSE.sill, mat: 'wall' }), up = Object.assign({}, b, { y0: HOUSE.top, h: L.theme.wallH, mat: 'wall' });
     solids.push(low, up); wallLow.push(low, up);
     const ax = q.w > q.h, cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2, p = { minx: ax ? b.minx : cx - .03, maxx: ax ? b.maxx : cx + .03, minz: ax ? cz - .03 : b.minz, maxz: ax ? cz + .03 : b.maxz, y0: HOUSE.sill, h: HOUSE.top, glass: true };
     const m = new THREE.Mesh(new THREE.BoxGeometry(p.maxx - p.minx, p.h - p.y0, p.maxz - p.minz), gm); m.position.set(cx, (p.y0 + p.h) / 2, cz); m.userData.ownGeo = true; m.renderOrder = 1; levelGroup.add(m); p.mesh = m; solids.push(p); L.panes.push(p);
     const e = ax ? [0, .05] : [.05, 0]; for (const y of [HOUSE.sill, HOUSE.top - .07]) frames.push({ minx: p.minx - e[0], maxx: p.maxx + e[0], minz: p.minz - e[1], maxz: p.maxz + e[1], y0: y, h: y + .07 });
     for (const sd of [0, 1]) frames.push(ax ? { minx: sd ? b.maxx - .07 : b.minx, maxx: sd ? b.maxx : b.minx + .07, minz: cz - .08, maxz: cz + .08, y0: HOUSE.sill, h: HOUSE.top } : { minx: cx - .08, maxx: cx + .08, minz: sd ? b.maxz - .07 : b.minz, maxz: sd ? b.maxz : b.minz + .07, y0: HOUSE.sill, h: HOUSE.top }); });
+}
+function buildMezz(map, W, H, mergeBoxes, crates, th) { // second floor galleries inside a hall (the floor is solid down to the ground)
+  const walls = [], frames = [], steps = [], floors = [], edges = [], rails = []; buildWindows(map, W, H, walls, frames);
+  for (const mr of [0, 1]) {
+    const z0 = mr ? H / 2 - 4 : 1 - H / 2, z1 = z0 + 3, add = (list, x0, x1, o) => { const q = Object.assign({ minx: Math.min(x0, x1), maxx: Math.max(x0, x1), minz: z0, maxz: z1, floor: true }, o); solids.push(q); list.push(q); return q; };
+    for (const sg of [1, -1]) for (let k = 0; k < 10; k++) { const x0 = sg * (10 + k * .5 - W / 2), q = add(steps, x0, x0 + sg * .5, { h: HOUSE.rise * (k + 1), mat: 'concrete' }); edges.push({ minx: sg > 0 ? q.minx - .004 : q.maxx - .05, maxx: sg > 0 ? q.minx + .05 : q.maxx + .004, minz: z0, maxz: z1, y0: q.h - .05, h: q.h + .004 }); }
+    add(floors, 15 - W / 2, W / 2 - 15, { h: HOUSE.floor, mat: 'concrete' });
+    const zr = (a, b) => (mr ? { minz: H / 2 - b, maxz: H / 2 - a } : { minz: a - H / 2, maxz: b - H / 2 }); // rows from this wall
+    for (const sg of [1, -1]) { const X = (a, b) => ({ minx: Math.min(sg * (a - W / 2), sg * (b - W / 2)), maxx: Math.max(sg * (a - W / 2), sg * (b - W / 2)) }), put = (list, x, z, o) => { const q = Object.assign({}, x, z, o); solids.push(q); list.push(q); return q; };
+      for (let k = 0; k < 10; k++) { const a = 10 + k * .5, h = HOUSE.rise * (k + 1); put(steps, X(a, a + .5), zr(5, 6), { h, mat: 'concrete', floor: true }); edges.push(Object.assign({}, X(a - .004, a + .05), zr(5, 6), { y0: h - .05, h: h + .004 }));
+        solids.push(Object.assign({}, X(a, a + .5), zr(5.95, 6), { h: h + .9, mat: 'thin', floor: true })); rails.push(Object.assign({}, X(a + .23, a + .27), zr(5.95, 5.99), { y0: h, h: h + .9 })); if (k < 9) rails.push(Object.assign({}, X(a + .23, a + .77), zr(5.945, 5.995), { y0: h + .9, h: h + .95 }), Object.assign({}, X(a + .74, a + .77), zr(5.945, 5.995), { y0: h + .9, h: h + .95 + HOUSE.rise })); }
+      put(floors, X(15, 16), zr(4, 6), { h: HOUSE.floor, mat: 'concrete', floor: true });
+      put(walls, X(15, 16), zr(4, 5), { y0: 5.45, h: th.wallH, mat: 'wall' });
+      for (const [x, z] of [[X(15, 16), zr(5.95, 6)], [X(15.95, 16), zr(5, 6)]]) { solids.push(Object.assign({}, x, z, { h: HOUSE.floor + .95, mat: 'thin', floor: true })); rails.push(Object.assign({}, x, z, { y0: HOUSE.floor + .9, h: HOUSE.floor + .95 }), Object.assign({}, x, z, { y0: HOUSE.floor + .45, h: HOUSE.floor + .48 })); }
+      rails.push(Object.assign({}, X(15.95, 16), zr(5.95, 6), { y0: HOUSE.floor, h: HOUSE.floor + .95 })); }
+    for (const [c, rr] of [[18, 1], [W - 19, 1]]) { const r = mr ? H - 1 - rr : rr, x = c - W / 2 + .5, z = r - H / 2 + .5; L.walk[r * W + c] = 0; crates.push({ x, z, w: .96, h: 1, d: .96, rot: 0, y: HOUSE.floor }); solids.push({ minx: x - .48, maxx: x + .48, minz: z - .48, maxz: z + .48, h: HOUSE.floor + 1, mat: 'wood' }); } // cover by the back wall
+  }
+  mergeBoxes(walls, surfMat(th.wall, th.wallTint), TEX_M[th.wall] || 2.5); mergeBoxes(steps, surfMat('concrete_wall_006', 0xc8c6c0, null), 2); mergeBoxes(floors, surfMat('painted_concrete_02', 0xb8bcc4, null), 2.5);
+  mergeBoxes(rails, detMat('paint', 0xe8b020, { roughness: .45, metalness: .35 }), 1); mergeBoxes(frames, detMat('paint', 0x2c5aa8, { roughness: .45, metalness: .3 }), 1); mergeBoxes(edges, new THREE.MeshStandardMaterial({ color: 0xe8b020, roughness: .7 }), 1); // yellow step edges, as in a real car park
+}
+function buildHouses(map, W, H, mergeBoxes, crates) {
+  const wallLow = [], steps = [], floors = [], roofs = [], rails = [], lining = [], frames = [], lamps = [], signs = [];
+  buildWindows(map, W, H, wallLow, frames);
   for (const [mc, mr] of HOUSE.corners) {
     const X = (x) => (mc ? W - x : x) - W / 2, Z = (z) => (mr ? H - z : z) - H / 2;
     const box = (x0, x1, z0, z1, o) => Object.assign({ minx: Math.min(X(x0), X(x1)), maxx: Math.max(X(x0), X(x1)), minz: Math.min(Z(z0), Z(z1)), maxz: Math.max(Z(z0), Z(z1)) }, o);
@@ -3070,7 +3096,7 @@ function buildLevel(idx) {
   clearLevel();
   const def = typeof idx === 'object' ? idx : LEVELS[idx];
   if (typeof idx === 'object') idx = -1;
-  const map = def.map, H = map.length, W = map[0].length, th = THEMES[def.theme];
+  const map = def.map, H = map.length, W = map[0].length, th = def.wallH ? Object.assign({}, THEMES[def.theme], { wallH: def.wallH }) : THEMES[def.theme];
   map.forEach((row, i) => { if (row.length !== W) console.warn('map row width', idx, i, row.length); });
   L = { idx, def, theme: th, W, H, wins: [], panes: [], walk: new Uint8Array(W * H), gScore: new Float32Array(W * H), came: new Int32Array(W * H), closed: new Uint8Array(W * H),
     money: 1500, bots: [], bombs: [], pickups: [], nades: [], smokes: [], booms: [], spawns: [], hostage: null, extract: null, zone: null, time: 0, timer: def.timer || 0, kills: 0, shots: 0, hits: 0, heads: 0, holdT: 0, waveT: 3, done: false, failed: false, boss: null, defuseP: 0, totalBots: 0 };
@@ -3078,6 +3104,11 @@ function buildLevel(idx) {
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) L.walk[r * W + c] = SOLID[map[r][c]] ? 0 : 1;
   const MM = def.mesh && window.MESH_MAPS && MESH_MAPS[def.mesh];
   if (MM) { L.hf = new Float32Array(W * H); MM.h.forEach((row, r) => row.split(',').forEach((v, c) => { if (v) L.hf[r * W + c] = parseInt(v, 36) / 20; })); }
+  if (def.mezz) { // galleries: five stair cells up from a landing, then the second floor; the mirrored half climbs the other way
+    L.hf = new Float32Array(W * H); L.stair = new Int8Array(W * H);
+    for (let r = 1; r < H - 1; r++) { if (r > 3 && r < H - 4) continue; for (let c = 10; c < W - 10; c++) { const i = r * W + c, k = Math.min(c, W - 1 - c); if (k < 15) { L.hf[i] = HOUSE.rise * 2 * (k - 9); L.stair[i] = c < W / 2 ? 1 : -1; } else L.hf[i] = HOUSE.floor; } }
+    for (const r of [5, H - 6]) for (let c = 10; c < W - 10; c++) { const k = Math.min(c, W - 1 - c), i = r * W + c; if (k < 15) { L.hf[i] = HOUSE.rise * 2 * (k - 9); L.stair[i] = c < W / 2 ? 1 : -1; } else if (k === 15) L.hf[i] = L.hf[(r === 5 ? 4 : H - 5) * W + c] = HOUSE.floor; } // open stairs in the hall, a landing and a doorway into the gallery
+  }
   if (def.houses) { // corner houses: the door opens on a staircase, the second floor is a raised part of the height field, so bots, bodies and grenades use it like any other floor
     L.hf = new Float32Array(W * H); L.stair = new Int8Array(W * H);
     for (const [mc, mr] of HOUSE.corners) for (let r = 1; r < 9; r++) for (let c = 1; c < 7; c++) { const i = (mr ? H - 1 - r : r) * W + (mc ? W - 1 - c : c); if (SOLID[map[(i / W) | 0][i % W]]) continue;
@@ -3155,7 +3186,7 @@ function buildLevel(idx) {
       const fr = []; gl.forEach((b) => { [0, 1.05, th.wallH - .06].forEach((y) => fr.push({ minx: b.minx - .02, maxx: b.maxx + .02, minz: b.minz - .02, maxz: b.maxz + .02, h: .06, y })); });
       const geos = fr.map((b) => { const g = new THREE.BoxGeometry(b.maxx - b.minx, b.h, b.maxz - b.minz); g.translate((b.minx + b.maxx) / 2, b.y + b.h / 2, (b.minz + b.maxz) / 2); return g; });
       const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: .35, metalness: .8 })); m.userData.ownGeo = true; levelGroup.add(m); geos.forEach((g) => g.dispose()); } }
-  if (th.ceil) decorInterior(map, W, H, wx, wz, th, def);
+  if (th.ceil) decorInterior(def.mezz ? map.map((row, r) => [...row].map((ch, c) => (L.hf[r * W + c] ? 'q' : ch)).join('')) : map, W, H, wx, wz, th, def); // no skirting or door frames inside the raised floor
   mergeBoxes(rects(map, 'l').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, 1.1, .1); b.mat = 'thin'; return b; }), (['parking', 'warehouse', 'roof'].includes(def.theme) ? surfMat('concrete_wall_006', 0xc8c6c0, null) : new THREE.MeshStandardMaterial({ map: metalT, color: 0x9aa6c0, roughness: .55, metalness: .25 })), 1.5); // low cover: concrete barriers outside and in garages, painted steel counters inside
   { const vr = rects(map, 'v'), vb = vr.map((q) => addSolid(q.c, q.r, q.w, q.h, 1.6, .05));
     if (def.theme === 'roof') roofDressing(vb, map, W, H, wx, wz, th); // rooftop air handlers, railing and deck lights
@@ -3163,7 +3194,7 @@ function buildLevel(idx) {
   industrialProps(map, addSolid, th);
   // models
   const crates = [], crates2 = [], barrels = [], desks = [];
-  if (def.houses) buildHouses(map, W, H, mergeBoxes, crates);
+  if (def.houses) buildHouses(map, W, H, mergeBoxes, crates); if (def.mezz) buildMezz(map, W, H, mergeBoxes, crates, th);
   rects(map, 'd').forEach((q) => { const b = addSolid(q.c, q.r, q.w, q.h, .78, .05); b.mat = 'wood'; const rot = q.h > q.w ? Math.PI / 2 : 0; const lw = Math.max(q.w, q.h), ld = Math.min(q.w, q.h); const n = Math.max(1, Math.round(lw / 1.6)); for (let k = 0; k < n; k++) { const t = (k + .5) / n - .5; desks.push({ x: (b.minx + b.maxx) / 2 + (rot ? 0 : t * lw), z: (b.minz + b.maxz) / 2 + (rot ? t * lw : 0), w: lw / n - .08, h: .78, d: ld - .1, rot }); } });
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const ch = map[r][c], x = wx(c), z = wz(r);
@@ -4571,7 +4602,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218t'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261218u'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
