@@ -464,8 +464,8 @@ save.unlocked = save.unlocked || 1; save.stars = save.stars || {}; save.sens = s
 const SET_DEF = { sens: 1, vol: 100, fov: 74, inv: false, xh: '#e9fbff', fps: false, voice: true,
   zsens: .3, crouchHold: false, vVol: 100, stVol: 100, bright: 1.12, rscale: 100, bob: true, autoRel: true,
   xhSize: 8, xhThick: 2, xhDot: true, xhDyn: true, radar: true, radarSize: 150, ui: 100 };
-const KB_DEF = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'KeyC', walk: 'ShiftLeft', reload: 'KeyR', use: 'KeyE', nade: 'KeyG', quick: 'KeyQ', buy: 'KeyB', board: 'Tab' };
-const KB_NAME = { fwd: 'Вперед', back: 'Назад', left: 'Ліворуч', right: 'Праворуч', jump: 'Стрибок', crouch: 'Присід', walk: 'Тихий крок', reload: 'Перезарядка', use: 'Дія (підняти, бомба)', nade: 'Кинути гранату', quick: 'Попередня зброя', buy: 'Закупівля (Підрив)', board: 'Рахунок (онлайн)' };
+const KB_DEF = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'KeyC', walk: 'ShiftLeft', reload: 'KeyR', use: 'KeyE', nade: 'KeyG', quick: 'KeyQ', buy: 'KeyB', board: 'Tab', mine: 'KeyM', trip: 'KeyN' };
+const KB_NAME = { fwd: 'Вперед', back: 'Назад', left: 'Ліворуч', right: 'Праворуч', jump: 'Стрибок', crouch: 'Присід', walk: 'Тихий крок', reload: 'Перезарядка', use: 'Дія (підняти, бомба)', nade: 'Кинути гранату', mine: 'Поставити міну', trip: 'Натягнути розтяжку', quick: 'Попередня зброя', buy: 'Закупівля (Підрив)', board: 'Рахунок (онлайн)' };
 for (const k in SET_DEF) if (save[k] === undefined) save[k] = SET_DEF[k];
 save.kb = Object.assign({}, KB_DEF, save.kb || {});
 const KB = save.kb;
@@ -2753,6 +2753,7 @@ addEventListener('keydown', (e) => {
   if (e.code === KB.nade) throwNade();
   if (e.code === 'Digit4' || e.code === 'Digit5' || e.code === 'Digit6') selectNade(NADE_ORDER[+e.code.slice(-1) - 4]);
   if (e.code === 'Digit7') selectNade('mine'); if (e.code === 'Digit8') selectNade('trip');
+  if (e.code === KB.mine || e.code === KB.trip) { const t = e.code === KB.mine ? 'mine' : 'trip'; if (!(P.gren && P.gren[t] > 0)) toast(t === 'mine' ? 'Мін немає' : 'Розтяжок немає', 1.2); else { P.gsel = t; throwNade(); } }
   if (!P.fly && (e.code === KB.crouch || (e.code === 'ControlLeft' && !Object.values(KB).includes('ControlLeft')))) P.crouch = save.crouchHold ? true : !P.crouch;
   if (e.code === KB.jump && !P.fly) jump();
   if (['Space', 'ArrowUp', 'ArrowDown', KB.jump, KB.board].includes(e.code)) e.preventDefault();
@@ -3765,7 +3766,7 @@ function meleeAttack(w, stab) { // slash (LMB, alternating sides) or heavy stab 
 const NADES = { frag: { name: 'Осколкова', short: 'Оскол.', fuse: 1.7, color: 0x4b5a3c }, smoke: { name: 'Димова', short: 'Дим', fuse: 1.3, color: 0x9aa0a8 }, flash: { name: 'Світлова', short: 'Світло', fuse: 1.4, color: 0xdfe4ec } };
 NADES.ext = { name: 'Вогнегасник', short: 'Вогн.', fuse: 0, color: 0xc0262b };
 NADES.mine = { name: 'Міна', short: 'Міна', fuse: 0, color: 0x46502f }; NADES.trip = { name: 'Розтяжка', short: 'Розтяж.', fuse: 0, color: 0x4b5a3c };
-const NADE_ORDER = ['frag', 'smoke', 'flash', 'ext', 'mine', 'trip'], NADE_KEY = { frag: 4, smoke: 5, flash: 6, ext: 'G', mine: 7, trip: 8 };
+const NADE_ORDER = ['frag', 'smoke', 'flash', 'ext', 'mine', 'trip'], NADE_KEY = { frag: 4, smoke: 5, flash: 6, ext: 'G', mine: 'M', trip: 'N' };
 const EXT_TEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#b81f24'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#f2f2f2'; g.fillRect(0, 22, 64, 20); g.fillStyle = '#b81f24'; g.font = 'bold 13px sans-serif'; g.fillText('CO2', 20, 37); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; })();
 function extMesh() { // red cylinder, black valve and hose
   const g = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .5, 14), new THREE.MeshStandardMaterial({ map: EXT_TEX, roughness: .45, metalness: .2 }));
@@ -3804,7 +3805,7 @@ function nadeModel(t) { // real grenade model scaled to size, centred; second co
   return nadeCache[t].clone();
 }
 const nadeGeo = new THREE.CylinderGeometry(.045, .05, .12, 10), boomLight = new THREE.PointLight(0xffc070, 0, 14, 2); scene.add(boomLight);
-function selectNade(t) { if (!t || !P.gren) return; P.gsel = t; updateAmmoHud(); toast(`${NADES[t].name}: ${P.gren[t] || 0}` + (t === 'mine' || t === 'trip' ? `, ${keyLabel(KB.nade)} ${t === 'mine' ? 'ставить під ноги' : 'натягує впоперек проходу'}` : ''), 1.2); }
+function selectNade(t) { if (!t || !P.gren) return; P.gsel = t; updateAmmoHud(); toast(`${NADES[t].name}: ${P.gren[t] || 0}` + (t === 'mine' || t === 'trip' ? `, ${keyLabel(KB[t])} або ${keyLabel(KB.nade)} ${t === 'mine' ? 'ставить під ноги' : 'натягує впоперек проходу'}` : ''), 1.2); }
 function throwNade() {
   if (state !== 'play' || !L || !P.alive || L.defusing || (P.throwT || 0) > L.time) return;
   if (mpOn() && (N.phase !== 'play' || BUY.open || N.act || (bombOn() && N.round.phase === 'buy'))) return;
@@ -4585,7 +4586,7 @@ function showSlots(t) { slotsT = t || 2.6; const el = $('#slots'); if (!el || !L
   let h = '';
   if (P.hasPrim !== false) h += row(1, wIcon(WEAPONS[0]), P.w === 0, WEAPONS[0].name);
   h += row(2, wIcon(WEAPONS[1]), P.w === 1, WEAPONS[1].name) + row(3, icon('knife'), P.w === 2, WEAPONS[2].name);
-  if (P.gren) NADE_ORDER.forEach((k, i) => { if (P.gren[k] > 0) h += row(NADE_KEY[k], icon(k), false, '', P.gren[k] > 1 ? P.gren[k] : 0); });
+  if (P.gren) NADE_ORDER.forEach((k, i) => { if (P.gren[k] > 0) h += row(KB[k] ? keyLabel(KB[k]) : NADE_KEY[k], icon(k), false, '', P.gren[k] > 1 ? P.gren[k] : 0); });
   el.innerHTML = h;
 }
 const MG_TEAM = ['Anzhela B.', 'Bohdan P.', 'Dmitriy R.', 'Iryna M.', 'Oleh S.', 'Oleksandr N.', 'Olha L.', 'Roman K.', 'Tetiana S.', 'Vita R.', 'Vitalii M.', 'Vladyslav H.', 'Yevhenii K.']; // Mgroup team: online bots carry their names
@@ -4885,7 +4886,7 @@ function menu() {
     <div class="cmdStat"><span>★ ${starsAll}/${LEVELS.length * 3}</span></div>
   </header>
   <section class="cmdR" aria-live="polite"><div class="cmdCard"><div class="cmdPlan"><img id="cmdImg" alt=""><em id="cmdStars"></em></div><div class="eyebrow" id="cmdEy"></div><h1 id="cmdName"></h1><p id="cmdBrief"></p><div class="cmdMeta" id="cmdMeta"></div>
-    ${IS_TOUCH ? `<p class="small"><p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p></p>` : `<details class="cmdKeys"><summary>Керування</summary><div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип, <kbd>7</kbd> міна, <kbd>8</kbd> розтяжка</div><div><kbd>ПКМ</kbd> приціл снайперки, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div></details>`}</div>
+    ${IS_TOUCH ? `<p class="small"><p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p></p>` : `<details class="cmdKeys"><summary>Керування</summary><div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип, </div><div><kbd>${keyLabel(KB.mine)}</kbd> міна, <kbd>${keyLabel(KB.trip)}</kbd> розтяжка</div><div><kbd>ПКМ</kbd> приціл снайперки, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div></details>`}</div>
   </section>
   <aside class="cmdAct" aria-label="Дії"><button class="btn cmdGo" id="cmdGo">У бій</button><button class="cmdA" id="aQuick">Швидка гра онлайн<small>одразу в бій з іншими</small></button><button class="cmdA" id="aScene">Змінити сцену меню</button><button class="cmdA" id="aRules">Правила онлайн-бою</button></aside>
   <div class="cmdStrip">${lv}</div>
@@ -5028,7 +5029,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261221g'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261221h'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
