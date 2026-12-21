@@ -17,7 +17,7 @@
 :root{--navy:#1F2544;--deep:#0d1124;--cyan:#40D0FF;--red:#ff4d5e;--amber:#ffc24b;--ink:#eef3ff;--muted:#9aa6c7;--card:rgba(13,17,36,.86);--line:rgba(64,208,255,.25)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--deep);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#adm{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(7,9,20,.55)}#adm[hidden],#flyTag[hidden]{display:none}#adm .box{max-width:460px}#flyTag{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:5;padding:4px 12px;border-radius:8px;border:1px solid rgba(64,208,255,.5);background:rgba(13,17,36,.75);color:#40d0ff;font:800 12px/1.4 system-ui,sans-serif;letter-spacing:.14em;pointer-events:none}
+#adm{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(7,9,20,.55)}#adm[hidden],#flyTag[hidden]{display:none}#adm .box{max-width:460px}.admList{display:grid;gap:10px;margin:14px 0 6px}.admList .btn{width:100%}.admList .btn.off{background:rgba(64,208,255,.12);color:#cfe9ff}#flyTag{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:5;padding:4px 12px;border-radius:8px;border:1px solid rgba(64,208,255,.5);background:rgba(13,17,36,.75);color:#40d0ff;font:800 12px/1.4 system-ui,sans-serif;letter-spacing:.14em;pointer-events:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
 #hud.on{display:block}
@@ -431,7 +431,7 @@ const kl=()=>{try{const k=navigator.keyboard;if(!k||!k.lock)return;if(on())k.loc
 </div>
 
 <div id="menuBg" aria-hidden="true"><i></i><i></i></div>
-<div id="adm" hidden><div class="box"><div class="eyebrow">Пасхалка</div><h2>Адмінка</h2><p class="small" id="admNote"></p><div class="row"><button class="btn" id="admFly"></button><button class="btn ghost" id="admX">Закрити</button></div><p class="small">Політ: рух як завжди, <b>Пробіл</b> вгору, <b>C</b> або <b>Ctrl</b> вниз, <b>Shift</b> повільно. Адмінка відкривається сімома натисканнями «+» поспіль, закривається клавішею Esc.</p></div></div>
+<div id="adm" hidden><div class="box"><div class="eyebrow">Пасхалка</div><h2>Адмінка</h2><p class="small" id="admNote"></p><div class="admList"><button class="btn" id="admFly"></button><button class="btn" id="admGod"></button><button class="btn" id="admAmmo"></button></div><div class="row"><button class="btn ghost" id="admX">Закрити</button></div><p class="small">Політ: рух як завжди, <b>Пробіл</b> вгору, <b>C</b> або <b>Ctrl</b> вниз, <b>Shift</b> повільно. Адмінка відкривається сімома натисканнями «+» поспіль, закривається клавішею Esc.</p></div></div>
 <div id="flyTag" hidden>ПОЛІТ</div>
 <div class="ov" id="ov" hidden><div class="box" id="ovBox"></div></div>
 <div id="rotate">Поверни телефон горизонтально, щоб грати</div>
@@ -2541,7 +2541,7 @@ const GUNS = {
   ak: { name: 'M4A1', cls: 'p', model: 'g3_m4', axis: '+z', len: .88, grip: .36, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 28, head: 3, auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
   glock: { name: 'Glock 19', cls: 's', model: 'g3_glock', axis: '+z', len: .19, grip: .25, mag: 12, reserveStart: Infinity, reserveMax: Infinity, rate: .17, dmg: 36, head: 2.6, auto: false, spread: .004, moveSpread: .02, bloom: .01, recoil: .02, reload: 1.3, sfx: 'pistol' },
   shotgun: { name: 'Помповий дробовик', cls: 'p', model: 'g3_shotgun', axis: '+z', len: 1.0, grip: .3, top: .01, pellets: 8, range: 14, mag: 6, reserveStart: 24, reserveMax: 48, rate: .85, dmg: 15, head: 1.6, auto: false, spread: .055, moveSpread: .02, bloom: 0, recoil: .05, reload: 2.6, sfx: 'shotgun' },
-  sawedoff: { name: 'Обріз', cls: 'p', model: 'g3_sawed', axis: '+z', len: .62, grip: .3, pellets: 10, range: 9, mag: 2, reserveStart: 20, reserveMax: 40, rate: .3, dmg: 14, head: 1.5, auto: false, spread: .095, moveSpread: .02, bloom: 0, recoil: .07, reload: 1.9, sfx: 'shotgun' },
+  sawedoff: { name: 'Обріз', cls: 'p', model: 'g3_sawed', axis: '+z', len: .62, grip: .3, pellets: 12, range: 13, mag: 2, reserveStart: 20, reserveMax: 40, rate: .3, dmg: 22, head: 1.5, auto: false, spread: .075, moveSpread: .02, bloom: 0, recoil: .07, reload: 1.9, sfx: 'shotgun' },
   double: { name: 'Двостволка', cls: 'p', model: 'w_double', axis: '-z', roll: Math.PI / 2, len: 1.05, grip: .28, pellets: 9, range: 16, mag: 2, reserveStart: 20, reserveMax: 40, rate: .28, dmg: 16, head: 1.6, auto: false, spread: .06, moveSpread: .02, bloom: 0, recoil: .07, reload: 2.2, sfx: 'shotgun' },
   pump590: { name: 'Дробовик 500', cls: 'p', model: 'w_m500', axis: '-z', len: 1.0, grip: .3, pellets: 8, range: 15, mag: 8, reserveStart: 32, reserveMax: 56, rate: .6, dmg: 13, head: 1.6, auto: false, spread: .05, moveSpread: .02, bloom: 0, recoil: .045, reload: 2.8, sfx: 'shotgun' },
   autoshot: { name: 'Автоматичний дробовик', cls: 'p', model: 'g3_autoshot', axis: '+z', len: .85, grip: .32, pellets: 6, range: 12, mag: 8, reserveStart: 32, reserveMax: 56, rate: .28, dmg: 11, head: 1.5, auto: true, spread: .065, moveSpread: .025, bloom: .006, recoil: .035, reload: 2.5, sfx: 'shotgun' },
@@ -2621,11 +2621,16 @@ const input = { f: 0, b: 0, l: 0, r: 0, fire: false, use: false, walk: false, jx
 const keys = {};
 const ADM = { n: 0, t: 0 }; // easter egg: "+" seven times in a row opens a small admin panel with the fly mode
 const flyAllowed = () => !mpOn() || ![...N.players.values()].some((rp) => !rp.bot); // never against other people: only the campaign or a room with bots only
-function flySet(on) { P.fly = !!on && flyAllowed(); P.vy = 0; $('#flyTag').hidden = !P.fly; admDraw(); }
-function admDraw() { const b = $('#admFly'); if (!b) return; const ok = flyAllowed(); b.textContent = 'Режим польоту: ' + (P.fly ? 'увімкнено' : 'вимкнено'); b.disabled = !ok && !P.fly;
-  $('#admNote').textContent = ok ? 'Тут можна літати над картою. Працює в кампанії та в онлайн-кімнаті, де крім тебе лише боти.' : 'У кімнаті є інші гравці: політ вимкнено, щоб гра лишалась чесною.'; }
+const ADM_OPT = [['fly', 'admFly', 'Режим польоту'], ['god', 'admGod', 'Безсмертя'], ['inf', 'admAmmo', 'Нескінченні патрони']];
+function flySet(on) { P.fly = !!on && flyAllowed(); P.vy = 0; admDraw(); }
+function admSet(k, on) { if (k === 'fly') return flySet(on); P[k] = !!on && flyAllowed(); admDraw(); }
+function admOff() { if (P.fly || P.god || P.inf) { P.fly = P.god = P.inf = false; P.vy = 0; admDraw(); } } // somebody real came in: every cheat goes off
+function admDraw() { const ok = flyAllowed(), on = ADM_OPT.filter(([k]) => P[k]);
+  $('#flyTag').hidden = !on.length; $('#flyTag').textContent = on.map(([k]) => ({ fly: 'ПОЛІТ', god: 'БЕЗСМЕРТЯ', inf: '∞ ПАТРОНИ' })[k]).join(' · ');
+  for (const [k, id, name] of ADM_OPT) { const b = $('#' + id); b.textContent = name + ': ' + (P[k] ? 'увімкнено' : 'вимкнено'); b.classList.toggle('off', !P[k]); b.disabled = !ok && !P[k]; }
+  $('#admNote').textContent = ok ? 'Працює в кампанії та в онлайн-кімнаті, де крім тебе лише боти.' : 'У кімнаті є інші гравці: усе вимкнено, щоб гра лишалась чесною.'; }
 function admOpen() { if (document.pointerLockElement) document.exitPointerLock(); input.fire = false; admDraw(); $('#adm').hidden = false; }
-$('#admFly').onclick = () => flySet(!P.fly); $('#admX').onclick = () => { $('#adm').hidden = true; };
+for (const [k, id] of ADM_OPT) $('#' + id).onclick = () => admSet(k, !P[k]); $('#admX').onclick = () => { $('#adm').hidden = true; };
 addEventListener('keydown', (e) => {
   if (e.repeat) { if (state === 'play') e.preventDefault(); return; }
   keys[e.code] = true;
@@ -3583,7 +3588,7 @@ function fireWeapon() {
   if (w.melee) { meleeAttack(w); return; }
   if (!w.auto && P.triggerUsed) return;
   if (P.ammo[P.w] <= 0) { if (!P.triggerUsed) SFX.empty(); P.triggerUsed = true; P.nextFire = L.time + .25; if (P.reserve[P.w] > 0) startReload(); return; }
-  P.triggerUsed = true; P.nextFire = L.time + w.rate; P.ammo[P.w]--; L.shots++; if (!mpOn()) noise(P.pos, 38, 'shot'); else if (isHost()) nbHear(P.pos.x, P.pos.z, N.id);
+  P.triggerUsed = true; P.nextFire = L.time + w.rate; if (!P.inf) P.ammo[P.w]--; L.shots++; if (!mpOn()) noise(P.pos, 38, 'shot'); else if (isHost()) nbHear(P.pos.x, P.pos.z, N.id);
   SFX[w.sfx](); updateAmmoHud();
   if (w.gl || w.flame) { (w.gl ? fireGL : fireFlame)(w); return; }
   // spread
@@ -4028,7 +4033,7 @@ function moveBot(b, dt, speed) {
   return true;
 }
 function hurtPlayer(dmg, b, head) {
-  if (GOD || !P.alive || L.done) return;
+  if (GOD || P.god || !P.alive || L.done) return;
   if (P.armor > 0 && (!head || P.helmet)) { const ab = dmg * (head ? .6 : .5); P.armor = Math.max(0, P.armor - ab * .6); dmg -= ab; if (!P.armor) P.helmet = false; } // vest takes half of a body hit; the head is covered only by the helmet
   P.hp -= dmg; P.shake = .25; P.tag = Math.max(P.tag || 0, clamp(dmg / 40, .25, .6)); SFX.hurt(); // tagging: a hit slows you down for a moment
   $('#vig').style.opacity = String(clamp(.35 + dmg / 25, 0, 1)); setTimeout(() => { $('#vig').style.opacity = '0'; }, 120);
@@ -4323,7 +4328,7 @@ function updatePlayer(dt) {
   if (P.alive) keepInside(P.pos, ox, oz, .34, P.pos.y + tuck);
   if (dt > 0) { if (Math.abs(P.pos.x - tx) > 1e-4) hv.x = (P.pos.x - ox) / dt; if (Math.abs(P.pos.z - tz) > 1e-4) hv.z = (P.pos.z - oz) / dt; const q = Math.hypot(hv.x, hv.z); if (q > hv0 && q > .5) { const k = Math.max(hv0, .5) / q; hv.x *= k; hv.z *= k; } } // a wall only takes speed away, it never throws the body
   // vertical: gravity, landing on props, head against the ceiling
-  const prevY = P.pos.y; if (P.fly && !flyAllowed()) flySet(false);
+  const prevY = P.pos.y; if ((P.fly || P.god || P.inf) && !flyAllowed()) admOff();
   if (P.fly && P.alive) { const up = (keys[KB.jump] ? 1 : 0) - (keys[KB.crouch] || keys.ControlLeft || keys.ControlRight ? 1 : 0); P.vy += (up * (walk ? 3 : 7) - P.vy) * Math.min(1, dt * 8); P.crouch = false; P.landSlow = 0; } else P.vy -= GRAVITY * dt;
   P.pos.y += P.vy * dt; if (P.fly) P.pos.y = Math.min(P.pos.y, L.theme.ceil ? L.theme.wallH : L.theme.wallH + 6);
   const gH = groundUnder(P.pos.x, P.pos.z, .3, prevY + tuck);
@@ -4840,7 +4845,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261221a'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261221b'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -4987,7 +4992,8 @@ function roundMsg(m) {
 }
 const serverNow = () => Date.now() + N.skew;
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function mpSend(o) { if (N.ws && N.ws.readyState === 1) N.ws.send(JSON.stringify(o)); }
+function mpSend(o) { if (o.t === 'h' && o.to === N.id && P.god) return; // immortal: own bots and own grenades do not count against you
+  if (N.ws && N.ws.readyState === 1) N.ws.send(JSON.stringify(o)); }
 function nameTag(text, team) {
   const tex = canvasTex(256, 64, (g, w, h) => {
     g.font = '700 30px system-ui,sans-serif'; const tw = Math.min(236, g.measureText(text).width + 28);
