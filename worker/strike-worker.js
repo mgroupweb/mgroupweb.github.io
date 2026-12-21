@@ -199,7 +199,7 @@ export class Room {
       const v = m.v; if (!Array.isArray(v) || (v.length !== 7 && v.length !== 8)) return;
       const x = num(v[0], -60, 60), z = num(v[1], -60, 60), yaw = num(v[2], -1e4, 1e4), pitch = num(v[3], -2, 2), spd = num(v[5], 0, 8);
       if (x === null || z === null || yaw === null || pitch === null || spd === null) return;
-      const y = v.length === 8 ? (num(v[7], 0, 4) || 0) : 0;
+      const y = v.length === 8 ? (num(v[7], 0, 40) || 0) : 0; // up to 40 m: the admin fly mode
       const w = num(v[6], 0, 39) || 0;
       p.v = [r2(x), r2(z), r2(yaw % (Math.PI * 2)), r2(pitch), v[4] ? 1 : 0, r2(spd), Math.round(w), r2(y)];
       if (p.alive) this.broadcast({ t: 's', id: p.id, v: p.v }, p.bot ? null : p);
@@ -217,6 +217,7 @@ export class Room {
       const tgt = this.players.get(m.to); let dmg = num(m.dmg, 0, 110);
       if (!tgt || !tgt.alive || !this.foes(tgt, p) || !dmg) return;
       if (tgt.safeUntil && now < tgt.safeUntil) return; // just spawned
+      if (tgt.god) return; // admin immortality (easter egg in the client)
       if (this.mode === 'bomb' && tgt.armor > 0 && (!m.head || tgt.helmet)) { const absorbed = dmg * (m.head ? .45 : .5); dmg -= absorbed; tgt.armor = Math.max(0, tgt.armor - absorbed * .9); }
       tgt.hp = Math.max(0, Math.round(tgt.hp - dmg));
       this.broadcast({ t: 'hp', id: tgt.id, hp: tgt.hp, by: p.id, ar: Math.round(tgt.armor) });
@@ -229,6 +230,8 @@ export class Room {
       if (this.mode === 'bomb' && this.r) { const b = this.r.bomb; if (b.state === 'carried' && b.carrier === p.id) { b.state = 'dropped'; b.carrier = 0; b.x = p.v ? p.v[0] : 0; b.z = p.v ? p.v[1] : 0; this.broadcast({ t: 'bomb', b }); } this.checkRound(); this.tryStartRounds(); }
       this.scheduleSpawn(p, 800);
       this.syncBots();
+    } else if (m.t === 'adm') { // easter egg admin panel: immortality on or off for this player
+      p.god = !!m.god;
     } else if (m.t === 'away') { // tab hidden / shown: the bots move to a browser that is in front
       p.away = !!m.on; if (p.away ? p.id === this.host : this.players.size) this.electHost();
     } else if (this.mode === 'bomb' && this.r) {
@@ -311,7 +314,7 @@ export class Room {
     else if (r.phase === 'live') this.endRound(r.atk === 'n' ? 'q' : 'n', 'time');
     else if (r.phase === 'planted') { // explosion: hurts everyone close, attackers win
       const b = r.bomb; b.state = 'exploded';
-      for (const p of this.players.values()) { if (!p.alive || !p.v) continue; const d = Math.hypot(p.v[0] - b.x, p.v[1] - b.z); if (d < 14) { p.hp = Math.max(0, Math.round(p.hp - 130 * (1 - d / 14))); this.broadcast({ t: 'hp', id: p.id, hp: p.hp, by: 0 }); if (p.hp <= 0) { p.alive = false; p.d++; this.broadcast({ t: 'kill', id: p.id, by: 0, head: false, score: r.wins, k: 0, d: p.d }); } } }
+      for (const p of this.players.values()) { if (!p.alive || !p.v || p.god) continue; const d = Math.hypot(p.v[0] - b.x, p.v[1] - b.z); if (d < 14) { p.hp = Math.max(0, Math.round(p.hp - 130 * (1 - d / 14))); this.broadcast({ t: 'hp', id: p.id, hp: p.hp, by: 0 }); if (p.hp <= 0) { p.alive = false; p.d++; this.broadcast({ t: 'kill', id: p.id, by: 0, head: false, score: r.wins, k: 0, d: p.d }); } } }
       this.broadcast({ t: 'bomb', b }); this.endRound(r.atk, 'boom');
     } else if (r.phase === 'over') this.newRound(false);
   }
