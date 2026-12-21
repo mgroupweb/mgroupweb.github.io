@@ -771,6 +771,44 @@ const LEVELS = [
 '###############.b........###############',
 '###############.P.......m###############',
 '########################################']
+}, {
+  name: 'Штурм складу', theme: 'yard', mode: 'rescue', par: 180, yard: true,
+  brief: 'Останні люди MGROUP Terrorist засіли в портовому складі й тримають там Mia. Заходь з північного двору: через ворота, бічні двері або по зовнішніх сходах на дах прибудови, а звідти крізь вентиляційний проріз на настил над залою. Знайди Mia в південно-західному куті складу, натисни E і доведи її до зони евакуації біля входу.',
+  goal: 'Врятуй Mia зі складу і доведи до евакуації',
+  diff: { hp: 110, acc: .42, dmg: 9, react: .6, cd: [.8, 1.4], burst: 3, view: 30 },
+  map: [
+'##########################################',
+'#...................P....................#',
+'#.a................X.X...................#',
+'#.....b......Cc....X.X..............C....#',
+'#........................................#',
+'#..........................9999999......m#',
+'#.....................>>>>>999e999.......#',
+'#.....................>>>>>9999999..a....#',
+'#.......I;;IIIIIIIIIIIIIIIIIIVVIII.......#',
+'#...CC..I;;;;;;>>>>>99999e9999999I..CC...#',
+'#...C...I;;;e;;>>>>>9999999999e99I.......#',
+'#.......Ia;;;;;;;;;;;;;c;;;;;;;;;I..e....#',
+'#....e..I;;sssssss;;;;;;;;;;;;;C;I.......#',
+'#.b.....;;;sssssss;;o;;;sssssss;;I....c..#',
+'#.......;;;;;;;;;;;;;;;;sssssss;;I.......#',
+'#.......;;;;c;;e;;;;;Cc;;;;;;;;;mI.......#',
+'#.......;;;;;;;;;;;;;;;e;;c;o;;;;;....q..#',
+'#.......I;;sssssss;;;;;;;;;;;;;;;;....q..#',
+'#..cC...I;;sssssss;;o;;;sssssss;;;....q..#',
+'#.......I;;;;;;;;;;;;;;;sssssss;;;....q..#',
+'#..e....I;C;;;b;;;;;;;;;;;;;;;;c;I....q..#',
+'#.......IH;;e;;;;;;;;;;;;;;;;;e;;I.......#',
+'#.llll..IIIIIIIIII;;;;;;IIIIIIIIII.Cc....#',
+'#......................................e.#',
+'#.....C.........e..q..q.........l........#',
+'#..................q..q.........l........#',
+'#...........Cc.....qe.q.....Cc..l........#',
+'#....c...e.........q..q...........e......#',
+'#..................q..q...e......b.......#',
+'#.m.....................................a#',
+'#........................................#',
+'##########################################']
 }];
 
 /* online arena: left half (QA base, T spawns) is mirrored into the right half (Null Crew base, U spawns) */
@@ -1185,17 +1223,50 @@ const MP_MAPS = {
 '##,,,,,,,,,,m,#.T.T.T.T..#,,,,,,,,,,,a##',
 '###############.b........###############',
 '###############.T.T.T.T.m###############',
-'########################################'], site: { A: [-12.5, 6.5], B: [11.5, 6.5] } }
+'########################################'], site: { A: [-12.5, 6.5], B: [11.5, 6.5] } },
+  yard: { name: 'Штурм складу (етап 10)', lv: 9, theme: 'yard', code: 'SK', yard: true, wip: true, fixed: [
+'##########################################',
+'#.............U...........U.......U......#',
+'#.a.......U.......U...U.......U.......U..#',
+'#.....b......Cc.....................C....#',
+'#........................................#',
+'#..........................9999999......m#',
+'#.....................>>>>>9999999.......#',
+'#.....................>>>>>9999999..a....#',
+'#.......I;;IIIIIIIIIIIIIIIIIIVVIII.......#',
+'#...CC..I;;;;;;>>>>>9999999999999I..CC...#',
+'#...C...I;;;;;;>>>>>9999999999999I.......#',
+'#.......Ia;;;;;;;;;;;;;c;;;;;;;;;I.......#',
+'#.......I;;sssssss;;;;;;;;;;;;;C;I.......#',
+'#.b.....;;;sssssss;;o;;;sssssss;;I....c..#',
+'#.......;;;;;;;;;;;;;;;;sssssss;;I.......#',
+'#.......;;;;c;;;;;;;;Cc;;;;;;;;;mI.......#',
+'#.......;;;;;;;;;;;;;;;;;;c;o;;;;;....q..#',
+'#.......I;;sssssss;;;;;;;;;;;;;;;;....q..#',
+'#..cC...I;;sssssss;;o;;;sssssss;;;....q..#',
+'#.......I;;;;;;;;;;;;;;;sssssss;;;....q..#',
+'#.......I;C;;;b;;;;;;;;;;;;;;;;c;I....q..#',
+'#.......I;;;;;;;;;;;;;;;;;;;;;;;;I.......#',
+'#.llll..IIIIIIIIII;;;;;;IIIIIIIIII.Cc....#',
+'#........................................#',
+'#.....C............q..q.........l........#',
+'#..................q..q.........l........#',
+'#...........Cc.....q..q.....Cc..l........#',
+'#....c.............q..q..................#',
+'#..................q..q..........b.......#',
+'#.m.....T...T...............T.......T...a#',
+'#...............T...T...T.......T........#',
+'##########################################'], site: { A: [1.5, 0.5], B: [15.5, -3.5] } }
 };
 const MP_MAP_IDS = Object.keys(MP_MAPS).filter((k) => !MP_MAPS[k].wip || /[?&]showroom\b/.test(location.search)); // wip: the worker does not know this map yet
 function mpLevel(id) {
   const m = MP_MAPS[id] || MP_MAPS.office;
-  if (m.fixed) return { name: m.name, theme: m.theme || LEVELS[m.lv].theme, mode: 'mp', map: m.fixed, mesh: m.mesh, houses: m.houses, tramp: m.tramp, lifts: m.lifts, pit: m.pit };
+  if (m.fixed) return { name: m.name, theme: m.theme || LEVELS[m.lv].theme, mode: 'mp', map: m.fixed, mesh: m.mesh, houses: m.houses, yard: m.yard, tramp: m.tramp, lifts: m.lifts, pit: m.pit };
   return { name: m.name, theme: m.theme, mode: 'mp', wallH: m.wallH, mezz: m.mezz, pad: m.pad, map: m.half.map((r) => r + r.split('').reverse().join('').replace(/T/g, 'U')) };
 }
 const mpFixed = () => !!(MP_MAPS[N.map] && MP_MAPS[N.map].fixed);
 
-const SOLID = { '#': 1, E: 1, w: 1, g: 1, r: 1, v: 1, l: 1, c: 1, C: 1, d: 1, b: 1, s: 1, o: 1, q: 1, _: 1 }; // _ basement cell (buildPit opens it),  s pallet racking, o concrete pillar, q parked car (5 cells long = van)
+const SOLID = { '#': 1, I: 1, E: 1, w: 1, g: 1, r: 1, v: 1, l: 1, c: 1, C: 1, d: 1, b: 1, s: 1, o: 1, q: 1, _: 1 }; // _ basement cell (buildPit opens it),  s pallet racking, o concrete pillar, q parked car (5 cells long = van)
 const THEMES = {
   office: { floor: 'dirty_carpet', floorTint: 0x9a948c, wall: 'beige_wall_001', wallTint: 0xf2eee8, wallH: 3.4, ceil: true, windows: true, bg: 0x1b2033, fog: [0x1b2033, 18, 60], hemi: [0xfff1de, 0x3b3630, .75], sun: [0xffe8c8, .55] },
   server: { floor: 'painted_concrete_02', floorTint: 0xc8ccd4, wall: 'ribbed_block_wall', wallTint: 0xd4d9e2, wallH: 3.4, ceil: true, bg: 0x0d1424, fog: [0x0d1424, 14, 50], hemi: [0xbfd8ff, 0x1d2330, .6], sun: [0x9fd8ff, .5] },
@@ -1207,6 +1278,7 @@ const THEMES = {
   arena: { floor: 'smooth_concrete_floor', floorTint: 0xa9adb3, wall: 'plastered_wall', wallTint: 0x9aa3b8, wallH: 9, ceil: false, bg: 0x2b3552, fog: [0x2b3552, 40, 120], hemi: [0xeef2ff, 0x3a3f52, 1], sun: [0xffffff, 1.05] },
   showroom: { floor: 'painted_concrete_02', floorTint: 0xe4e8ef, wall: 'white_stucco', wallTint: 0xeef0f4, wallH: 4.2, ceil: true, bg: 0x10131c, fog: [0x10131c, 26, 72], hemi: [0xffffff, 0x3a3f4c, .95], sun: [0xffffff, .6], carCols: true /* sports cars on turntables instead of covered cars */ },
   desert: { floor: 'sand_03', floorTint: 0xead7b0, wall: 'sandstone_blocks_08', wallTint: 0xf2e0c0, wallH: 4.6, ceil: false, pave: 'sandstone_cracks', bg: 0xd9e4ee, fog: [0xe9dcc2, 38, 125], hemi: [0xfff3df, 0x8f6c48, 1.05], sun: [0xfff0d2, 1.3], sky: true, skyCols: ['#4f8fd6', '#9dc3e8', '#e8dcc4', '#f1e0c0'] },
+  yard: { floor: 'asphalt_02', floorTint: 0xb4b4b2, wall: 'concrete_wall_008', wallTint: 0xc8c6c0, wallH: 3.6, ceil: false, bg: 0xb8c4d4, fog: [0xc4c8ce, 36, 120], hemi: [0xf0f2f8, 0x55524c, 1], sun: [0xffe6c4, 1.15], sky: true, skyCols: ['#5a6f8f', '#9fb0c6', '#d9c7ae', '#e8c9a0'], dayCity: 0x95a3b6 },
   dc: { floor: 'rubber_tiles', floorTint: 0xb0b6c4, wall: 'concrete_wall_004', wallTint: 0xc8cdd8, wallH: 3.6, ceil: true, bg: 0x0a0f1d, fog: [0x0a0f1d, 14, 46], hemi: [0xb0c8ff, 0x161a26, .55], sun: [0x8fb4ff, .45] }
 };
 
@@ -2719,6 +2791,69 @@ function desertBuild(map, W, H, mergeBoxes, addSolid, th) {
   add(tg, trunk); add(lg, leaf);
 }
 
+/* ================= «Штурм складу»: port warehouse, own layout =================
+   a corrugated hall under a roof, a container catwalk along its north wall, an office annex outside with a flat roof;
+   both are reached by stairs, and a vent opening in the hall wall joins the annex roof to the catwalk */
+const YARD = { roof: [8, 8, 33, 22], top: 7, annex: [27, 5, 33, 7], deck: [20, 9, 32, 10], stairs: [[22, 6, 26, 7], [15, 9, 19, 10]], vent: [29, 8, 30, 8] };
+function yardHeights(W, H) {
+  L.hf = new Float32Array(W * H); L.stair = new Int8Array(W * H);
+  for (const [c0, r0, c1, r1] of [YARD.annex, YARD.deck, YARD.vent]) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) L.hf[r * W + c] = HOUSE.floor;
+  for (const [c0, r0, c1, r1] of YARD.stairs) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { L.hf[r * W + c] = HOUSE.rise * 2 * (c - c0 + 1); L.stair[r * W + c] = 1; } // two steps per cell, climbing east
+}
+function yardBuild(map, W, H, mergeBoxes, addSolid, th) {
+  const wx = (c) => c - W / 2 + .5, wz = (r) => r - H / 2 + .5, TOP = YARD.top, F = HOUSE.floor;
+  const R4 = ([c0, r0, c1, r1]) => ({ minx: c0 - W / 2, maxx: c1 + 1 - W / 2, minz: r0 - H / 2, maxz: r1 + 1 - H / 2 });
+  const solid = (b, o) => { Object.assign(b, o); solids.push(b); return b; };
+  const fence = rects(map, '#').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, th.wallH, 0); b.mat = 'wall'; return b; });
+  mergeBoxes(fence, surfMat(th.wall, th.wallTint, null), TEX_M[th.wall] || 2.7);
+  mergeBoxes(fence.map((b) => ({ minx: b.minx - .05, maxx: b.maxx + .05, minz: b.minz - .05, maxz: b.maxz + .05, y0: b.h, h: b.h + .12 })), detMat('paint', 0x6a6e74, { roughness: .6, metalness: .4 }), 1);
+  // the hall: corrugated walls up to the roof, the vent opening in the north wall, a roof slab
+  const iron = rects(map, 'I').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, TOP, 0); b.mat = 'wall'; return b; });
+  { const v = R4(YARD.vent); iron.push(solid(Object.assign({}, v), { h: F, mat: 'wall', floor: true }), solid(Object.assign({}, v), { y0: 4.9, h: TOP, mat: 'wall' })); }
+  { const [c0, r0, c1, r1] = YARD.roof, vc = (c, r) => r === YARD.vent[1] && c >= YARD.vent[0] && c <= YARD.vent[2]; // lintels over the gates and doors in the hall walls
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { if ((r !== r0 && r !== r1 && c !== c0 && c !== c1) || map[r][c] === 'I' || vc(c, r)) continue;
+      const b = addSolid(c, r, 1, 1, TOP, 0); b.y0 = (c === c0 || c === c1) ? 4.2 : 3.4; b.mat = 'wall'; iron.push(b); } }
+  mergeBoxes(iron, surfMat('corrugated_iron_03', 0xe4eaf0, null, { metalness: .2 }), TEX_M.corrugated_iron_03);
+  const rf = R4(YARD.roof), roof = { minx: rf.minx - .3, maxx: rf.maxx + .3, minz: rf.minz - .3, maxz: rf.maxz + .3, y0: TOP, h: TOP + .25 };
+  solid(Object.assign({}, roof), { mat: 'wall', roof: true }); mergeBoxes([roof], surfMat('corrugated_iron_03', 0x7d8792, null, { metalness: .35 }), 2);
+  // hall floor: worn concrete over the yard asphalt
+  const plane = (q, y, tex) => { const g = new THREE.PlaneGeometry(q.w, q.h); g.rotateX(-Math.PI / 2); g.translate(wx(q.c) - .5 + q.w / 2, y, wz(q.r) - .5 + q.h / 2); const ps = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < ps.count; i++) uv.setXY(i, ps.getX(i) / TEX_M[tex], ps.getZ(i) / TEX_M[tex]); return g; };
+  const inner = map.map((row, r) => [...row].map((ch, c) => (c >= YARD.roof[0] && c <= YARD.roof[2] && r >= YARD.roof[1] && r <= YARD.roof[3] && ch !== 'I' && ch !== '#' ? ';' : ' ')).join(''));
+  const hq = rects(inner, ';'); if (hq.length) { const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(hq.map((q) => plane(q, .012, 'concrete_floor_worn_001'))), surfMat('concrete_floor_worn_001', 0xd8d8d4, null, { polygonOffset: true, polygonOffsetFactor: -1 })); m.receiveShadow = true; m.userData.ownGeo = true; levelGroup.add(m); }
+  // annex: plastered office block, gravel roof, windows and a door on the yard side
+  const an = R4(YARD.annex); solid(Object.assign({}, an), { h: F, mat: 'wall', floor: true });
+  mergeBoxes([{ minx: an.minx, maxx: an.maxx, minz: an.minz, maxz: an.maxz, h: F - .02 }], surfMat('plastered_wall', 0xc9c2b4, null), 2.5);
+  mergeBoxes([{ minx: an.minx - .06, maxx: an.maxx + .06, minz: an.minz - .06, maxz: an.maxz + .06, y0: F - .02, h: F }], surfMat('tarred_gravel', 0xb8b4ac, null), 2.2);
+  const dark = [], frames = [], rails = [], steps = [], railBars = [], gBox = (list, x0, x1, y0, y1, z0, z1) => list.push({ minx: Math.min(x0, x1), maxx: Math.max(x0, x1), minz: Math.min(z0, z1), maxz: Math.max(z0, z1), y0, h: y1 });
+  for (let k = 0; k < 3; k++) { const x = an.minx + 1.2 + k * 2.2; gBox(frames, x - .55, x + .55, 1.15, 2.25, an.minz - .06, an.minz); gBox(dark, x - .45, x + .45, 1.25, 2.15, an.minz - .08, an.minz - .04); }
+  gBox(frames, an.maxx, an.maxx + .06, 0, 2.25, an.minz + .4, an.minz + 1.6); gBox(dark, an.maxx + .04, an.maxx + .08, 0, 2.15, an.minz + .5, an.minz + 1.5);
+  // container catwalk: high-cube containers in two colours, a steel deck on top
+  const dk = R4(YARD.deck); solid(Object.assign({}, dk), { h: F, mat: 'metal', floor: true });
+  const cols = [0xa8453a, 0x3f6f9a], n = 2, len = (dk.maxx - dk.minx) / n;
+  for (let i = 0; i < n; i++) mergeBoxes([{ minx: dk.minx + i * len + .04, maxx: dk.minx + (i + 1) * len - .04, minz: dk.minz + .02, maxz: dk.maxz - .02, h: F - .1 }], surfMat('corrugated_iron_03', cols[i], null, { metalness: .4 }), 1.2);
+  mergeBoxes([{ minx: dk.minx, maxx: dk.maxx, minz: dk.minz, maxz: dk.maxz + .05, y0: F - .1, h: F }], new THREE.MeshStandardMaterial({ map: TEX.metal_plate, color: 0x5a6068, roughness: .5, metalness: .6 }), 1);
+  // stairs: two steps per cell, posts on both sides
+  for (const st of YARD.stairs) { const b = R4(st), nk = (st[2] - st[0] + 1) * 2;
+    for (let k = 0; k < nk; k++) { const x0 = b.minx + k * .5; steps.push(solid({ minx: x0, maxx: x0 + .5, minz: b.minz, maxz: b.maxz }, { h: HOUSE.rise * (k + 1), mat: 'metal', floor: true })); }
+    const run = b.maxx - b.minx, rise = HOUSE.rise * nk, ang = Math.atan2(rise, run);
+    for (const z of [b.minz + .03, b.maxz - .03]) { for (let k = 0; k < nk; k += 3) gBox(rails, b.minx + k * .5 + .22, b.minx + k * .5 + .28, HOUSE.rise * (k + 1), HOUSE.rise * (k + 1) + .94, z - .025, z + .025);
+      const g = new THREE.BoxGeometry(Math.hypot(run, rise), .05, .05); g.rotateZ(ang); g.translate(b.minx + run / 2, HOUSE.rise + rise / 2 + .9, z); railBars.push(g); } }
+  mergeBoxes(steps, surfMat('concrete_wall_006', 0x9a9a96, null), 2);
+  // rails along the open edges of the catwalk and the annex roof
+  for (const y of [F + .45, F + .9]) gBox(rails, dk.minx, dk.maxx, y, y + .06, dk.maxz - .04, dk.maxz + .02);
+  for (let x = dk.minx + .8; x < dk.maxx; x += 1.6) gBox(rails, x - .03, x + .03, F, F + .96, dk.maxz - .04, dk.maxz + .02);
+  for (const [x0, x1, z0, z1] of [[an.minx, an.maxx, an.minz, an.minz + .06], [an.maxx - .06, an.maxx, an.minz, an.maxz], [an.minx, an.minx + .06, an.minz, an.minz + 1]]) for (const y of [F + .45, F + .9]) gBox(rails, x0, x1, y, y + .06, z0, z1);
+  const railMat = detMat('paint', 0xe0b030, { roughness: .45, metalness: .5 }); mergeBoxes(rails, railMat, 1);
+  if (railBars.length) { const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(railBars), railMat); m.userData.ownGeo = true; levelGroup.add(m); railBars.forEach((g) => g.dispose()); railBars.length = 0; }
+  // vent opening: a dark steel frame in the wall
+  const vt = R4(YARD.vent);
+  for (const q of [[vt.minx - .1, vt.maxx + .1, F - .02, F + .1], [vt.minx - .1, vt.maxx + .1, 4.82, 4.95], [vt.minx - .1, vt.minx + .02, F, 4.95], [vt.maxx - .02, vt.maxx + .1, F, 4.95]]) gBox(frames, q[0], q[1], q[2], q[3], vt.minz - .05, vt.maxz + .05);
+  mergeBoxes(frames, detMat('paint', 0x3a3f46, { roughness: .5, metalness: .6 }), 1); mergeBoxes(dark, new THREE.MeshStandardMaterial({ color: 0x24303c, roughness: .2, metalness: .4 }), 1);
+  // hall lights: lamps under the roof and a few real lights
+  const lamps = []; for (const x of [12.5, 20.5, 28.5]) for (const z of [12.5, 19.5]) { const px = x - W / 2, pz = z - H / 2; gBox(lamps, px - .6, px + .6, TOP - .12, TOP - .04, pz - .15, pz + .15); const pl = new THREE.PointLight(0xfff1dc, 1.25, 17, 2); pl.position.set(px, TOP - .5, pz); levelGroup.add(pl); }
+  mergeBoxes(lamps, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff4e0).multiplyScalar(1.8), toneMapped: false }), 1);
+}
+
 /* ================= PLAYER & INPUT ================= */
 const P = { punchP: 0, punchY: 0, sprayN: 0, lastShotT: -9, pos: new V3(), wallK: 0, vy: 0, onGround: true, land: 0, yaw: 0, pitch: 0, hp: 100, crouch: false, eye: 1.62, alive: true, bob: 0, speed: 0, w: 0, ammo: [30, 12], reserve: [90, Infinity], nextFire: 0, reloading: 0, switching: 0, bloom: 0, kick: 0, triggerHeld: false, triggerUsed: false, shake: 0 };
 const input = { f: 0, b: 0, l: 0, r: 0, fire: false, use: false, walk: false, jx: 0, jy: 0, auto: null };
@@ -3127,8 +3262,8 @@ function industrialProps(map, addSolid, th) {
   });
   // concrete pillars with a hazard band
   rects(map, 'o').forEach((q) => { for (let r = 0; r < q.h; r++) for (let c = 0; c < q.w; c++) {
-    const b = addSolid(q.c + c, q.r + r, 1, 1, th.wallH, .15), x = (b.minx + b.maxx) / 2, z = (b.minz + b.maxz) / 2;
-    box('pillar', .7, th.wallH, .7, x, 0, z); box('band', .72, .9, .72, x, .15, z);
+    const ph = L.def && L.def.yard ? YARD.top : th.wallH, b = addSolid(q.c + c, q.r + r, 1, 1, ph, .15), x = (b.minx + b.maxx) / 2, z = (b.minz + b.maxz) / 2; // in the port hall pillars carry the roof
+    box('pillar', .7, ph, .7, x, 0, z); box('band', .72, .9, .72, x, .15, z);
   } });
   // parked cars and vans: body, cabin, glass, wheels, bay lines
   const paints = ['carA', 'carB', 'carC', 'carD'];
@@ -3446,6 +3581,7 @@ function buildLevel(idx) {
     const pd = def.pad || 0; for (let r = pd + 1; r < H - pd - 1; r++) { if (r > pd + 3 && r < H - pd - 4) continue; for (let c = 10; c < W - 10; c++) { const i = r * W + c, k = Math.min(c, W - 1 - c); if (k < 15) { L.hf[i] = HOUSE.rise * 2 * (k - 9); L.stair[i] = c < W / 2 ? 1 : -1; } else L.hf[i] = HOUSE.floor; } }
     for (const r of [pd + 5, H - pd - 6]) for (let c = 10; c < W - 10; c++) { const k = Math.min(c, W - 1 - c), i = r * W + c; if (k < 15) { L.hf[i] = HOUSE.rise * 2 * (k - 9); L.stair[i] = c < W / 2 ? 1 : -1; } else if (k === 15) L.hf[i] = L.hf[(r === pd + 5 ? r - 1 : r + 1) * W + c] = HOUSE.floor; } // open stairs in the hall, a landing and a doorway into the gallery
   }
+  if (def.yard) yardHeights(W, H);
   if (def.houses) { // corner houses: the door opens on a staircase, the second floor is a raised part of the height field, so bots, bodies and grenades use it like any other floor
     L.hf = new Float32Array(W * H); L.stair = new Int8Array(W * H);
     for (const [mc, mr] of HOUSE.corners) for (let r = 1; r < 9; r++) for (let c = 1; c < 7; c++) { const i = (mr ? H - 1 - r : r) * W + (mc ? W - 1 - c : c); if (SOLID[map[(i / W) | 0][i % W]]) continue;
@@ -3511,6 +3647,7 @@ function buildLevel(idx) {
   };
   if (def.theme === 'city') { for (const st of [0, 1, 2]) mergeBoxes(rects(map.map((row, r) => [...row].map((ch, c) => (ch === '#' && cityStyle(c, r, W, H) === st ? '#' : ' ')).join('')), '#').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, th.wallH, 0); b.mat = 'wall'; return b; }), facadeMat(st), [3, 2.5, 3][st]); cityDressing(map, W, H, th.wallH); }
   else if (def.theme === 'desert') desertBuild(map, W, H, mergeBoxes, addSolid, th);
+  else if (def.yard) yardBuild(map, W, H, mergeBoxes, addSolid, th);
   else (MM ? () => {} : mergeBoxes)(rects(map, '#').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, th.wallH, 0); b.mat = 'wall'; if (MM) b.hide = true; return b; }), surfMat(th.wall, th.wallTint, null, { metalness: /corrugated/.test(th.wall) ? .35 : 0 }), TEX_M[th.wall] || 2.5);
   { const rf = new THREE.MeshStandardMaterial({ map: RACK_TEX, emissiveMap: RACK_EMI, emissive: 0xffffff, emissiveIntensity: 1.4, roughness: .55, metalness: .45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), rs = new THREE.MeshStandardMaterial({ map: TEX.metal_plate, color: 0x2a2f3a, roughness: .5, metalness: .6 });
     const list = rects(map, 'r').map((q) => addSolid(q.c, q.r, q.w, q.h, 2.2, .06));
@@ -3561,7 +3698,7 @@ function buildLevel(idx) {
   // rooftop: skyline + antenna
   if (th.sky) {
     const geos = []; for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2 + rnd(-.05, .05), d = rnd(48, 80), w = rnd(6, 14), h = rnd(10, 45); const g = boxGeo(w, h, w, 8); g.translate(Math.cos(a) * d, h / 2 - 22, Math.sin(a) * d); geos.push(g); }
-    const city = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), new THREE.MeshBasicMaterial({ map: WIN_TEX, fog: false })); city.userData.ownGeo = true; levelGroup.add(city);
+    const city = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), (th.dayCity ? new THREE.MeshBasicMaterial({ color: th.dayCity, fog: false }) : new THREE.MeshBasicMaterial({ map: WIN_TEX, fog: false }))); city.userData.ownGeo = true; // daytime maps: hazy towers, no lit windows levelGroup.add(city);
   }
   if (def.pit) buildPit(map, W, H, mergeBoxes, th);
   // pickups
@@ -3627,7 +3764,7 @@ function buildLevel(idx) {
 }
 function spawnBot(x, z, boss) {
   const d = L.def.diff, r = makeUnit(boss ? 'boss' : (L.bots.length % 3 === 2 ? 'enemy' : 'merc'));
-  r.o.position.set(x, 0, z); r.o.rotation.y = Math.random() * Math.PI * 2; levelGroup.add(r.o);
+  r.o.position.set(x, hAt(x, z), z); r.o.rotation.y = Math.random() * Math.PI * 2; levelGroup.add(r.o); // bots placed on a catwalk or a roof stand on it
   const bot = { r, pos: r.o.position, boss: !!boss, hp: boss ? 900 : 100, maxHp: boss ? 900 : 100, /* same health as the player */ state: 'patrol', home: new V3(x, 0, z), path: null, pathI: 0, pathT: 0, goal: null,
     yaw: r.o.rotation.y, seeT: 0, lastSeen: new V3(), lastSeenT: -99, react: 0, fireCd: rnd(.5, 1.5), burst: 0, burstT: 0, coverT: 0, coverUntil: 0, strafe: 0, strafeT: 0, dead: false, deadT: 0, losT: Math.random() * .15, sees: false, spotted: -99, waitT: rnd(0, 2), id: L.bots.length + 1, s: r.scale, human: !!r.human };
   bot.name = boss ? 'Kernel Panic' : NC_NAMES[L.bots.length % NC_NAMES.length]; bot.k = 0; playAnim(r, 'Idle', 0); L.bots.push(bot); if (boss) L.boss = bot;
@@ -4383,7 +4520,7 @@ function objectiveText() {
   const m = L.def.mode, alive = L.bots.filter((b) => !b.dead).length;
   if (m === 'elim') return `${L.def.goal}: ${L.totalBots - alive} / ${L.totalBots}`;
   if (m === 'defuse') return L.bombs[0].done ? 'Бомбу знешкоджено' : `${L.def.goal} (позначка на радарі)`;
-  if (m === 'rescue') return L.hostage.following ? 'Доведи Mia до зони евакуації (блакитне коло)' : 'Знайди Mia в дальній переговорці';
+  if (m === 'rescue') return L.hostage.following ? 'Доведи Mia до зони евакуації (блакитне коло)' : (L.def.yard ? 'Знайди Mia в південно-західному куті складу' : 'Знайди Mia в дальній переговорці');
   if (m === 'hold') return `${L.def.goal}: ${Math.floor(L.holdT)} / ${L.def.hold} с`;
   if (m === 'final') { const left = L.bombs.filter((b) => !b.done).map((b) => b.label); return (left.length ? 'Бомби: ' + left.join(', ') : 'Бомби знешкоджено') + ' · ' + (L.boss && !L.boss.dead ? 'Kernel Panic активний' : 'Kernel Panic знешкоджено'); }
   return '';
@@ -4867,7 +5004,7 @@ function arsenalScreen(back) {
   ovBox.querySelectorAll('.ac').forEach((b) => { b.onclick = () => info(b.dataset.k); }); info('ak');
   $('#bArsBack').onclick = back;
 }
-const LV_ART = ['openspace', 'lobby', 'server', 'meeting', 'roof', 'stock', 'garage', 'dc']; // campaign stage i = online map with lv i (own renders in assets/img/maps)
+const LV_ART = ['openspace', 'lobby', 'server', 'meeting', 'roof', 'stock', 'garage', 'dc', 'desert', 'yard']; // campaign stage i = online map with lv i (own renders in assets/img/maps)
 function menu() {
   mpClose();
   state = 'menu'; if (document.pointerLockElement) document.exitPointerLock();
@@ -5029,7 +5166,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261221i'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261221j'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
