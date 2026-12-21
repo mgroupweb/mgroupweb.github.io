@@ -2530,32 +2530,32 @@ function gunVM(key) { // first person model for a catalogue weapon, built on fir
 }
 
 const WEAPONS = [
-  { id: 'rifle', name: 'M4A1', vm: null, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 28, head: 3, auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
-  { id: 'pistol', name: 'Glock 19', vm: null, mag: 12, reserveStart: Infinity, reserveMax: Infinity, rate: .17, dmg: 36, head: 2.6, auto: false, spread: .004, moveSpread: .02, bloom: .01, recoil: .02, reload: 1.3, sfx: 'pistol' },
+  { id: 'rifle', name: 'M4A1', vm: null, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 30, head: 4, fo: [30, .75], auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
+  { id: 'pistol', name: 'Glock 19', vm: null, mag: 12, reserveStart: Infinity, reserveMax: Infinity, rate: .17, dmg: 25, head: 3.2, fo: [14, .6], auto: false, spread: .004, moveSpread: .02, bloom: .01, recoil: .02, reload: 1.3, sfx: 'pistol' },
   { id: 'knife', name: 'Ніж', vm: null, melee: true, mag: Infinity, reserveStart: Infinity, reserveMax: Infinity, rate: .42, dmg: 55, head: 1.6, auto: true, spread: 0, moveSpread: 0, bloom: 0, recoil: 0, reload: 1, sfx: 'knife' }
 ];
 
 // weapons found on the map: primary slot ('p') or pistol slot ('s'). axis = where the muzzle of the source model points
 // models: Quaternius (CC0), J-Toastie and AdamKokrito (CC-BY 3.0), see assets/CREDITS.md
 const GUNS = {
-  ak: { name: 'M4A1', cls: 'p', model: 'g3_m4', axis: '+z', len: .88, grip: .36, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 28, head: 3, auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
-  glock: { name: 'Glock 19', cls: 's', model: 'g3_glock', axis: '+z', len: .19, grip: .25, mag: 12, reserveStart: Infinity, reserveMax: Infinity, rate: .17, dmg: 36, head: 2.6, auto: false, spread: .004, moveSpread: .02, bloom: .01, recoil: .02, reload: 1.3, sfx: 'pistol' },
+  ak: { name: 'M4A1', cls: 'p', model: 'g3_m4', axis: '+z', len: .88, grip: .36, mag: 30, reserveStart: 90, reserveMax: 180, rate: .1, dmg: 30, head: 4, fo: [30, 0.75], auto: true, spread: .006, moveSpread: .03, bloom: .004, recoil: .012, reload: 2.0, sfx: 'rifle' },
+  glock: { name: 'Glock 19', cls: 's', model: 'g3_glock', axis: '+z', len: .19, grip: .25, mag: 12, reserveStart: Infinity, reserveMax: Infinity, rate: .17, dmg: 25, head: 3.2, fo: [14, 0.6], auto: false, spread: .004, moveSpread: .02, bloom: .01, recoil: .02, reload: 1.3, sfx: 'pistol' },
   shotgun: { name: 'Помповий дробовик', cls: 'p', model: 'g3_shotgun', axis: '+z', len: 1.0, grip: .3, top: .01, pellets: 8, range: 14, mag: 6, reserveStart: 24, reserveMax: 48, rate: .85, dmg: 15, head: 1.6, auto: false, spread: .055, moveSpread: .02, bloom: 0, recoil: .05, reload: 2.6, sfx: 'shotgun' },
   sawedoff: { name: 'Обріз', cls: 'p', model: 'g3_sawed', axis: '+z', len: .62, grip: .3, pellets: 12, range: 13, mag: 2, reserveStart: 20, reserveMax: 40, rate: .3, dmg: 22, head: 1.5, auto: false, spread: .075, moveSpread: .02, bloom: 0, recoil: .07, reload: 1.9, sfx: 'shotgun' },
   double: { name: 'Двостволка', cls: 'p', model: 'w_double', axis: '-z', roll: Math.PI / 2, len: 1.05, grip: .28, pellets: 9, range: 16, mag: 2, reserveStart: 20, reserveMax: 40, rate: .28, dmg: 16, head: 1.6, auto: false, spread: .06, moveSpread: .02, bloom: 0, recoil: .07, reload: 2.2, sfx: 'shotgun' },
   pump590: { name: 'Дробовик 500', cls: 'p', model: 'w_m500', axis: '-z', len: 1.0, grip: .3, pellets: 8, range: 15, mag: 8, reserveStart: 32, reserveMax: 56, rate: .6, dmg: 13, head: 1.6, auto: false, spread: .05, moveSpread: .02, bloom: 0, recoil: .045, reload: 2.8, sfx: 'shotgun' },
   autoshot: { name: 'Автоматичний дробовик', cls: 'p', model: 'g3_autoshot', axis: '+z', len: .85, grip: .32, pellets: 6, range: 12, mag: 8, reserveStart: 32, reserveMax: 56, rate: .28, dmg: 11, head: 1.5, auto: true, spread: .065, moveSpread: .025, bloom: .006, recoil: .035, reload: 2.5, sfx: 'shotgun' },
-  sniper: { name: 'Снайперська гвинтівка', cls: 'p', model: 'g3_sniper', axis: '+z', len: 1.15, grip: .32, zoom: 20, mag: 5, reserveStart: 20, reserveMax: 30, rate: 1.25, dmg: 92, head: 3, auto: false, spread: .0004, moveSpread: .06, bloom: .03, recoil: .06, reload: 2.9, sfx: 'sniper' },
-  smg: { name: 'ПП «Оса»', cls: 'p', model: 'g3_smg', axis: '+z', len: .58, grip: .5, mag: 32, reserveStart: 128, reserveMax: 224, rate: .062, dmg: 17, head: 2.4, auto: true, spread: .012, moveSpread: .012, bloom: .003, recoil: .008, reload: 1.8, sfx: 'smg' },
-  smg2: { name: 'ПП «Шершень»', cls: 'p', model: 'g3_smg2', axis: '+z', len: .62, grip: .45, mag: 30, reserveStart: 120, reserveMax: 210, rate: .075, dmg: 20, head: 2.5, auto: true, spread: .01, moveSpread: .014, bloom: .003, recoil: .009, reload: 1.9, sfx: 'smg' },
+  sniper: { name: 'Снайперська гвинтівка', cls: 'p', model: 'g3_sniper', axis: '+z', len: 1.15, grip: .32, zoom: 20, mag: 5, reserveStart: 20, reserveMax: 30, rate: 1.25, dmg: 110, head: 3, auto: false, spread: .0004, moveSpread: .06, bloom: .03, recoil: .06, reload: 2.9, sfx: 'sniper' },
+  smg: { name: 'ПП «Оса»', cls: 'p', model: 'g3_smg', axis: '+z', len: .58, grip: .5, mag: 32, reserveStart: 128, reserveMax: 224, rate: .062, dmg: 17, head: 3, fo: [12, 0.5], auto: true, spread: .012, moveSpread: .012, bloom: .003, recoil: .008, reload: 1.8, sfx: 'smg' },
+  smg2: { name: 'ПП «Шершень»', cls: 'p', model: 'g3_smg2', axis: '+z', len: .62, grip: .45, mag: 30, reserveStart: 120, reserveMax: 210, rate: .075, dmg: 21, head: 3, fo: [14, 0.55], auto: true, spread: .01, moveSpread: .014, bloom: .003, recoil: .009, reload: 1.9, sfx: 'smg' },
   m79: { name: 'Гранатомет', cls: 'p', model: 'g3_m79', axis: '+x', len: .74, grip: .3, mag: 1, reserveStart: 4, reserveMax: 4, rate: .9, dmg: 0, head: 1, auto: false, spread: .002, moveSpread: .012, bloom: 0, recoil: .06, reload: 2.3, sfx: 'gl', gl: true, special: true },
-  flamer: { name: 'Вогнемет', cls: 'p', model: 'g3_flamer', axis: '+z', len: .95, grip: .35, mag: 100, reserveStart: 100, reserveMax: 100, rate: .05, dmg: 9, head: 1, auto: true, spread: 0, moveSpread: 0, bloom: 0, recoil: .0015, reload: 3.4, sfx: 'flame', flame: true, special: true },
-  ak74: { name: 'АК-74', cls: 'p', model: 'g3_ak74', axis: '+z', len: .94, grip: .37, mag: 30, reserveStart: 90, reserveMax: 180, rate: .092, dmg: 31, head: 3, auto: true, spread: .0075, moveSpread: .034, bloom: .005, recoil: .016, reload: 2.4, sfx: 'rifle' },
-  minigun: { name: 'Мінімган', cls: 'p', model: 'g3_minigun', axis: '+z', len: 1.05, grip: .45, mag: 200, reserveStart: 200, reserveMax: 400, rate: .042, dmg: 21, head: 2, auto: true, spread: .02, moveSpread: .055, bloom: .002, recoil: .005, reload: 4.4, sfx: 'smg' },
-  makarov: { name: 'ПМ (Макаров)', cls: 's', model: 'g3_makarov', axis: '+z', len: .2, grip: .05, mag: 8, reserveStart: 32, reserveMax: 64, rate: .16, dmg: 30, head: 2.8, auto: false, spread: .005, moveSpread: .022, bloom: .012, recoil: .022, reload: 1.6, sfx: 'pistol' },
-  lmg: { name: 'Кулемет', cls: 'p', model: 'g3_lmg', axis: '+z', len: 1.1, grip: .38, mag: 100, reserveStart: 200, reserveMax: 300, rate: .085, dmg: 30, head: 2.5, auto: true, spread: .012, moveSpread: .045, bloom: .004, recoil: .013, reload: 5.1, sfx: 'rifle' },
-  mp5: { name: 'MP5', cls: 'p', model: 'g3_mp5', axis: '+z', len: .68, grip: .42, mag: 30, reserveStart: 120, reserveMax: 210, rate: .08, dmg: 22, head: 2.6, auto: true, spread: .008, moveSpread: .014, bloom: .0025, recoil: .009, reload: 2.0, sfx: 'smg' },
-  revolver: { name: 'Револьвер .357', cls: 's', model: 'g3_revolver', axis: '+z', len: .3, grip: .18, top: .02, mag: 6, reserveStart: 36, reserveMax: 60, rate: .45, dmg: 62, head: 2.5, auto: false, spread: .003, moveSpread: .025, bloom: .02, recoil: .06, reload: 2.4, sfx: 'revolver' }
+  flamer: { name: 'Вогнемет', cls: 'p', model: 'g3_flamer', axis: '+z', len: .95, grip: .35, mag: 100, reserveStart: 100, reserveMax: 100, rate: .05, dmg: 11, head: 1, auto: true, spread: 0, moveSpread: 0, bloom: 0, recoil: .0015, reload: 3.4, sfx: 'flame', flame: true, special: true },
+  ak74: { name: 'АК-74', cls: 'p', model: 'g3_ak74', axis: '+z', len: .94, grip: .37, mag: 30, reserveStart: 90, reserveMax: 180, rate: .092, dmg: 35, head: 4, fo: [28, 0.72], auto: true, spread: .0075, moveSpread: .034, bloom: .005, recoil: .016, reload: 2.4, sfx: 'rifle' },
+  minigun: { name: 'Мінімган', cls: 'p', model: 'g3_minigun', axis: '+z', len: 1.05, grip: .45, mag: 200, reserveStart: 200, reserveMax: 400, rate: .042, dmg: 16, head: 2, fo: [18, 0.6], auto: true, spread: .02, moveSpread: .055, bloom: .002, recoil: .005, reload: 4.4, sfx: 'smg' },
+  makarov: { name: 'ПМ (Макаров)', cls: 's', model: 'g3_makarov', axis: '+z', len: .2, grip: .05, mag: 8, reserveStart: 32, reserveMax: 64, rate: .16, dmg: 22, head: 3.2, fo: [12, 0.55], auto: false, spread: .005, moveSpread: .022, bloom: .012, recoil: .022, reload: 1.6, sfx: 'pistol' },
+  lmg: { name: 'Кулемет', cls: 'p', model: 'g3_lmg', axis: '+z', len: 1.1, grip: .38, mag: 100, reserveStart: 200, reserveMax: 300, rate: .085, dmg: 34, head: 3, fo: [30, 0.75], auto: true, spread: .012, moveSpread: .045, bloom: .004, recoil: .013, reload: 5.1, sfx: 'rifle' },
+  mp5: { name: 'MP5', cls: 'p', model: 'g3_mp5', axis: '+z', len: .68, grip: .42, mag: 30, reserveStart: 120, reserveMax: 210, rate: .08, dmg: 24, head: 3, fo: [16, 0.6], auto: true, spread: .008, moveSpread: .014, bloom: .0025, recoil: .009, reload: 2.0, sfx: 'smg' },
+  revolver: { name: 'Револьвер .357', cls: 's', model: 'g3_revolver', axis: '+z', len: .3, grip: .18, top: .02, mag: 6, reserveStart: 36, reserveMax: 60, rate: .45, dmg: 52, head: 2.5, fo: [25, 0.7], auto: false, spread: .003, moveSpread: .025, bloom: .02, recoil: .06, reload: 2.4, sfx: 'revolver' }
 };
 const LOOT = ['shotgun', 'sawedoff', 'double', 'pump590', 'autoshot', 'sniper', 'smg', 'smg2', 'mp5', 'revolver', 'lmg', 'ak74', 'minigun', 'makarov'];
 const LOOT_NEW = ['ak74', 'minigun', 'makarov']; // codes after the specials
@@ -3330,6 +3330,7 @@ function buildLevel(idx) {
   map.forEach((row, i) => { if (row.length !== W) console.warn('map row width', idx, i, row.length); });
   L = { idx, def, theme: th, W, H, wins: [], panes: [], walk: new Uint8Array(W * H), gScore: new Float32Array(W * H), came: new Int32Array(W * H), closed: new Uint8Array(W * H),
     money: 1500, bots: [], bombs: [], pickups: [], nades: [], smokes: [], booms: [], spawns: [], hostage: null, extract: null, zone: null, time: 0, timer: def.timer || 0, kills: 0, shots: 0, hits: 0, heads: 0, holdT: 0, waveT: 3, done: false, failed: false, boss: null, defuseP: 0, totalBots: 0 };
+  P.flameHitT = P.flameNetT = P.burnTickT = P.burnT = P.throwT = 0; P.lastShotT = -9; if (typeof N !== 'undefined' && N.players) for (const rp of N.players.values()) rp.burnT = rp.burnTick = 0; // level time starts again at 0: timers from the last map would lock the flamer and grenades
   const wx = (c) => c - W / 2 + .5, wz = (r) => r - H / 2 + .5;
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) L.walk[r * W + c] = SOLID[map[r][c]] ? 0 : 1;
   const MM = def.mesh && window.MESH_MAPS && MESH_MAPS[def.mesh];
@@ -3604,7 +3605,7 @@ function fireWeapon() {
     for (const b of L.bots) { if (b.dead) continue; const h = rayBot(shotO, shotD, b, best); if (h) { best = h.t; hitBot = b; head = h.head; } }
     if (mpOn()) for (const rp of N.players.values()) { if (!rp.alive || !foe(rp) || !rp.unit || !rp.unit.o.visible) continue; const h = rayBot(shotO, shotD, rp, best); if (h) { best = h.t; hitRp = rp; hitBot = null; head = h.head; } }
     hitP.copy(shotO).addScaledVector(shotD, best); if (!firstHit) firstHit = hitP.clone(); glassAlong(shotO, shotD, best);
-    const fall = w.range ? clamp(1.3 - best / w.range, .12, 1) : 1, dmg = w.dmg * (head ? w.head : 1) * fall * penMul(tr, best);
+    const fall = w.range ? clamp(1.3 - best / w.range, .12, 1) : w.fo ? 1 - (1 - w.fo[1]) * clamp((best - w.fo[0]) / (2 * w.fo[0]), 0, 1) : 1, dmg = w.dmg * (head ? w.head : 1) * fall * penMul(tr, best);
     if (pi < 4) for (const q of tr.pens) if (q.t < best) { spark(q.pin, .12, 0xd8c8a8); spark(q.pout, .1, 0xd8c8a8); } // splinters / fluff where it went through
     if (!mzP) mzP = w.vm.userData.muzzle.getWorldPosition(new V3());
     if (pi < 4 || hitBot || hitRp) tracer(mzP, hitP);
@@ -4674,10 +4675,10 @@ function arsenalScreen(back) {
   <div class="ars">${keys.map((k) => `<button class="ac" data-k="${k}"><img alt="" src="${arsThumb(k)}"><b>${esc(data(k).name)}</b><span>${ARS_TYPE[k] || ARS_TYPE[GUN_ICON[k]] || ''}</span></button>`).join('')}</div>
   <div id="arsInfo" class="stat" style="min-height:120px"></div>
   <div class="row"><button class="btn" id="bArsBack">Назад</button></div>`);
-  const info = (k) => { const w = data(k), dmg = w.dmg * (w.pellets || 1), rpm = Math.round(60 / w.rate), acc = w.melee ? 1 : clamp(1 - (w.spread || 0) * 9, .05, 1); const eff = w.melee ? 2 : w.flame ? 6.5 : w.gl ? 40 : w.range ? w.range : Math.round(clamp(4 / Math.max(.0008, (w.spread || 0) + (w.bloom || 0) * 2), 15, 60));
+  const info = (k) => { const w = data(k), dmg = w.dmg * (w.pellets || 1), rpm = Math.round(60 / w.rate), acc = w.melee ? 1 : clamp(1 - (w.spread || 0) * 9, .05, 1); const eff = w.melee ? 2 : w.flame ? 6.5 : w.gl ? 40 : w.range ? w.range : w.fo ? w.fo[0] : Math.round(clamp(4 / Math.max(.0008, (w.spread || 0) + (w.bloom || 0) * 2), 15, 60));
     const bar = (lab, v, max, txt) => `<span>${lab}</span><i><u style="width:${clamp(v / max, .03, 1) * 100}%"></u></i><em>${txt}</em>`;
     $('#arsInfo').innerHTML = `<div style="font-weight:800;margin-bottom:8px">${esc(w.name)} <span class="small">${ARS_TYPE[k] || ARS_TYPE[GUN_ICON[k]] || ''}${PRICE[k] ? ' · $' + PRICE[k] : ''}</span></div><div class="astat">
-      ${bar('Шкода за постріл', dmg, 130, w.melee ? '55 / 65' : dmg)}${bar('Темп, пострілів/хв', rpm, 1000, rpm)}${bar('Точність', acc, 1, Math.round(acc * 100) + '%')}${w.melee ? '' : bar('Віддача', w.recoil || 0, .07, (w.recoil || 0) < .015 ? 'слабка' : (w.recoil || 0) < .04 ? 'середня' : 'сильна')}${bar('Ефективна дальність', eff, 60, w.gl ? 'до 40 м, вибух 6.5 м' : eff + ' м')}${w.melee ? '' : bar('Магазин', w.mag, 40, w.mag)}${w.zoom ? bar('Приціл', w.zoom, 20, '×' + Math.round(w.zoom / 5)) : ''}</div>`;
+      ${bar('Шкода за постріл', dmg, 130, w.melee ? '55 / 65' : dmg)}${w.melee || w.gl || w.flame ? '' : bar('Влучань до вбивства', 1 / Math.max(1, Math.ceil(100 / dmg)), 1, Math.ceil(100 / dmg) + (Math.ceil(100 / (dmg * w.head)) <= 1 ? ', у голову 1' : ', у голову ' + Math.ceil(100 / (dmg * w.head))))}${bar('Темп, пострілів/хв', rpm, 1000, rpm)}${bar('Точність', acc, 1, Math.round(acc * 100) + '%')}${w.melee ? '' : bar('Віддача', w.recoil || 0, .07, (w.recoil || 0) < .015 ? 'слабка' : (w.recoil || 0) < .04 ? 'середня' : 'сильна')}${bar('Ефективна дальність', eff, 60, w.gl ? 'до 40 м, вибух 6.5 м' : eff + ' м')}${w.melee ? '' : bar('Магазин', w.mag, 40, w.mag)}${w.zoom ? bar('Приціл', w.zoom, 20, '×' + Math.round(w.zoom / 5)) : ''}</div>`;
     ovBox.querySelectorAll('.ac').forEach((b) => b.classList.toggle('sel', b.dataset.k === k)); };
   ovBox.querySelectorAll('.ac').forEach((b) => { b.onclick = () => info(b.dataset.k); }); info('ak');
   $('#bArsBack').onclick = back;
@@ -4844,7 +4845,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261221d'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261221e'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
