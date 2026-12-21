@@ -17,6 +17,7 @@
 :root{--navy:#1F2544;--deep:#0d1124;--cyan:#40D0FF;--red:#ff4d5e;--amber:#ffc24b;--ink:#eef3ff;--muted:#9aa6c7;--card:rgba(13,17,36,.86);--line:rgba(64,208,255,.25)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--deep);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#adm{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(7,9,20,.55)}#adm[hidden],#flyTag[hidden]{display:none}#adm .box{max-width:460px}#flyTag{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:5;padding:4px 12px;border-radius:8px;border:1px solid rgba(64,208,255,.5);background:rgba(13,17,36,.75);color:#40d0ff;font:800 12px/1.4 system-ui,sans-serif;letter-spacing:.14em;pointer-events:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
 #hud.on{display:block}
@@ -430,6 +431,8 @@ const kl=()=>{try{const k=navigator.keyboard;if(!k||!k.lock)return;if(on())k.loc
 </div>
 
 <div id="menuBg" aria-hidden="true"><i></i><i></i></div>
+<div id="adm" hidden><div class="box"><div class="eyebrow">Пасхалка</div><h2>Адмінка</h2><p class="small" id="admNote"></p><div class="row"><button class="btn" id="admFly"></button><button class="btn ghost" id="admX">Закрити</button></div><p class="small">Політ: рух як завжди, <b>Пробіл</b> вгору, <b>C</b> або <b>Ctrl</b> вниз, <b>Shift</b> повільно. Адмінка відкривається сімома натисканнями «+» поспіль, закривається клавішею Esc.</p></div></div>
+<div id="flyTag" hidden>ПОЛІТ</div>
 <div class="ov" id="ov" hidden><div class="box" id="ovBox"></div></div>
 <div id="rotate">Поверни телефон горизонтально, щоб грати</div>
 <div id="loading"><div class="ldbox"><div class="ldbrand"><img src="assets/img/mgroup-logo-white.svg" alt="Mgroup"><b>STRIKE</b></div><div class="ldsub">MGROUP SWAT проти MGROUP Terrorist</div><div class="ldbar"><i id="ldFill"></i></div><div class="ldrow"><span id="ldNow">Підготовка...</span><b id="ldPct">0%</b></div><ul id="ldGroups"></ul><div class="ldtip" id="ldTip"></div></div></div>
@@ -2616,9 +2619,19 @@ function scatterLoot(map, W, H, seed) { // weapons lying around the level, same 
 const P = { punchP: 0, punchY: 0, sprayN: 0, lastShotT: -9, pos: new V3(), wallK: 0, vy: 0, onGround: true, land: 0, yaw: 0, pitch: 0, hp: 100, crouch: false, eye: 1.62, alive: true, bob: 0, speed: 0, w: 0, ammo: [30, 12], reserve: [90, Infinity], nextFire: 0, reloading: 0, switching: 0, bloom: 0, kick: 0, triggerHeld: false, triggerUsed: false, shake: 0 };
 const input = { f: 0, b: 0, l: 0, r: 0, fire: false, use: false, walk: false, jx: 0, jy: 0, auto: null };
 const keys = {};
+const ADM = { n: 0, t: 0 }; // easter egg: "+" seven times in a row opens a small admin panel with the fly mode
+const flyAllowed = () => !mpOn() || ![...N.players.values()].some((rp) => !rp.bot); // never against other people: only the campaign or a room with bots only
+function flySet(on) { P.fly = !!on && flyAllowed(); P.vy = 0; $('#flyTag').hidden = !P.fly; admDraw(); }
+function admDraw() { const b = $('#admFly'); if (!b) return; const ok = flyAllowed(); b.textContent = 'Режим польоту: ' + (P.fly ? 'увімкнено' : 'вимкнено'); b.disabled = !ok && !P.fly;
+  $('#admNote').textContent = ok ? 'Тут можна літати над картою. Працює в кампанії та в онлайн-кімнаті, де крім тебе лише боти.' : 'У кімнаті є інші гравці: політ вимкнено, щоб гра лишалась чесною.'; }
+function admOpen() { if (document.pointerLockElement) document.exitPointerLock(); input.fire = false; admDraw(); $('#adm').hidden = false; }
+$('#admFly').onclick = () => flySet(!P.fly); $('#admX').onclick = () => { $('#adm').hidden = true; };
 addEventListener('keydown', (e) => {
   if (e.repeat) { if (state === 'play') e.preventDefault(); return; }
   keys[e.code] = true;
+  if (e.key === '+' || e.code === 'NumpadAdd' || e.code === 'Equal') { const t = performance.now(); ADM.n = t - ADM.t < 1200 ? ADM.n + 1 : 1; ADM.t = t; if (ADM.n >= 7) { ADM.n = 0; admOpen(); } }
+  else if (!e.code.startsWith('Shift')) ADM.n = 0;
+  if (!$('#adm').hidden) { if (e.code === 'Escape') $('#adm').hidden = true; return; }
   if (e.code === KB.board && L && L.def.mode === 'mp') e.preventDefault();
   if (state !== 'play') return;
   if (e.code === KB.buy) { buyToggle(); return; }
@@ -2631,8 +2644,8 @@ addEventListener('keydown', (e) => {
   if (e.code === KB.quick) { const t = P.lastW !== undefined && P.lastW !== P.w ? P.lastW : (P.w === 0 ? 1 : 0); switchWeapon(t === 0 && P.hasPrim === false ? (P.w === 1 ? 2 : 1) : t); }
   if (e.code === KB.nade) throwNade();
   if (e.code === 'Digit4' || e.code === 'Digit5' || e.code === 'Digit6') selectNade(NADE_ORDER[+e.code.slice(-1) - 4]);
-  if (e.code === KB.crouch || (e.code === 'ControlLeft' && !Object.values(KB).includes('ControlLeft'))) P.crouch = save.crouchHold ? true : !P.crouch;
-  if (e.code === KB.jump) jump();
+  if (!P.fly && (e.code === KB.crouch || (e.code === 'ControlLeft' && !Object.values(KB).includes('ControlLeft')))) P.crouch = save.crouchHold ? true : !P.crouch;
+  if (e.code === KB.jump && !P.fly) jump();
   if (['Space', 'ArrowUp', 'ArrowDown', KB.jump, KB.board].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; if (save.crouchHold && state === 'play' && (e.code === KB.crouch || (e.code === 'ControlLeft' && !Object.values(KB).includes('ControlLeft')))) P.crouch = false; });
@@ -4300,8 +4313,8 @@ function updatePlayer(dt) {
   const sp = !P.alive ? 0 : L.defusing || (bombOn() && (N.round.phase === 'buy' || N.act)) ? 0 : (P.crouch ? 2.2 : walk ? 2.6 : P.zoom > .5 ? 2.5 : weaponSpeed(WEAPONS[P.w])) * (1 - (P.tag || 0)) * (1 - (P.landSlow || 0));
   // ground friction + acceleration and air strafing (GoldSrc-style): speed builds up and bleeds off instead of snapping
   const hv = P.hv || (P.hv = { x: 0, z: 0 }), ml = Math.hypot(mx, mz), wx = ml ? mx / ml : 0, wz = ml ? mz / ml : 0;
-  let wsp = sp * Math.min(1, ml);
-  groundAccel(hv, wx, wz, wsp, dt, P.onGround); // the same body rules as the bots (MOVE)
+  let wsp = sp * Math.min(1, ml) * (P.fly ? 1.6 : 1);
+  groundAccel(hv, wx, wz, wsp, dt, P.onGround || !!P.fly); // the same body rules as the bots (MOVE)
   if (!P.alive) { hv.x = 0; hv.z = 0; }
   const ox = P.pos.x, oz = P.pos.z, hv0 = Math.hypot(hv.x, hv.z), tx = ox + hv.x * dt, tz = oz + hv.z * dt; P.pos.x = tx; P.pos.z = tz;
   const tuck = !P.onGround && P.crouch && P.alive ? TUCK : 0; // legs pulled up in the air: obstacles below the tucked feet do not block
@@ -4310,9 +4323,11 @@ function updatePlayer(dt) {
   if (P.alive) keepInside(P.pos, ox, oz, .34, P.pos.y + tuck);
   if (dt > 0) { if (Math.abs(P.pos.x - tx) > 1e-4) hv.x = (P.pos.x - ox) / dt; if (Math.abs(P.pos.z - tz) > 1e-4) hv.z = (P.pos.z - oz) / dt; const q = Math.hypot(hv.x, hv.z); if (q > hv0 && q > .5) { const k = Math.max(hv0, .5) / q; hv.x *= k; hv.z *= k; } } // a wall only takes speed away, it never throws the body
   // vertical: gravity, landing on props, head against the ceiling
-  const prevY = P.pos.y; P.vy -= GRAVITY * dt; P.pos.y += P.vy * dt;
+  const prevY = P.pos.y; if (P.fly && !flyAllowed()) flySet(false);
+  if (P.fly && P.alive) { const up = (keys[KB.jump] ? 1 : 0) - (keys[KB.crouch] || keys.ControlLeft || keys.ControlRight ? 1 : 0); P.vy += (up * (walk ? 3 : 7) - P.vy) * Math.min(1, dt * 8); P.crouch = false; P.landSlow = 0; } else P.vy -= GRAVITY * dt;
+  P.pos.y += P.vy * dt; if (P.fly) P.pos.y = Math.min(P.pos.y, L.theme.ceil ? L.theme.wallH : L.theme.wallH + 6);
   const gH = groundUnder(P.pos.x, P.pos.z, .3, prevY + tuck);
-  if (L.tramp && trampStep(dt)) { /* thrown up */ } else if (P.pos.y <= gH) { if (!P.onGround && P.vy < -3) { P.land = Math.min(1, -P.vy / 9); P.landSlow = Math.max(P.landSlow || 0, clamp((-P.vy - 3) / 12, .1, .45)); SFX.land(); } P.pos.y = gH; P.vy = 0; P.onGround = true; } else P.onGround = false;
+  if (L.tramp && trampStep(dt)) { /* thrown up */ } else if (P.pos.y <= gH) { if (!P.onGround && P.vy < -3 && !P.fly) { P.land = Math.min(1, -P.vy / 9); P.landSlow = Math.max(P.landSlow || 0, clamp((-P.vy - 3) / 12, .1, .45)); SFX.land(); } P.pos.y = gH; P.vy = 0; P.onGround = true; } else P.onGround = false;
   if (L.hf && P.alive) for (const b of solids) { // the head stops under a roof and under the top of a window
     if (!b.y0 || b.glass || P.pos.x < b.minx - .34 || P.pos.x > b.maxx + .34 || P.pos.z < b.minz - .34 || P.pos.z > b.maxz + .34 || !overhead(b, prevY + tuck)) continue;
     const lim = b.y0 - (P.crouch ? 1.2 + tuck : 1.72); if (P.pos.y > lim) { P.pos.y = Math.max(lim, gH); if (P.vy > 0) P.vy = 0; }
@@ -4825,7 +4840,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261218zc'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261221a'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
