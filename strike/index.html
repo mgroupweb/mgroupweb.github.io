@@ -5029,7 +5029,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261221h'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261221i'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -5226,7 +5226,7 @@ function mpUpdate(dt) {
   roundUpdate(dt);
   // send own state ~15 Hz, ping every 4 s
   N.sendT -= dt; N.pingT -= dt;
-  if (N.sendT <= 0) mpSendState();
+  if (N.sendT <= 0 && P.alive) mpSendState(); // dead: nothing to send, a late packet from the body would show you there again after the respawn
   if (N.pingT <= 0) { N.pingT = 4; mpSend({ t: 'ping', c: performance.now() }); }
   if (N.godWs !== N.ws || N.godSent !== !!P.god) { N.godWs = N.ws; N.godSent = !!P.god; mpSend({ t: 'adm', god: N.godSent }); } // the room has to know: it counts every hit
   if (NB.size && isHost()) nbUpdate(dt);
@@ -5620,7 +5620,7 @@ function mpMsg(m) {
     case 'leave': if (rp) feed(`${rp.name} вийшов`); mpRemove(m.id); NB.delete(m.id); trapClear(m.id); break;
     case 'host': N.host = m.id; if (isHost()) { nbAdoptAll(); toast('Тепер ботами керує твій браузер', 2.4); } else NB.clear(); break;
     case 'bots': N.bots = m.n; break;
-    case 's': if (rp) mpPush(rp, m.v); break;
+    case 's': if (rp) { if (rp.deathP && performance.now() - rp.spawnT < 1200 && Math.hypot(m.v[0] - rp.deathP.x, m.v[1] - rp.deathP.z) < 1.2) break; mpPush(rp, m.v); } break; // a late packet from where they died, sent before the respawn
     case 'f':
       if (rp && isHost() && !NB.has(rp.id) && m.a && m.w < 13) nbHear(m.a[0], m.a[2], rp.id);
       if (rp && m.w === 16 && m.a[1] === 122) { if (m.a[0] === 0 || m.a[0] === 1) liftGo(m.a[0], m.a[2] ? 1 : 0, false, !!m.b[0]); break; }
@@ -5647,14 +5647,14 @@ function mpMsg(m) {
         feedKill(m.by === N.id ? PNAME() : kn, tq(kp2, m.by === N.id), gk, m.id === N.id ? PNAME() : vn, tq(vp2, m.id === N.id), m.head, m.by === N.id || m.id === N.id); }
       if (m.by === N.id) { N.k = m.k; L.kills++; if (!bombOn()) L.money += 300; if (m.head) L.heads++; SFX.kill(); N.streak = L.time - (N.lastKillT || -9) < 4 ? (N.streak || 1) + 1 : 1; N.lastKillT = L.time; if (N.streak === 2) voice('multi_kill'); }
       if (m.id === N.id) { N.d = m.d; P.alive = false; P.hp = 0; input.fire = false; N.armor = 0; N.helmet = false; N.kit = false; P.hasPrim = false; if (BUY.open) buyToggle(false); updateHpHud(); toast(bombOn() ? `${m.by === 0 ? 'Тебе накрило вибухом' : 'Тебе знешкодив ' + kn}. Чекай наступного раунду` : `Тебе знешкодив ${kn}. Відродження через 3 с`, 2.6); }
-      else if (rp) { rp.alive = false; rp.d = m.d; rp.deadT = L.time; playAnim(rp.unit, 'Death', .1); const kp = m.by === N.id ? P.pos : killer && killer.pos; if (rp.unit.o) deathFrom(rp.unit, kp ? kp.x : null, kp ? kp.z : null); }
+      else if (rp) { rp.alive = false; rp.d = m.d; rp.deadT = L.time; rp.deathP = rp.pos.clone(); playAnim(rp.unit, 'Death', .1); const kp = m.by === N.id ? P.pos : killer && killer.pos; if (rp.unit.o) deathFrom(rp.unit, kp ? kp.x : null, kp ? kp.z : null); }
       if (isHost() && (NB.get(m.id) || NB.get(m.by))) nbLearn(m);
       { const nb = NB.get(m.id); if (nb) { nb.alive = false; nb.act = ''; } }
       break;
     }
     case 'spawn':
       if (m.id === N.id) mpSpawnMe(m.sp, m.team);
-      else if (rp) { rp.alive = true; rp.hp = 100; rp.team = m.team; mpSkin(rp); rp.buf.length = 0; rp.unit.o.visible = false; playAnim(rp.unit, 'Idle', 0); if (rp.bot && isHost()) nbSpawn(m.id, m.sp, m.team); }
+      else if (rp) { rp.alive = true; rp.hp = 100; rp.team = m.team; mpSkin(rp); rp.buf.length = 0; rp.spawnT = performance.now(); rp.unit.o.visible = false; playAnim(rp.unit, 'Idle', 0); if (rp.bot && isHost()) nbSpawn(m.id, m.sp, m.team); }
       break;
     case 'team':
       if (m.id === N.id) { N.team = m.team; P.alive = false; toast(`Перехід у команду ${TEAM_NAME[m.team]}`, 2); }
