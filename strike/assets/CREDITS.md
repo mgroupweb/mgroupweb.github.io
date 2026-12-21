@@ -45,6 +45,9 @@ CC-BY files are credited below and in the game menu. Textures were downscaled to
 | `tex/metal_plate.jpg` | https://polyhaven.com/a/metal_plate | Poly Haven | CC0 1.0 |
 | `tex/corrugated_iron.jpg` | https://polyhaven.com/a/corrugated_iron | Poly Haven | CC0 1.0 |
 | `tex/asphalt_02.jpg` | https://polyhaven.com/a/asphalt_02 | Poly Haven | CC0 1.0 |
+| `tex/sandstone_blocks_08.webp`, `tex/sandstone_blocks_08_nor.webp`, `tex/sandstone_blocks_08_rough.webp`, `tex/2k/sandstone_blocks_08*.webp` (desert map) | https://polyhaven.com/a/sandstone_blocks_08 | Poly Haven | CC0 1.0 |
+| `tex/sand_03.webp`, `tex/sand_03_nor.webp`, `tex/sand_03_rough.webp`, `tex/2k/sand_03*.webp` (desert map) | https://polyhaven.com/a/sand_03 | Poly Haven | CC0 1.0 |
+| `tex/sandstone_cracks.webp`, `tex/sandstone_cracks_nor.webp`, `tex/sandstone_cracks_rough.webp`, `tex/2k/sandstone_cracks*.webp` (desert map) | https://polyhaven.com/a/sandstone_cracks | Poly Haven | CC0 1.0 |
 | `tex/dirty_carpet.jpg` | https://polyhaven.com/a/dirty_carpet | Poly Haven | CC0 1.0 |
 | `sfx/rifle.m4a` (AK-47 C_28P), `pistol.m4a` (Walther PPQ X_39P), `smg.m4a` (PPSh P_30P), `shotgun.m4a` (Mossberg N_30P), `sniper.m4a` (Tikka T3 W_29P), `revolver.m4a` (S&W 642 V_27P): one shot cut from each recording, mono, faded tail, AAC | https://opengameart.org/content/the-free-firearm-sound-library (The Free Firearm Sound Library, Prepared SFX Library) | The Free Firearm Sound Library team | CC0 1.0 |
 | `sfx/st_boots_*`, `st_tile_*`, `st_metal_*`, `st_wood_*` (footsteps; boots = concrete, also used muffled on carpet) | https://opengameart.org/content/footsteps-on-different-surfaces ("Footsteps on different surfaces" by congusbongus; derived from freesound.org recordings by swuing, ceberation and Eelke) | congusbongus | CC-BY 3.0 |
