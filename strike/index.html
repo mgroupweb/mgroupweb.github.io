@@ -2620,15 +2620,14 @@ const P = { punchP: 0, punchY: 0, sprayN: 0, lastShotT: -9, pos: new V3(), wallK
 const input = { f: 0, b: 0, l: 0, r: 0, fire: false, use: false, walk: false, jx: 0, jy: 0, auto: null };
 const keys = {};
 const ADM = { n: 0, t: 0 }; // easter egg: "+" seven times in a row opens a small admin panel with the fly mode
-const flyAllowed = () => !mpOn() || ![...N.players.values()].some((rp) => !rp.bot); // never against other people: only the campaign or a room with bots only
+const flyAllowed = () => true; // the owner wants the admin options everywhere, people in the room or not
 const ADM_OPT = [['fly', 'admFly', 'Режим польоту'], ['god', 'admGod', 'Безсмертя'], ['inf', 'admAmmo', 'Нескінченні патрони']];
 function flySet(on) { P.fly = !!on && flyAllowed(); P.vy = 0; admDraw(); }
 function admSet(k, on) { if (k === 'fly') return flySet(on); P[k] = !!on && flyAllowed(); admDraw(); }
-function admOff() { if (P.fly || P.god || P.inf) { P.fly = P.god = P.inf = false; P.vy = 0; admDraw(); } } // somebody real came in: every cheat goes off
 function admDraw() { const ok = flyAllowed(), on = ADM_OPT.filter(([k]) => P[k]);
   $('#flyTag').hidden = !on.length; $('#flyTag').textContent = on.map(([k]) => ({ fly: 'ПОЛІТ', god: 'БЕЗСМЕРТЯ', inf: '∞ ПАТРОНИ' })[k]).join(' · ');
   for (const [k, id, name] of ADM_OPT) { const b = $('#' + id); b.textContent = name + ': ' + (P[k] ? 'увімкнено' : 'вимкнено'); b.classList.toggle('off', !P[k]); b.disabled = !ok && !P[k]; }
-  $('#admNote').textContent = ok ? 'Працює в кампанії та в онлайн-кімнаті, де крім тебе лише боти.' : 'У кімнаті є інші гравці: усе вимкнено, щоб гра лишалась чесною.'; }
+  $('#admNote').textContent = 'Працює всюди: у кампанії та в будь-якій онлайн-кімнаті.'; }
 function admOpen() { if (document.pointerLockElement) document.exitPointerLock(); input.fire = false; admDraw(); $('#adm').hidden = false; }
 for (const [k, id] of ADM_OPT) $('#' + id).onclick = () => admSet(k, !P[k]); $('#admX').onclick = () => { $('#adm').hidden = true; };
 addEventListener('keydown', (e) => {
@@ -4328,7 +4327,7 @@ function updatePlayer(dt) {
   if (P.alive) keepInside(P.pos, ox, oz, .34, P.pos.y + tuck);
   if (dt > 0) { if (Math.abs(P.pos.x - tx) > 1e-4) hv.x = (P.pos.x - ox) / dt; if (Math.abs(P.pos.z - tz) > 1e-4) hv.z = (P.pos.z - oz) / dt; const q = Math.hypot(hv.x, hv.z); if (q > hv0 && q > .5) { const k = Math.max(hv0, .5) / q; hv.x *= k; hv.z *= k; } } // a wall only takes speed away, it never throws the body
   // vertical: gravity, landing on props, head against the ceiling
-  const prevY = P.pos.y; if ((P.fly || P.god || P.inf) && !flyAllowed()) admOff();
+  const prevY = P.pos.y;
   if (P.fly && P.alive) { const up = (keys[KB.jump] ? 1 : 0) - (keys[KB.crouch] || keys.ControlLeft || keys.ControlRight ? 1 : 0); P.vy += (up * (walk ? 3 : 7) - P.vy) * Math.min(1, dt * 8); P.crouch = false; P.landSlow = 0; } else P.vy -= GRAVITY * dt;
   P.pos.y += P.vy * dt; if (P.fly) P.pos.y = Math.min(P.pos.y, L.theme.ceil ? L.theme.wallH : L.theme.wallH + 6);
   const gH = groundUnder(P.pos.x, P.pos.z, .3, prevY + tuck);
@@ -4845,7 +4844,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261221b'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261221c'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
