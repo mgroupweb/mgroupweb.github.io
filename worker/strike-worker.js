@@ -32,7 +32,7 @@ const SITE_R = 2.6;
 const SITE_DEF = { office: { x: 5.5, A: -7, B: 6 }, warehouse: { x: 3.5, A: -6, B: 6 }, parking: { x: 4.5, A: -5, B: 5 } };
 // campaign maps: fixed [x, z] per site (whole map, defenders always spawn next to the sites)
 const SITE_FIXED = { desert: { A: [-12.5, 6.5], B: [11.5, 6.5] }, block: { A: [-12.5, 0.0], B: [12.5, 0.0] }, terminal: { A: [-15.5, 0.0], B: [15.5, 0.0] }, showroom: { A: [-11.5, -0.5], B: [11.5, -0.5] }, openspace: { A: [-0.5, -7.5], B: [-10.5, 7.5] }, lobby: { A: [-8.5, 3.5], B: [10.5, 4.5] }, server: { A: [-9.5, -2.5], B: [0.5, 9.5] }, meeting: { A: [-3.5, 9.5], B: [8.5, 9.5] }, roof: { A: [-8.5, 3.0], B: [9.5, 4.0] }, stock: { A: [-11.5, 0.5], B: [-1.5, 8.5] }, garage: { A: [16.5, -8.5], B: [-0.5, 4.5] }, dc: { A: [16.5, -8.0], B: [-2.5, 8.0] } };
-const PRICE = { makarov: 400, ak74: 2500, minigun: 6400, revolver: 600, smg2: 1050, smg: 1250, mp5: 1500, sawedoff: 1100, double: 1050, shotgun: 1200, pump590: 1300, autoshot: 2000, ak: 2700, lmg: 5200, sniper: 4750, armor: 650, helmet: 1000, frag: 300, flash: 200, smoke: 300, kit: 400 };
+const PRICE = { makarov: 400, ak74: 2500, minigun: 6400, revolver: 600, smg2: 1050, smg: 1250, mp5: 1500, sawedoff: 1100, double: 1050, shotgun: 1200, pump590: 1300, autoshot: 2000, ak: 2700, lmg: 5200, sniper: 4750, armor: 650, helmet: 1000, frag: 300, flash: 200, smoke: 300, kit: 400, mine: 400, trip: 350 };
 const KILL_CASH = (w) => w === 2 ? 1500 : w >= 3 && w <= 7 ? 900 : w === 8 ? 100 : w >= 9 && w <= 11 ? 600 : 300; // codes = client GUN_CODES: 2 knife, 3-7 shotguns, 8 sniper, 9-11 SMGs, 13+ grenades
 
 const json = (o) => JSON.stringify(o);
@@ -204,13 +204,13 @@ export class Room {
       p.v = [r2(x), r2(z), r2(yaw % (Math.PI * 2)), r2(pitch), v[4] ? 1 : 0, r2(spd), Math.round(w), r2(y)];
       if (p.alive) this.broadcast({ t: 's', id: p.id, v: p.v }, p.bot ? null : p);
     } else if (m.t === 'f') { // shot for tracer and sound
-      if (!p.alive || !Array.isArray(m.a) || !Array.isArray(m.b) || m.a.length !== 3 || m.b.length !== 3) return;
+      if ((!p.alive && m.w !== 19) || !Array.isArray(m.a) || !Array.isArray(m.b) || m.a.length !== 3 || m.b.length !== 3) return; // 19: a mine or tripwire going off, also after its owner died
       const a = m.a.map((n) => num(n, -200, 200)), b = m.b.map((n) => num(n, -200, 200));
       if (a.includes(null) || b.includes(null)) return;
       p.safeUntil = 0; // shooting ends the spawn protection
       this.broadcast({ t: 'f', id: p.id, a: a.map(r2), b: b.map(r2), w: Math.round(num(m.w, 0, 63) || 0) }, p.bot ? null : p);
     } else if (m.t === 'h') { // shooter reports a hit
-      if (this.phase !== 'play' || !p.alive) return;
+      if (this.phase !== 'play' || (!p.alive && m.w !== 20)) return; // 20: blast of a mine or tripwire, it outlives its owner
       if (this.mode === 'bomb' && this.r && (this.r.phase === 'buy' || this.r.phase === 'over')) return;
       if (now - p.hitWin > 1000) { p.hitWin = now; p.hits = 0; }
       if (++p.hits > 12) return; // faster than any weapon fires
