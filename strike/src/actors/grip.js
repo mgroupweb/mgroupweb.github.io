@@ -7,7 +7,7 @@ export const HOLD = {
   sniper: { m: 'sh', R: [.36, 5, 'sw'], L: [.675, -1, 'vert'] }, lmg: { m: 'sh', R: [.3, -4, 'pg'], L: [.6, -5, 'vert'] },
   shotgun: { m: 'sh', R: [.27, 1.5, 'sw'], L: [.68, -1, 'under'] }, pump590: { m: 'sh', R: [.27, .5, 'sw'], L: [.62, 1, 'under'] }, double: { m: 'sh', R: [.31, 3.5, 'sw'], L: [.58, 4.5, 'under'] },
   autoshot: { m: 'sh', R: [.3, -5, 'pg'], L: [.66, -2.5, 'under'] }, m79: { m: 'sh', R: [.33, -1.5, 'sw'], L: [.72, -2.5, 'under'] },
-  smg: { m: 'sh', out: .14, R: [.33, 3, 'pg'], L: [.8, 5, 'under'] }, smg2: { m: 'sh', R: [.4, 0, 'pg'], L: [.85, -4, 'vert'] }, mp5: { m: 'sh', R: [.38, -5, 'pg'], L: [.69, 2.5, 'under'] },
+  smg: { m: 'sh', out: .14, R: [.33, 3, 'pg'], L: [.8, 5, 'under'] }, smg2: { m: 'sh', R: [.4, 0, 'pg'], L: [.85, -4, 'vert'] }, mp5: { m: 'sh', R: [.39, -5, 'pg'], L: [.79, 3, 'under'] },
   sawedoff: { m: 'hip', at: [.75, -.17, .26], R: [.17, -1, 'sw'], L: [.7, -2.5, 'under'] }, flamer: { m: 'hip', at: [.95, -.26, .16], R: [.075, -5, 'pg'], L: [.52, 1, 'under'] },
   minigun: { m: 'hip', at: [1, -.27, .2], R: [.05, 8, 'pg'], L: [.3, 4, 'vert'] },
   glock: { m: 'pi', R: [.27, -2.5, 'pg'], L: [.3, -3.2, 'sup'] }, makarov: { m: 'pi', R: [.15, -2, 'pg'], L: [.18, -2.8, 'sup'] }, revolver: { m: 'pi', R: [.15, -2, 'pg'], L: [.19, -2.8, 'sup'] }
