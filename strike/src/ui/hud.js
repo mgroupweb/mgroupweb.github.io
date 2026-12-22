@@ -90,8 +90,9 @@ function updateHud(dt) {
   if (mpOn() && N.act) { pg.classList.add('on'); $('#progLab').textContent = N.act === 'plant' ? 'Закладання бомби...' : 'Знешкодження...'; $('#progBar').style.width = Math.min(100, N.actP / (N.act === 'plant' ? PLANT_S : N.kit ? KIT_S : DEFUSE_S) * 100) + '%'; }
   else if (L.freeing) { pg.classList.add('on'); $('#progLab').textContent = 'Звільнення заручниці...'; $('#progBar').style.width = Math.min(100, L.freeP / 2.2 * 100) + '%'; }
   else if (L.defusing) { pg.classList.add('on'); $('#progLab').textContent = 'Знешкодження...'; $('#progBar').style.width = (L.defuseP / 5 * 100) + '%'; }
-  else if (L.def.mode === 'hold') { pg.classList.add('on'); $('#progLab').textContent = L.holdState === 'ok' ? 'Передача патчу' : L.holdState === 'contested' ? 'Зону атакують: передача на паузі' : 'Повернись у зону антени'; $('#progBar').style.width = (L.holdT / L.def.hold * 100) + '%'; }
+  else if (!mpOn() && L.def.mode === 'hold') { pg.classList.add('on'); $('#progLab').textContent = L.holdState === 'ok' ? 'Передача патчу' : L.holdState === 'contested' ? 'Зону атакують: передача на паузі' : 'Повернись у зону антени'; $('#progBar').style.width = (L.holdT / L.def.hold * 100) + '%'; }
   else pg.classList.remove('on');
+  pg.classList.toggle('txt', !mpOn() && L.def.mode === 'hold' && !L.freeing && !L.defusing && L.holdState !== 'ok' && L.holdState !== 'contested'); // outside the zone: the hint alone, an empty bar looks like a stray grey line
   if (hudT > 0) return; hudT = .1;
   $('#objText').textContent = objectiveText();
   const bd = $('#board'), showB = mpOn() ? (keys[KB.board] || !P.alive || N.phase !== 'play') : !!keys[KB.board]; bd.classList.toggle('on', showB); if (showB) bd.innerHTML = mpOn() ? mpBoardHtml() : spBoardHtml();
