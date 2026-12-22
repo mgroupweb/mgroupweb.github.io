@@ -1,4 +1,5 @@
 import '../fx/pools.js'; // keeps evaluation order
+import { dressArms } from './arms.js';
 import { V3, clamp } from '../core/math.js';
 import { camera } from '../engine/renderer.js';
 import { FLASH_TEX, MODELS, gltfLoader } from '../engine/assets.js';
@@ -32,6 +33,7 @@ function buildFpsVM(key, eye, tipWorld, tipBone, flashSize, swap) {
   const src = MODELS[key], o = swap ? THREE.SkeletonUtils.clone(src.scene) : src.scene, g = new THREE.Group(), h = new THREE.Group();
   h.rotation.y = Math.PI / 2; h.scale.setScalar(VM_K); h.position.set(-eye[2] * VM_K, -eye[1] * VM_K, eye[0] * VM_K); h.add(o); g.add(h);
   o.traverse((m) => { if (m.isMesh) { m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false; if (m.material.name === 'Shirt') { m.material = m.material.clone(); m.material.color.setHex(0x2a3352).convertSRGBToLinear(); } } });
+  dressArms(o, /^(Shirt|Skin|Glove)$/);
   const mixer = new THREE.AnimationMixer(o), actions = {};
   src.animations.forEach((c) => { actions[c.name.replace(/^.*\|/, '')] = mixer.clipAction(c); });
   ['Shoot', 'Reload'].forEach((n) => { actions[n].setLoop(THREE.LoopOnce); actions[n].clampWhenFinished = true; });
@@ -62,6 +64,7 @@ function buildFpsVM(key, eye, tipWorld, tipBone, flashSize, swap) {
 function buildSfVM(key, flashSize, swap) { // Sketchfab FPS pack: one timeline cut into clips, camera joint = our eye; swap = a catalogue gun held by these arms instead of the M4
   const src = MODELS[key], o = swap ? THREE.SkeletonUtils.clone(src.scene) : src.scene, g = new THREE.Group(), h = new THREE.Group(); h.add(o); g.add(h);
   o.traverse((m) => { if (m.isMesh) { m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false; if (m.material.name === 'Hand_D') { m.material.color.setHex(0x22343c).convertSRGBToLinear(); m.material.shininess = 4; if (m.material.specular) m.material.specular.setScalar(.04); } } }); // bare forearm -> QA uniform sleeve
+  dressArms(o, /^(Hand_D|Glove_D)$/);
   const clips = {}; src.animations.forEach((c) => { let a = 1e9, b = 0; c.tracks.forEach((t) => { a = Math.min(a, t.times[0]); b = Math.max(b, t.times[t.times.length - 1]); }); c.tracks.forEach((t) => t.shift(-a)); c.duration = b - a; clips[c.name] = c; });
   const mixer = new THREE.AnimationMixer(o), actions = {}, once = (n, c) => { if (!c) return; const a = mixer.clipAction(c); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; actions[n] = a; };
   const idle = clips.Reload.clone(); idle.name = 'Idle'; actions.Idle = mixer.clipAction(idle); actions.Idle.timeScale = 0;
@@ -135,6 +138,7 @@ function buildSfwVM(key) {
   const mats = new Map(); o.traverse((m) => { if (!m.isMesh) return; m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false;
     const one = (x) => { if (!mats.has(x)) { const y = x.clone(); if (y.metalness > .5) y.metalness = .5; if (x.name === 'Hand_D') y.color.setHex(0x22343c).convertSRGBToLinear(); else if (x.name !== 'Glove_D' && c.arms.test(x.name)) { y.map = null; y.color.setHex(/glove/i.test(x.name) ? SFW_GLOVE : SFW_SLEEVE).convertSRGBToLinear(); y.roughness = .85; y.metalness = 0; y.emissive && y.emissive.setHex(0); y.vertexColors = false; y.needsUpdate = true; } mats.set(x, y); } return mats.get(x); };
     m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material); });
+  dressArms(o, c.armsFrom ? SFW[c.armsFrom].arms : c.arms);
   const clean = (n) => n.replace(/^.*\|/, ''), byName = {}; src.animations.forEach((a) => { byName[clean(a.name)] = a; });
   const prep = (a) => { const n = a.clone(); if (c.shift) { let t0 = 1e9; n.tracks.forEach((t) => { t0 = Math.min(t0, t.times[0]); }); n.tracks.forEach((t) => t.shift(-t0)); n.resetDuration(); } return n; };
   const cut = (a, t0, t1) => { const n = a.clone(); n.tracks = n.tracks.map((t) => t.clone().trim(t0, t1).shift(-t0)).filter((t) => t.times.length); n.duration = Math.max(.05, t1 - t0); return n; };
@@ -227,6 +231,7 @@ function buildKnifeM4() {
   o.traverse((m) => { if (!m.isMesh) return; m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false;
     if (m.material.name === 'Hand_D' || m.material.name === 'Glove_D') { m.material = m.material.clone(); if (m.material.name === 'Hand_D') { m.material.color.setHex(0x22343c).convertSRGBToLinear(); m.material.shininess = 4; if (m.material.specular) m.material.specular.setScalar(.04); } }
     else m.visible = false; }); // the rifle, magazine and rounds stay in the rifle model
+  dressArms(o, /^(Hand_D|Glove_D)$/);
   const clip = src.animations.find((c) => c.name === 'Reload'), mixer = new THREE.AnimationMixer(o), idle = mixer.clipAction(clip); idle.timeScale = 0; idle.play(); mixer.update(0); h.updateMatrixWorld(true);
   const cam = o.getObjectByName('FPS_Camera_j_01'), cp = new V3().setFromMatrixPosition(cam.matrixWorld); h.rotation.y = Math.PI; h.position.set(cp.x, -cp.y - .02, cp.z - .12); g.updateMatrixWorld(true); // shoulders a little forward: the M4 arm is short for a one hand hold
   const B = (n) => o.getObjectByName(n), hand = B('RightHand_05'), at = (n) => hand.worldToLocal(B(n).getWorldPosition(new V3()));

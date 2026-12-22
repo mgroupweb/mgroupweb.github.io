@@ -9,6 +9,7 @@ import { adsPose, flash, gunLight, knifePose, knifePose2 } from '../weapons/view
 import { GUNS, WEAPONS } from '../weapons/catalog.js';
 import { liftStep, trampStep } from '../level/build.js';
 import { VIEW_PUNCH, adsP, finishReload, fireWeapon, startReload, updateRecoil } from '../weapons/fire.js';
+import { armTeam } from '../weapons/arms.js';
 import { MOVE, flashT, groundAccel, noise, setFlashT } from '../bots/body.js';
 import { eyeP } from '../bots/ai.js';
 
@@ -26,6 +27,7 @@ function weaponSpeed(w) { // run speed by what you carry: knife and pistols fast
 }
 const gunO = new V3(), GUN_RAY = [[0, 0], [.13, -.12], [.05, -.24]];
 function updatePlayer(dt) {
+  armTeam(mpOn() ? N.team : 'q');
   if (L.lifts && dt > 0) liftStep(dt);
   let mx = 0, mz = 0;
   if (input.auto) { mx = input.auto.x; mz = input.auto.z; }

@@ -2,6 +2,7 @@ import './renderer.js'; // keeps evaluation order
 import { $, IS_TOUCH } from '../core/config.js';
 import { V3, boxGeo, seededRnd } from '../core/math.js';
 import { canvas, renderer } from './renderer.js';
+import { roomFx } from './light.js';
 import { L, levelGroup, solids } from '../core/state.js';
 
 
@@ -128,6 +129,7 @@ const SURF_U = { sfN: { value: null }, sfAO: { value: null }, sfBox: { value: ne
   const t = SURF_U.sfN.value = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   const w = SURF_U.sfAO.value = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat); w.needsUpdate = true; }
 function surfFx(sh) {
+  roomFx(sh);
   Object.assign(sh.uniforms, SURF_U);
   sh.vertexShader = 'varying vec3 vSf, vSn;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
   { mat4 sm = modelMatrix;
@@ -269,9 +271,11 @@ const RACK_EMI = canvasTex(256, 256, (g, w, h) => {
 });
 const DAY_WIN = canvasTex(128, 256, (g, w, h) => { const R = seededRnd(8); g.fillStyle = '#c9c4ba'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { g.fillStyle = R() < .5 ? 'rgba(90,84,76,.08)' : 'rgba(255,255,255,.07)'; g.fillRect(R() * w, R() * h, 2 + R() * 6, 1 + R() * 9); }
   for (let y = 0; y < 8; y++) { g.fillStyle = 'rgba(70,66,60,.35)'; g.fillRect(0, y * 32 + 30, w, 2); for (let x = 0; x < 4; x++) { const v = 34 + R() * 46 | 0; g.fillStyle = '#eceae4'; g.fillRect(x * 32 + 7, y * 32 + 6, 18, 20); g.fillStyle = `rgb(${v},${v + 14},${v + 28})`; g.fillRect(x * 32 + 8, y * 32 + 7, 16, 18); if (R() < .4) { g.fillStyle = 'rgba(226,220,206,.75)'; g.fillRect(x * 32 + 8, y * 32 + 7, 5 + R() * 8, 18); } g.fillStyle = '#eceae4'; g.fillRect(x * 32 + 15, y * 32 + 7, 1, 18); } } });
-const WIN_TEX = canvasTex(64, 128, (g, w, h) => {
-  g.fillStyle = '#0b0e1c'; g.fillRect(0, 0, w, h);
-  for (let y = 4; y < h; y += 10) for (let x = 4; x < w; x += 10) { if (Math.random() < .45) { g.fillStyle = Math.random() < .7 ? '#ffd58a' : '#8fd8ff'; g.fillRect(x, y, 5, 6); } }
+const WIN_TEX = canvasTex(512, 512, (g, w, h) => { // 24 x 24 m of a tower at night: glass bands, slabs, a few rooms with people still at work
+  const R = seededRnd(4021), X = 14, Y = 8, cw = w / X, ch = h / Y; g.fillStyle = '#23262f'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < Y; y++) { const busy = R() < .22 ? .5 : .1; for (let x = 0; x < X; x++) { const px = x * cw + 2, py = y * ch + 12, ww = cw - 4, hh = ch - 18, gr = g.createLinearGradient(0, py, 0, py + hh), v = 14 + R() * 12 | 0; gr.addColorStop(0, `rgb(${v + 18},${v + 22},${v + 36})`); gr.addColorStop(1, `rgb(${v},${v + 3},${v + 10})`); g.fillStyle = gr; g.fillRect(px, py, ww, hh);
+      if (R() < busy) { const k = .35 + R() * .65, c = R() < .7 ? [255, 206, 142] : [206, 226, 255], q = g.createLinearGradient(0, py, 0, py + hh); q.addColorStop(0, `rgba(${c},${k})`); q.addColorStop(1, `rgba(${c},${k * .35})`); g.fillStyle = q; g.fillRect(px, py, ww, hh); if (R() < .5) { g.fillStyle = 'rgba(20,18,20,.6)'; g.fillRect(px + R() * ww * .6, py + hh * .55, ww * .35, hh * .45); } }
+      g.fillStyle = 'rgba(8,9,12,.7)'; g.fillRect(px + ww / 2 - .5, py, 1.4, hh); } g.fillStyle = '#2e323c'; g.fillRect(0, y * ch, w, 9); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y * ch + 9, w, 3); }
 });
 const SPARK_TEX = canvasTex(64, 64, (g) => {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,214,120,.9)'); gr.addColorStop(1, 'rgba(255,140,40,0)');

@@ -39,7 +39,7 @@ function prepModel(key) {
   if (PREP[key]) return PREP[key];
   const root = MODELS[key].scene; root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root), size = box.getSize(new V3()), parts = [];
-  root.traverse((o) => { if (o.isMesh) { o.material.side = THREE.FrontSide; parts.push({ geo: key === 'carton' ? liteGeo(o.geometry, 16) : o.geometry, mat: o.material, local: o.matrixWorld.clone(), name: o.name }); } });
+  root.traverse((o) => { if (o.isMesh) { if (/^(crate|carton)/.test(key) && !o.material.userData.aged) { o.material.userData.aged = 1; o.material.color.multiply(key === 'carton' ? new THREE.Color(.66, .58, .52) : new THREE.Color(.58, .72, .80)); o.material.roughness = .92; } o.material.side = THREE.FrontSide; parts.push({ geo: key === 'carton' ? liteGeo(o.geometry, 16) : o.geometry, mat: o.material, local: o.matrixWorld.clone(), name: o.name }); } });
   const norm = new THREE.Matrix4().makeScale(1 / size.x, 1 / size.y, 1 / size.z).multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
   return (PREP[key] = { parts, norm, size });
 }
@@ -223,15 +223,16 @@ const GRIME_TEX = canvasTex(512, 512, (g, w, h) => { // 2x2 atlas: stain, scuffs
 const cityRnd = seededRnd(7177);
 function cityLayer(w, h, near) {
   return canvasTex(w, h, (g) => {
-    if (!near) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#060a1c'); gr.addColorStop(.45, '#111a3a'); gr.addColorStop(.62, '#2b2c52'); gr.addColorStop(.7, '#4a3a55'); gr.addColorStop(1, '#1a1622'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    if (!near) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#070b18'); gr.addColorStop(.45, '#101829'); gr.addColorStop(.62, '#232a3d'); gr.addColorStop(.7, '#40383f'); gr.addColorStop(1, '#17151a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${.15 + cityRnd() * .5})`; g.fillRect(cityRnd() * w, cityRnd() * h * .45, 1, 1); } } // a few stars
     const base = near ? h * .98 : h * .72, n = near ? 9 : 46;
     for (let i = 0; i < n; i++) {
       const bw = near ? 60 + cityRnd() * 90 : 14 + cityRnd() * 36, bh = near ? h * (.35 + cityRnd() * .55) : 30 + cityRnd() * h * .34, x = near ? (i / n) * w + cityRnd() * 30 - 15 : cityRnd() * w, y = base - bh;
       const sh = near ? 14 + (i % 3) * 5 : 10 + (i % 4) * 4, gr = g.createLinearGradient(0, y, 0, base); gr.addColorStop(0, `rgb(${sh + 6},${sh + 9},${sh + 22})`); gr.addColorStop(1, `rgb(${sh},${sh + 2},${sh + 12})`); g.fillStyle = gr; g.fillRect(x, y, bw, bh);
       if (near) { g.fillStyle = 'rgba(120,140,190,.1)'; g.fillRect(x, y, 3, bh); } // lit edge
-      const cw = near ? 7 : 4, chh = near ? 9 : 5, lit = .25 + cityRnd() * .35, warm = cityRnd() < .7;
-      for (let yy = y + 5; yy < base - 4; yy += chh) for (let xx = x + 3; xx < x + bw - cw; xx += cw) { const r = cityRnd(); if (r < lit) { g.fillStyle = r < lit * .15 ? '#cfe8ff' : warm ? (r < lit * .6 ? '#ffd58a' : '#f2b765') : '#a9d4ff'; g.globalAlpha = .55 + cityRnd() * .45; g.fillRect(xx, yy, cw - (near ? 3 : 2), chh - (near ? 4 : 2)); g.globalAlpha = 1; } }
+      const cw = near ? 6 : 3, chh = near ? 8 : 4, lit = near ? .05 + cityRnd() * .1 : .04 + cityRnd() * .1; // most rooms are dark at this hour; some floors work late
+      for (let yy = y + 5; yy < base - 4; yy += chh) { const late = cityRnd() < .1 ? .55 : lit; for (let xx = x + 3; xx < x + bw - cw; xx += cw) { const q = cityRnd(), on = q < late; g.globalAlpha = on ? .2 + Math.pow(cityRnd(), 2) * .7 : .5; g.fillStyle = on ? (cityRnd() < .68 ? '#ffcf94' : '#d3e4ff') : near ? '#1d2436' : '#161b2c'; g.fillRect(xx, yy, cw - (near ? 1.6 : 1), chh - (near ? 3 : 1.6)); g.globalAlpha = 1; } }
+      if (!near) { g.fillStyle = 'rgba(58,54,84,.22)'; g.fillRect(x, y, bw, bh); } // haze of the distance
       if (cityRnd() < .35) { g.fillStyle = '#ff3b30'; g.fillRect(x + bw / 2 - 1, y - 3, near ? 3 : 2, near ? 3 : 2); } // aviation light
     }
     if (!near) { const gl = g.createLinearGradient(0, base - 30, 0, h); gl.addColorStop(0, 'rgba(255,170,90,0)'); gl.addColorStop(.5, 'rgba(255,170,90,.22)'); gl.addColorStop(1, 'rgba(30,24,30,1)'); g.fillStyle = gl; g.fillRect(0, base - 30, w, h - base + 30); } // street glow
@@ -249,7 +250,7 @@ const CITY_MAT = new THREE.ShaderMaterial({ polygonOffset: true, polygonOffsetFa
   fragmentShader: `uniform sampler2D far; uniform sampler2D near; varying vec2 vP; varying vec3 vC;
     vec4 layer(sampler2D t, float D, float S, float y0, float yS) { vec3 r = normalize(-vC); float k = D / max(.05, -r.z); vec2 p = vP + r.xy * k; return texture2D(t, vec2(p.x / S + .5, (p.y - y0) / yS)); }
     void main() { vec4 f = layer(far, 220.0, 520.0, -90.0, 260.0), n = layer(near, 40.0, 110.0, -38.0, 76.0);
-      vec3 c = mix(f.rgb, n.rgb, n.a); c = mix(c, vec3(.1, .1, .18), .06); gl_FragColor = vec4(c * 1.08, 1.0);
+      vec3 c = mix(f.rgb, n.rgb, n.a), v = normalize(vC); float fr = pow(1.0 - abs(v.z), 3.0), st = smoothstep(.34, .30, abs(fract((v.x * 1.7 + vP.x * .35) * .5) - .5)) * smoothstep(-.2, .5, v.y * -1.0 + vP.y * .4); c = c * c * 1.5 * (1.0 - fr * .6) + vec3(.050, .046, .040) * (.35 + st * .55 + fr * 3.0); gl_FragColor = vec4(c, 1.0); // the glass also mirrors a little of the lit room
       #include <encodings_fragment>
     }` });
 const BROKEN_TEX = canvasTex(256, 256, (g, w, h) => { // what is left in the frame: jagged shards along the edges, cracks

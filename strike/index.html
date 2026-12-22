@@ -9,45 +9,47 @@
 <title>Mgroup Strike: Bot Breach</title>
 <meta name="description" content="Тактичний 3D шутер від першої особи у браузері: найманці MGROUP Terrorist захопили офіс Mgroup. Вісім етапів: open space, лобі, бомба в серверній, заручник, утримання даху, склад, паркінг і фінальний бос.">
 <!-- modules:start (written by tools/release.mjs) -->
-<link rel="stylesheet" href="strike.css?v=20261222k">
-<script type="importmap">{"imports":{"./src/actors/grip.js":"./src/actors/grip.js?v=20261222k","./src/actors/patches.js":"./src/actors/patches.js?v=20261222k","./src/actors/units.js":"./src/actors/units.js?v=20261222k","./src/bots/ai.js":"./src/bots/ai.js?v=20261222k","./src/bots/body.js":"./src/bots/body.js?v=20261222k","./src/core/config.js":"./src/core/config.js?v=20261222k","./src/core/input.js":"./src/core/input.js?v=20261222k","./src/core/math.js":"./src/core/math.js?v=20261222k","./src/core/state.js":"./src/core/state.js?v=20261222k","./src/data/levels.js":"./src/data/levels.js?v=20261222k","./src/debug/qa.js":"./src/debug/qa.js?v=20261222k","./src/engine/assets.js":"./src/engine/assets.js?v=20261222k","./src/engine/audio.js":"./src/engine/audio.js?v=20261222k","./src/engine/post.js":"./src/engine/post.js?v=20261222k","./src/engine/renderer.js":"./src/engine/renderer.js?v=20261222k","./src/fx/pools.js":"./src/fx/pools.js?v=20261222k","./src/game/objectives.js":"./src/game/objectives.js?v=20261222k","./src/game/player.js":"./src/game/player.js?v=20261222k","./src/level/build.js":"./src/level/build.js?v=20261222k","./src/level/dressing.js":"./src/level/dressing.js?v=20261222k","./src/level/layouts.js":"./src/level/layouts.js?v=20261222k","./src/level/sky.js":"./src/level/sky.js?v=20261222k","./src/main.js":"./src/main.js?v=20261222k","./src/net/bots.js":"./src/net/bots.js?v=20261222k","./src/net/client.js":"./src/net/client.js?v=20261222k","./src/net/hits.js":"./src/net/hits.js?v=20261222k","./src/physics/hitbox.js":"./src/physics/hitbox.js?v=20261222k","./src/physics/nav.js":"./src/physics/nav.js?v=20261222k","./src/physics/projectile.js":"./src/physics/projectile.js?v=20261222k","./src/physics/ragdoll.js":"./src/physics/ragdoll.js?v=20261222k","./src/physics/world.js":"./src/physics/world.js?v=20261222k","./src/ui/hud.js":"./src/ui/hud.js?v=20261222k","./src/ui/screens.js":"./src/ui/screens.js?v=20261222k","./src/weapons/catalog.js":"./src/weapons/catalog.js?v=20261222k","./src/weapons/explosives.js":"./src/weapons/explosives.js?v=20261222k","./src/weapons/fire.js":"./src/weapons/fire.js?v=20261222k","./src/weapons/viewmodel.js":"./src/weapons/viewmodel.js?v=20261222k"}}</script>
-<link rel="modulepreload" href="./src/actors/grip.js?v=20261222k">
-<link rel="modulepreload" href="./src/actors/patches.js?v=20261222k">
-<link rel="modulepreload" href="./src/actors/units.js?v=20261222k">
-<link rel="modulepreload" href="./src/bots/ai.js?v=20261222k">
-<link rel="modulepreload" href="./src/bots/body.js?v=20261222k">
-<link rel="modulepreload" href="./src/core/config.js?v=20261222k">
-<link rel="modulepreload" href="./src/core/input.js?v=20261222k">
-<link rel="modulepreload" href="./src/core/math.js?v=20261222k">
-<link rel="modulepreload" href="./src/core/state.js?v=20261222k">
-<link rel="modulepreload" href="./src/data/levels.js?v=20261222k">
-<link rel="modulepreload" href="./src/debug/qa.js?v=20261222k">
-<link rel="modulepreload" href="./src/engine/assets.js?v=20261222k">
-<link rel="modulepreload" href="./src/engine/audio.js?v=20261222k">
-<link rel="modulepreload" href="./src/engine/post.js?v=20261222k">
-<link rel="modulepreload" href="./src/engine/renderer.js?v=20261222k">
-<link rel="modulepreload" href="./src/fx/pools.js?v=20261222k">
-<link rel="modulepreload" href="./src/game/objectives.js?v=20261222k">
-<link rel="modulepreload" href="./src/game/player.js?v=20261222k">
-<link rel="modulepreload" href="./src/level/build.js?v=20261222k">
-<link rel="modulepreload" href="./src/level/dressing.js?v=20261222k">
-<link rel="modulepreload" href="./src/level/layouts.js?v=20261222k">
-<link rel="modulepreload" href="./src/level/sky.js?v=20261222k">
-<link rel="modulepreload" href="./src/main.js?v=20261222k">
-<link rel="modulepreload" href="./src/net/bots.js?v=20261222k">
-<link rel="modulepreload" href="./src/net/client.js?v=20261222k">
-<link rel="modulepreload" href="./src/net/hits.js?v=20261222k">
-<link rel="modulepreload" href="./src/physics/hitbox.js?v=20261222k">
-<link rel="modulepreload" href="./src/physics/nav.js?v=20261222k">
-<link rel="modulepreload" href="./src/physics/projectile.js?v=20261222k">
-<link rel="modulepreload" href="./src/physics/ragdoll.js?v=20261222k">
-<link rel="modulepreload" href="./src/physics/world.js?v=20261222k">
-<link rel="modulepreload" href="./src/ui/hud.js?v=20261222k">
-<link rel="modulepreload" href="./src/ui/screens.js?v=20261222k">
-<link rel="modulepreload" href="./src/weapons/catalog.js?v=20261222k">
-<link rel="modulepreload" href="./src/weapons/explosives.js?v=20261222k">
-<link rel="modulepreload" href="./src/weapons/fire.js?v=20261222k">
-<link rel="modulepreload" href="./src/weapons/viewmodel.js?v=20261222k">
+<link rel="stylesheet" href="strike.css?v=20261222l">
+<script type="importmap">{"imports":{"./src/actors/grip.js":"./src/actors/grip.js?v=20261222l","./src/actors/patches.js":"./src/actors/patches.js?v=20261222l","./src/actors/units.js":"./src/actors/units.js?v=20261222l","./src/bots/ai.js":"./src/bots/ai.js?v=20261222l","./src/bots/body.js":"./src/bots/body.js?v=20261222l","./src/core/config.js":"./src/core/config.js?v=20261222l","./src/core/input.js":"./src/core/input.js?v=20261222l","./src/core/math.js":"./src/core/math.js?v=20261222l","./src/core/state.js":"./src/core/state.js?v=20261222l","./src/data/levels.js":"./src/data/levels.js?v=20261222l","./src/debug/qa.js":"./src/debug/qa.js?v=20261222l","./src/engine/assets.js":"./src/engine/assets.js?v=20261222l","./src/engine/audio.js":"./src/engine/audio.js?v=20261222l","./src/engine/light.js":"./src/engine/light.js?v=20261222l","./src/engine/post.js":"./src/engine/post.js?v=20261222l","./src/engine/renderer.js":"./src/engine/renderer.js?v=20261222l","./src/fx/pools.js":"./src/fx/pools.js?v=20261222l","./src/game/objectives.js":"./src/game/objectives.js?v=20261222l","./src/game/player.js":"./src/game/player.js?v=20261222l","./src/level/build.js":"./src/level/build.js?v=20261222l","./src/level/dressing.js":"./src/level/dressing.js?v=20261222l","./src/level/layouts.js":"./src/level/layouts.js?v=20261222l","./src/level/sky.js":"./src/level/sky.js?v=20261222l","./src/main.js":"./src/main.js?v=20261222l","./src/net/bots.js":"./src/net/bots.js?v=20261222l","./src/net/client.js":"./src/net/client.js?v=20261222l","./src/net/hits.js":"./src/net/hits.js?v=20261222l","./src/physics/hitbox.js":"./src/physics/hitbox.js?v=20261222l","./src/physics/nav.js":"./src/physics/nav.js?v=20261222l","./src/physics/projectile.js":"./src/physics/projectile.js?v=20261222l","./src/physics/ragdoll.js":"./src/physics/ragdoll.js?v=20261222l","./src/physics/world.js":"./src/physics/world.js?v=20261222l","./src/ui/hud.js":"./src/ui/hud.js?v=20261222l","./src/ui/screens.js":"./src/ui/screens.js?v=20261222l","./src/weapons/arms.js":"./src/weapons/arms.js?v=20261222l","./src/weapons/catalog.js":"./src/weapons/catalog.js?v=20261222l","./src/weapons/explosives.js":"./src/weapons/explosives.js?v=20261222l","./src/weapons/fire.js":"./src/weapons/fire.js?v=20261222l","./src/weapons/viewmodel.js":"./src/weapons/viewmodel.js?v=20261222l"}}</script>
+<link rel="modulepreload" href="./src/actors/grip.js?v=20261222l">
+<link rel="modulepreload" href="./src/actors/patches.js?v=20261222l">
+<link rel="modulepreload" href="./src/actors/units.js?v=20261222l">
+<link rel="modulepreload" href="./src/bots/ai.js?v=20261222l">
+<link rel="modulepreload" href="./src/bots/body.js?v=20261222l">
+<link rel="modulepreload" href="./src/core/config.js?v=20261222l">
+<link rel="modulepreload" href="./src/core/input.js?v=20261222l">
+<link rel="modulepreload" href="./src/core/math.js?v=20261222l">
+<link rel="modulepreload" href="./src/core/state.js?v=20261222l">
+<link rel="modulepreload" href="./src/data/levels.js?v=20261222l">
+<link rel="modulepreload" href="./src/debug/qa.js?v=20261222l">
+<link rel="modulepreload" href="./src/engine/assets.js?v=20261222l">
+<link rel="modulepreload" href="./src/engine/audio.js?v=20261222l">
+<link rel="modulepreload" href="./src/engine/light.js?v=20261222l">
+<link rel="modulepreload" href="./src/engine/post.js?v=20261222l">
+<link rel="modulepreload" href="./src/engine/renderer.js?v=20261222l">
+<link rel="modulepreload" href="./src/fx/pools.js?v=20261222l">
+<link rel="modulepreload" href="./src/game/objectives.js?v=20261222l">
+<link rel="modulepreload" href="./src/game/player.js?v=20261222l">
+<link rel="modulepreload" href="./src/level/build.js?v=20261222l">
+<link rel="modulepreload" href="./src/level/dressing.js?v=20261222l">
+<link rel="modulepreload" href="./src/level/layouts.js?v=20261222l">
+<link rel="modulepreload" href="./src/level/sky.js?v=20261222l">
+<link rel="modulepreload" href="./src/main.js?v=20261222l">
+<link rel="modulepreload" href="./src/net/bots.js?v=20261222l">
+<link rel="modulepreload" href="./src/net/client.js?v=20261222l">
+<link rel="modulepreload" href="./src/net/hits.js?v=20261222l">
+<link rel="modulepreload" href="./src/physics/hitbox.js?v=20261222l">
+<link rel="modulepreload" href="./src/physics/nav.js?v=20261222l">
+<link rel="modulepreload" href="./src/physics/projectile.js?v=20261222l">
+<link rel="modulepreload" href="./src/physics/ragdoll.js?v=20261222l">
+<link rel="modulepreload" href="./src/physics/world.js?v=20261222l">
+<link rel="modulepreload" href="./src/ui/hud.js?v=20261222l">
+<link rel="modulepreload" href="./src/ui/screens.js?v=20261222l">
+<link rel="modulepreload" href="./src/weapons/arms.js?v=20261222l">
+<link rel="modulepreload" href="./src/weapons/catalog.js?v=20261222l">
+<link rel="modulepreload" href="./src/weapons/explosives.js?v=20261222l">
+<link rel="modulepreload" href="./src/weapons/fire.js?v=20261222l">
+<link rel="modulepreload" href="./src/weapons/viewmodel.js?v=20261222l">
 <!-- modules:end -->
 <meta name="claude:search" content="Browser first person tactical shooter in Three.js. A hacker crew of armed mercenaries (Null Crew) took over the Mgroup office and took the staff's intern hostage. Eight stages with different objectives: clear the open space, clear the glass lobby, defuse a logic bomb in the server room, rescue the intern Mia from meeting rooms, hold the rooftop antenna point against waves, clear a warehouse with pallet racking, defuse a charge in an underground car park, and a final data centre level with two bombs and a boss. Enemy mercenaries and suited operators patrol, crouch behind desks, hide in cover, peek and shoot. Online team mode: QA vs Null Crew, up to 10 players per room, Cloudflare Durable Objects server. WASD and mouse with pointer lock, touch controls on phones. Uses CC-BY 3.0 soldier and weapon models (KolosStudios, J-Toastie, AdamKokrito) and CC0 models and textures from Quaternius and Poly Haven.">
 </head>
@@ -117,6 +119,6 @@ const kl=()=>{try{const k=navigator.keyboard;if(!k||!k.lock)return;if(on())k.loc
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script type="module" src="./src/main.js?v=20261222k"></script>
+<script type="module" src="./src/main.js?v=20261222l"></script>
 </body>
 </html>

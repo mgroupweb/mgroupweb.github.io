@@ -1,5 +1,6 @@
 import './dressing.js'; // keeps evaluation order
 import { buildSky, noSky } from './sky.js';
+import { AIR, bakeRoom, noRoom } from '../engine/light.js';
 import { IS_TOUCH, KB, save } from '../core/config.js';
 import { LEVELS, SOLID, THEMES } from '../data/levels.js';
 import { V3, boxGeo, clamp, rnd, seededRnd, tmpM, tmpQ, tmpV, tmpV2 } from '../core/math.js';
@@ -240,6 +241,8 @@ function buildLevel(idx) {
   const sc = sun.shadow.camera, ext = Math.max(W, H) * .6; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = 80; sun.shadow.bias = -.0008;
   levelGroup.add(sun); levelGroup.add(sun.target);
   if (!th.ceil) { hemi.intensity *= .62; sun.intensity *= 1.4; sun.position.set(W * .42, 26, H * .26); } // open air: one strong sun and a weaker sky, so shadows read
+  { const f = th.floor, wetT = { asphalt_02: .85, tarred_gravel: .8, garage_floor: .7, concrete_floor_worn_001: .45 }; AIR.gloss = { marble_01: .6, painted_concrete_02: .5, rubber_tiles: .4, garage_floor: .22, concrete_floor_worn_001: .2, interior_tiles: .5, smooth_concrete_floor: .25 }[f] || 0; AIR.wet = def.theme === 'yard' ? .75 : wetT[f] || 0;
+    AIR.sun = th.ceil ? null : sun; AIR.mode = th.ceil ? 1 : 2; AIR.tint.set(th.ceil ? 0xfff1dc : th.sun[0]).convertSRGBToLinear(); AIR.dens = th.ceil ? .014 : .0065; if (!th.ceil) noRoom(); }
   if (th.sky) buildSky(th.skyCols || ['#0e1230', '#3a2f6a', '#c46a6a', '#ffb27a'], sun.position, th.sun[0], scene.fog, levelGroup, th.clouds); else noSky();
 
   // floor
@@ -264,12 +267,14 @@ function buildLevel(idx) {
       if (def.theme !== 'parking') for (const x of [-W / 4, W / 4]) { const g = new THREE.CylinderGeometry(.28, .28, H, 16); g.rotateX(Math.PI / 2); g.translate(x, th.wallH - bh - .4, 0); geos.push(g); }
       if (geos.length) { const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos.map((g) => g.toNonIndexed ? g.toNonIndexed() : g)), bm); m.castShadow = true; m.userData.ownGeo = true; levelGroup.add(m); } }
     const panels = []; for (let r = 2; r < H - 1; r += 4) for (let c = 2; c < W - 1; c += 5) if (L.walk[r * W + c]) panels.push([wx(c), wz(r)]);
+    const dead = { dc: .34, parking: .34, warehouse: .24, server: .26, office: .18 }[def.theme] || .06, LR = seededRnd(W * 31 + H * 7), lit = panels.filter(() => LR() >= dead); // some tubes are dead: light pools with dim stretches between them
+    bakeRoom(W, H, lit, th.wallH, (c, r) => map[r] && map[r][c] !== '#' && map[r][c] !== undefined);
     const fd = dimsBy('lamp_fluo', 'x', 1.3);
     instances('lamp_fluo', panels.map((p) => ({ x: p[0], z: p[1], y: th.wallH - fd.h, w: fd.w, h: fd.h, d: fd.d, rot: 0 })));
-    const glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(fd.w * .92, fd.d * .55), new THREE.MeshBasicMaterial({ color: new THREE.Color(def.theme === 'dc' ? 0xcfeaff : 0xfff4e6).multiplyScalar(2.2), toneMapped: false }), panels.length);
-    panels.forEach((p, i) => { tmpM.compose(tmpV.set(p[0], th.wallH - fd.h + .012, p[1]), tmpQ.setFromAxisAngle(tmpV2.set(1, 0, 0), Math.PI / 2), new V3(1, 1, 1)); glow.setMatrixAt(i, tmpM); }); levelGroup.add(glow);
+    const glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(fd.w * .92, fd.d * .55), new THREE.MeshBasicMaterial({ color: new THREE.Color(def.theme === 'dc' ? 0xcfeaff : 0xfff4e6).multiplyScalar(3.2), toneMapped: false }), lit.length);
+    lit.forEach((p, i) => { tmpM.compose(tmpV.set(p[0], th.wallH - fd.h + .012, p[1]), tmpQ.setFromAxisAngle(tmpV2.set(1, 0, 0), Math.PI / 2), new V3(1, 1, 1)); glow.setMatrixAt(i, tmpM); }); levelGroup.add(glow);
     if (!MM) { const k = 8, lc = document.createElement('canvas'); lc.width = W * k; lc.height = H * k; const x = lc.getContext('2d'); x.fillStyle = '#6a6a6a'; x.fillRect(0, 0, lc.width, lc.height);
-      const R = Math.min(th.wallH * 1.25, 4.6) * k; panels.forEach((p) => { const cx = (p[0] + W / 2) * k, cy = (p[1] + H / 2) * k, gr = x.createRadialGradient(cx, cy, 0, cx, cy, R); gr.addColorStop(0, 'rgba(255,250,240,.62)'); gr.addColorStop(.55, 'rgba(255,250,240,.2)'); gr.addColorStop(1, 'rgba(255,250,240,0)'); x.fillStyle = gr; x.fillRect(cx - R, cy - R, R * 2, R * 2); });
+      const R = Math.min(th.wallH * 1.25, 4.6) * k; lit.forEach((p) => { const cx = (p[0] + W / 2) * k, cy = (p[1] + H / 2) * k, gr = x.createRadialGradient(cx, cy, 0, cx, cy, R); gr.addColorStop(0, 'rgba(255,250,240,.62)'); gr.addColorStop(.55, 'rgba(255,250,240,.2)'); gr.addColorStop(1, 'rgba(255,250,240,0)'); x.fillStyle = gr; x.fillRect(cx - R, cy - R, R * 2, R * 2); });
       // walls take light away from the floor next to them (contact darkening)
       x.fillStyle = 'rgba(0,0,0,.22)'; for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (!L.walk[r * W + c]) { x.fillRect(c * k - 3, r * k - 3, k + 6, k + 6); }
       const lt = new THREE.CanvasTexture(lc); lt.flipY = false; lt.encoding = THREE.LinearEncoding; floor.geometry.setAttribute('uv2', floor.geometry.attributes.uv.clone());
@@ -337,8 +342,8 @@ function buildLevel(idx) {
   if (def.theme === 'office' && desks.length) workstations(desks);
   // rooftop: skyline + antenna
   if (th.sky && def.theme !== 'desert') {
-    const geos = []; for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2 + rnd(-.05, .05), d = rnd(48, 80), w = rnd(6, 14), h = rnd(10, 45); const g = boxGeo(w, h, w, th.dayCity ? 26 : 8); g.translate(Math.cos(a) * d, h / 2 - 22, Math.sin(a) * d); geos.push(g); }
-    const city = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), (th.dayCity ? new THREE.MeshLambertMaterial({ color: th.dayCity, map: DAY_WIN, emissive: th.dayCity, emissiveIntensity: .12 }) : new THREE.MeshBasicMaterial({ map: WIN_TEX, fog: false }))); city.userData.ownGeo = true; // daytime maps: hazy towers, no lit windows
+    const geos = []; for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2 + rnd(-.05, .05), d = rnd(48, 80), w = rnd(6, 14), h = rnd(10, 45); const g = boxGeo(w, h, w, th.dayCity ? 26 : 24); g.translate(Math.cos(a) * d, h / 2 - 22, Math.sin(a) * d); geos.push(g); }
+    const city = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(geos), (th.dayCity ? new THREE.MeshLambertMaterial({ color: th.dayCity, map: DAY_WIN, emissive: th.dayCity, emissiveIntensity: .12 }) : new THREE.MeshBasicMaterial({ map: WIN_TEX, color: 0xffffff }))); city.userData.ownGeo = true; // daytime maps: hazy towers, no lit windows
     levelGroup.add(city);
   }
   if (def.pit) buildPit(map, W, H, mergeBoxes, th);
