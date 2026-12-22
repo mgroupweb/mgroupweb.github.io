@@ -27,6 +27,7 @@ html,body{margin:0;height:100%;background:var(--deep);color:var(--ink);font:16px
 .xh .l,.xh .r{height:var(--xht,2px);width:var(--xhl,8px);top:calc(var(--xht,2px) / -2)}
 .xh .dot{width:var(--xht,2px);height:var(--xht,2px);left:calc(var(--xht,2px) / -2);top:calc(var(--xht,2px) / -2)}
 .xh.nodot .dot{display:none}
+.xh.ads i{opacity:0}.xh.ads .dot{opacity:.9;display:block}
 #pHp,#pAmmo,#pObj,#feed,#radar{zoom:var(--ui,1)}
 .hit{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;transition:opacity .15s}
 .hit.on{opacity:1;transition:none}
@@ -2488,6 +2489,21 @@ const SFW = {
   makarov: { f: 'W_makarov', Idle: 'MK_Idle', Shoot: 'MK_Shot', Reload: 'MK_ReloadFast', ReloadEmpty: 'MK_ReloadFull', cam: 'Head_Cam_014', off: [.08, -.12, -.3], arms: /^(arms|material)$/i, badArms: /^material$/i, armsFrom: 'glock', flash: .08 }, // its arm mesh ships broken (vertices thousands of units off): the Glock pack's arms ride the same rig
   revolver: { f: 'W_revolver', Idle: [0, 0], Shoot: [0, .35], Reload: [.75, 7.4], Draw: [9.7, 10.66], len: .4, at: [.06, -.035, -.2], arms: /^arms$/i, flash: .09 }
 };
+// aiming down the sights (RMB): rear and front sight points of each first person model in its own space, distance from the eye, how far the line sits under the screen centre, roll
+const ADS = {
+  ak: [[.068, -.007, -.19], [.068, -.008, -.61], .2, 0], ak74: [[.04, -.027, -.66], [.001, -.018, -1.03], .5, .004], lmg: [[.127, -.023, -.28], [.127, -.025, -.9], .26, .004],
+  smg: [[.0655, -.059, -.19], [.062, -.064, -.64], .24, .004], smg2: [[.0898, -.041, -.27], [.09, -.034, -.62], .24, 0], mp5: [[.077, -.023, -.36], [.071, -.018, -.77], .3, .004],
+  glock: [[.039, -.072, -.33], [.025, -.073, -.5], .36, .003, -.12], makarov: [[.1745, -.062, -1.5], [.162, -.055, -2.05], 1.35, 0], revolver: [[.06, -.032, -.25], [.061, -.029, -.58], .36, .002],
+  shotgun: [[.068, -.009, -.3], [.068, -.035, -.87], .26, .004], pump590: [[.071, -.011, -.38], [.071, -.011, -.87], .3, .008], autoshot: [[.062, -.027, -.29], [.054, -.05, -.71], .24, 0], m79: [[.071, -.038, -.32], [.071, -.025, -.62], .2, .004]
+};
+const ADS_POSE = {};
+function adsPose(w) { // where the gun goes so that its sight line runs along the view axis; null = no sights to look through (two sawed-offs, minigun, flamer: they only zoom)
+  const a = ADS[w.id], u = w.vm && w.vm.userData; if (!a || !u || !(u.sfw || w.id === 'ak' || SF_ARMS[w.id])) return null; // the stand-in shown while a pack loads has other sights
+  if (!ADS_POSE[w.id]) { const R = new V3().fromArray(a[0]), d = new V3().fromArray(a[1]).sub(R).normalize(), m = new THREE.Matrix4().makeRotationZ(a[4] || 0).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-Math.asin(d.y), Math.atan2(d.x, -d.z), 0)));
+    ADS_POSE[w.id] = { p: new V3(0, -a[3], -a[2]).sub(R.applyMatrix4(m)), q: new THREE.Quaternion().setFromRotationMatrix(m) }; }
+  return ADS_POSE[w.id];
+}
+const adsFov = (w) => (w.cls === 's' || w.pellets || w.gl || w.flame || w.id === 'minigun' ? .8 : .72); // share of the normal field of view
 function sfwLoad(key) {
   const c = SFW[key]; if (!c || SF_ARMS[key]) return null; const mk = 'sfw_' + c.f; // weapons held by the M4 arms need no pack
   if (!c.p) { c.p = MODELS[mk] ? Promise.resolve(MODELS[mk]) : new Promise((res) => gltfLoader.load('assets/models/sfw/' + c.f + '.glb', (g) => { MODELS[mk] = g; res(g); }, null, () => res(null))); if (c.armsFrom) c.p = Promise.all([c.p, sfwLoad(c.armsFrom)]).then(([g, a]) => (a ? g : null)); }
@@ -2723,7 +2739,7 @@ function equipGun(key, keepAmmo) { // put a catalogue weapon into its slot
 function resetLoadout() { P.punchP = 0; P.punchY = 0; P.sprayN = 0; P.lastShotT = -9;
   P.ammo = [30, 12, Infinity]; P.reserve = [90, Infinity, Infinity];
   if (WEAPONS[0].id !== 'ak') equipGun('ak'); if (WEAPONS[1].id !== 'glock') equipGun('glock');
-  P.ammo = [30, 12, Infinity]; P.reserve = [90, Infinity, Infinity]; P.zoom = 0;
+  P.ammo = [30, 12, Infinity]; P.reserve = [90, Infinity, Infinity]; P.zoom = 0; P.ads = 0;
   P.burnT = 0; P.burnRoll = 0; P.reloading = 0;
   P.hasPrim = true; P.armor = 0; P.helmet = false; P.gren = { frag: 2, smoke: 1, flash: 2, ext: 0, mine: 1, trip: 1 }; P.gsel = 'frag'; P.blind = 0; P.throwT = 0; P.lastW = undefined; const fo = $('#flashOv'); if (fo) fo.style.opacity = '0';
 }
@@ -2996,19 +3012,20 @@ document.addEventListener('pointerlockchange', () => {
   else if (state === 'play' && lockedOnce && !BUY.open) pause();
 });
 document.addEventListener('pointerlockerror', () => {});
+let aimT = 0;
 canvas.addEventListener('mousedown', (e) => {
   if (state !== 'play' || IS_TOUCH) return;
   audio();
   if (!locked) { requestLock(); }
   if (e.button === 0) { input.fire = true; if (L) fireWeapon(); }
-  if (e.button === 2) { const w = L && WEAPONS[P.w]; if (w && w.melee) { if (L.time >= P.nextFire && P.alive && P.switching <= 0) meleeAttack(w, true); } else input.tzoom = !input.tzoom; }
+  if (e.button === 2) { const w = L && WEAPONS[P.w]; if (w && w.melee) { if (L.time >= P.nextFire && P.alive && P.switching <= 0) meleeAttack(w, true); } else { input.tzoom = !input.tzoom; aimT = performance.now(); } }
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; });
+addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; if (e.button === 2 && performance.now() - aimT > 250) input.tzoom = false; }); // RMB: hold to aim, or a short click to stay in the sights
 addEventListener('mousemove', (e) => {
   if (state !== 'play' || IS_TOUCH) return;
   if (!locked && !(e.buttons & 1)) return;
-  const s = .0022 * save.sens * (P.zoom > .5 ? save.zsens : 1); P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s * (save.inv ? -1 : 1), -1.45, 1.45);
+  const s = .0022 * save.sens * (P.zoom > .5 ? save.zsens : aimSens()); P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s * (save.inv ? -1 : 1), -1.45, 1.45);
 });
 let wheelAcc = 0, wheelT = 0; // a trackpad or a smooth wheel sends dozens of small events per flick: add them up, one switch per notch, short cooldown
 addEventListener('wheel', (e) => { if (state !== 'play' || BUY.open) return; const d = e.deltaY || e.deltaX; if (!d) return;
@@ -3036,7 +3053,7 @@ if (IS_TOUCH) {
   addEventListener('touchmove', (e) => {
     for (const t of e.changedTouches) {
       if (t.identifier === joyId) { let dx = t.clientX - jcx, dy = t.clientY - jcy; const d = Math.hypot(dx, dy), m = 50; if (d > m) { dx *= m / d; dy *= m / d; } input.jx = dx / m; input.jy = dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; }
-      if (t.identifier === lookId) { const s = .005 * save.sens * (P.zoom > .5 ? save.zsens : 1); P.yaw -= (t.clientX - lx) * s; P.pitch = clamp(P.pitch - (t.clientY - ly) * s * (save.inv ? -1 : 1), -1.45, 1.45); lx = t.clientX; ly = t.clientY; }
+      if (t.identifier === lookId) { const s = .005 * save.sens * (P.zoom > .5 ? save.zsens : aimSens()); P.yaw -= (t.clientX - lx) * s; P.pitch = clamp(P.pitch - (t.clientY - ly) * s * (save.inv ? -1 : 1), -1.45, 1.45); lx = t.clientX; ly = t.clientY; }
     }
   }, { passive: false });
   const end = (e) => { for (const t of e.changedTouches) { if (t.identifier === joyId) { joyId = null; input.jx = input.jy = 0; knob.style.transform = ''; } if (t.identifier === lookId) lookId = null; } };
@@ -3931,6 +3948,7 @@ function rayBot(o, d, b, maxT) { // returns {t, head}
   return best < maxT ? { t: best, head } : null;
 }
 // recoil: every automatic weapon has its own fixed spray (up first, then a left/right sway), so it can be learnt and pulled down
+const adsP = new V3();
 const VIEW_PUNCH = .55; // share of the punch the camera shows; the rest only moves the bullets
 function sprayStep(w, n) {
   const seed = (w.name || '').length * 1.7 + (w.mag || 0) * .13, r = w.recoil || 0;
@@ -3939,13 +3957,14 @@ function sprayStep(w, n) {
   return [up * r, side * r];
 }
 function addRecoil(w) {
-  const k = P.crouch ? .75 : 1, [dp, dy] = sprayStep(w, P.sprayN | 0);
+  const k = (P.crouch ? .75 : 1) * (1 - (P.ads || 0) * .2), [dp, dy] = sprayStep(w, P.sprayN | 0);
   P.punchP = Math.min(P.punchP + dp * k, .32); P.punchY = clamp(P.punchY + dy * k, -.14, .14); P.sprayN++; P.lastShotT = L.time;
 }
+const aimSens = () => 1 - (P.ads || 0) * (1 - adsFov(WEAPONS[P.w]));
 function curSpread(w) { // inaccuracy: under ~1.3 m/s you are accurate (stop or counter-strafe before shooting), first shot is precise, moving scales with speed, airborne is wild, crouch helps
   const mv = clamp((P.speed - 1.3) / 3.3, 0, 1), air = P.onGround ? 0 : 1, first = P.sprayN < .5 && mv < .1 && !air;
   let s = w.spread * (first && !w.pellets ? .35 : 1) + mv * w.moveSpread + air * Math.max(.06, w.moveSpread * 2.5) + P.bloom;
-  return s * (P.crouch && P.onGround ? .7 : 1);
+  return s * (P.crouch && P.onGround ? .7 : 1) * (1 - (P.ads || 0) * (w.pellets ? .25 : .45));
 }
 function updateRecoil(dt) {
   const w = WEAPONS[P.w], idle = L.time - (P.lastShotT || -9) > Math.max(.12, (w.rate || .1) * 1.4);
@@ -3990,7 +4009,7 @@ function fireWeapon() {
   if (mpOn()) mpSend({ t: 'f', a: [P.pos.x, P.pos.y + P.eye - .25, P.pos.z], b: [firstHit.x, firstHit.y, firstHit.z], w: shotCode() });
   // recoil
   addRecoil(w); P.kick = 1;
-  vmPlay(w.vm, 'Shoot', w.vm.userData.sfw ? Math.min(w.vm.userData.actions.Shoot.getClip().duration, w.vm.userData.keepShot ? w.rate * .95 : Math.max(.08, w.rate * .95)) : w.vm.userData.sf ? Math.max(.18, Math.min(.5, w.rate * 2.2)) : 0); flash.visible = true; flash.scale.setScalar(w.vm.userData.flash); flash.material.rotation = Math.random() * 6; flashT = .045; gunLight.intensity = 2.2;
+  vmPlay(w.vm, 'Shoot', w.vm.userData.sfw ? Math.min(w.vm.userData.actions.Shoot.getClip().duration, w.vm.userData.keepShot ? w.rate * .95 : Math.max(.08, w.rate * .95)) : w.vm.userData.sf ? Math.max(.18, Math.min(.5, w.rate * 2.2)) : 0); flash.visible = true; flash.scale.setScalar(w.vm.userData.flash * (1 - (P.ads || 0) * .45)); flash.material.rotation = Math.random() * 6; flashT = .045; gunLight.intensity = 2.2;
   // alert bots by sound
   for (const b of L.bots) if (!b.dead && b.pos.distanceTo(P.pos) < 17) { if (b.state === 'patrol') { b.state = 'hunt'; b.react = L.def.diff.react; } b.lastSeen.copy(P.pos); b.lastSeenT = L.time; }
   if (hitsB.size || hitsR.size) L.hits++;
@@ -4695,10 +4714,12 @@ function updateObjective(dt) {
   if (m === 'final' && !L.done && L.bombs.every((b) => b.done) && L.boss && L.boss.dead) win();
 }
 function updateZoom(dt) {
-  const want = state === 'play' && P.alive && WEAPONS[P.w] && WEAPONS[P.w].zoom && (input.zoom || input.tzoom) && P.reloading <= 0 && P.switching <= 0 ? 1 : 0;
+  const w = WEAPONS[P.w], aim = state === 'play' && P.alive && w && !w.melee && !L.defusing && (input.zoom || input.tzoom) && P.reloading <= 0 && P.switching <= 0, want = aim && w.zoom ? 1 : 0, ads = aim && !w.zoom ? 1 : 0;
   P.zoom = (P.zoom || 0) + (want - (P.zoom || 0)) * Math.min(1, dt * 14);
-  const base = save.fov || 74, fov = base + ((WEAPONS[P.w] && WEAPONS[P.w].zoom || 20) - base) * P.zoom;
+  P.ads = clamp((P.ads || 0) + (ads ? dt : -dt) / (w && w.cls === 's' ? .14 : .19), 0, 1);
+  const base = save.fov || 74, k = P.ads * P.ads * (3 - 2 * P.ads), fov = (base + ((w && w.zoom || 20) - base) * P.zoom) * (1 - k * (1 - (w ? adsFov(w) : 1)));
   if (Math.abs(camera.fov - fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  $('#xh').classList.toggle('ads', P.ads > .5 && !!adsPose(w));
   vm.visible = P.zoom < .6; $('#scope').classList.toggle('on', P.zoom > .6);
   // the hands are built for 74 deg: stretch them across the screen in x/y so a wider view never shows the cut sleeve
   const vk = Math.tan(base * Math.PI / 360) / Math.tan(74 * Math.PI / 360); if (Math.abs(vm.scale.x - vk) > .001) vm.scale.set(vk, vk, 1);
@@ -4760,7 +4781,7 @@ function updatePlayer(dt) {
   }
   const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
   const walk = keys[KB.walk] || (KB.walk === 'ShiftLeft' && keys.ShiftRight);
-  const sp = !P.alive ? 0 : L.defusing || (bombOn() && (N.round.phase === 'buy' || N.act)) ? 0 : (P.crouch ? 2.2 : walk ? 2.6 : P.zoom > .5 ? 2.5 : weaponSpeed(WEAPONS[P.w])) * (1 - (P.tag || 0)) * (1 - (P.landSlow || 0));
+  const sp = !P.alive ? 0 : L.defusing || (bombOn() && (N.round.phase === 'buy' || N.act)) ? 0 : (P.crouch ? 2.2 : walk ? 2.6 : P.zoom > .5 ? 2.5 : weaponSpeed(WEAPONS[P.w]) * (1 - (P.ads || 0) * .35)) * (1 - (P.tag || 0)) * (1 - (P.landSlow || 0));
   // ground friction + acceleration and air strafing (GoldSrc-style): speed builds up and bleeds off instead of snapping
   const hv = P.hv || (P.hv = { x: 0, z: 0 }), ml = Math.hypot(mx, mz), wx = ml ? mx / ml : 0, wz = ml ? mz / ml : 0;
   let wsp = sp * Math.min(1, ml) * (P.fly ? 1.6 : 1);
@@ -4820,6 +4841,7 @@ function updatePlayer(dt) {
   camera.getWorldDirection(tmpV2); const near = rayWorld(eyeP, tmpV2, .9).t; P.wallK += (clamp((.75 - near) / .5, 0, 1) - P.wallK) * Math.min(1, dt * 12);
   g.position.set(base.x + Math.sin(P.bob) * .004, base.y + Math.abs(Math.cos(P.bob)) * .003 - swd * .1 - df * .08 - P.wallK * .02 - rl * .035, base.z + P.kick * .012 + P.wallK * .03);
   g.rotation.set(P.kick * .03 - swd * .8 - P.wallK * .55 - rl * .22 + (u.rx || 0), P.wallK * .25 + rl * .12 + (u.ry || 0), (u.rz || 0) + rl * .3);
+  const sight = P.ads > 0 ? adsPose(w) : null; if (sight) { const k = P.ads * P.ads * (3 - 2 * P.ads); adsP.copy(sight.p); adsP.x += Math.sin(P.bob) * .0008; adsP.y -= Math.abs(Math.cos(P.bob)) * .0008; adsP.z += P.kick * .014; g.position.lerp(adsP, k); g.quaternion.slerp(sight.q, k); } // sights up to the eye
   if (P.stabT > 0) P.stabT -= dt;
   if (P.slashT > 0) { P.slashT -= dt; if (!u.knife && !u.knife2) { const k = Math.sin((1 - P.slashT / .3) * Math.PI); g.position.x -= k * .06; g.position.z -= k * .1; g.rotation.z += k * .7; g.rotation.y += k * .35; } }
   if (u.knife2) { g.position.copy(base); g.rotation.set(0, 0, 0); knifePose2(g, dt); } // knife: no walk bob, kick or wall pull on the arm // after this frame's bob, kick and wall pull are on g: posing against last frame's g made the arm shake while walking or landing
@@ -5154,7 +5176,7 @@ function menu() {
     <div class="cmdStat"><span>★ ${starsAll}/${LEVELS.length * 3}</span></div>
   </header>
   <section class="cmdR" aria-live="polite"><div class="cmdCard"><div class="cmdPlan"><img id="cmdImg" alt=""><em id="cmdStars"></em></div><div class="eyebrow" id="cmdEy"></div><h1 id="cmdName"></h1><p id="cmdBrief"></p><div class="cmdMeta" id="cmdMeta"></div>
-    ${IS_TOUCH ? `<p class="small"><p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p></p>` : `<details class="cmdKeys"><summary>Керування</summary><div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип, </div><div><kbd>${keyLabel(KB.mine)}</kbd> міна, <kbd>${keyLabel(KB.trip)}</kbd> розтяжка</div><div><kbd>ПКМ</kbd> приціл снайперки, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div></details>`}</div>
+    ${IS_TOUCH ? `<p class="small"><p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p></p>` : `<details class="cmdKeys"><summary>Керування</summary><div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип, </div><div><kbd>${keyLabel(KB.mine)}</kbd> міна, <kbd>${keyLabel(KB.trip)}</kbd> розтяжка</div><div><kbd>ПКМ</kbd> приціл, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div></details>`}</div>
   </section>
   <aside class="cmdAct" aria-label="Дії"><button class="btn cmdGo" id="cmdGo">У бій</button><button class="cmdA" id="aQuick">Швидка гра онлайн<small>одразу в бій з іншими</small></button><button class="cmdA" id="aScene">Змінити сцену меню</button><button class="cmdA" id="aRules">Правила онлайн-бою</button></aside>
   <div class="cmdStrip">${lv}</div>
@@ -5297,7 +5319,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261222e'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261222f'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
