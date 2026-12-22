@@ -1806,9 +1806,10 @@ function stepOk(x0, z0, x1, z1) { // can feet go from one floor point to the nex
 const stepH = () => (L && L.hf ? .55 : .06); // mesh maps have kerbs, ramps and stairs: walk up small steps
 const wallTop = () => (L ? (L.theme.ceil ? L.theme.wallH - MOVE.eyeCrouch - .12 : L.theme.wallH - .05) : 99); // under a ceiling a top without room for a crouched body (vans in the garage) is a wall too
 // anything as tall as the walls is a wall: never stood on, never jumped over (roof parapets are only 1.25 m)
+const topOk = (b, feet, wt) => b.h < wt || b.deck || (feet > 6.5 && L.def.yard && !b.fence && !b.bars); // deck: a real floor above the wall height (roof, its stairs); racks and walls below that roof do not stick out through it, the yard fence and the railings still do
 function groundUnder(x, z, r, feet) {
   let g = 0; const wt = wallTop();
-  for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (b.h > feet + stepH() || b.h <= g || b.h >= wt || b.glass) continue; if (x > b.minx - r && x < b.maxx + r && z > b.minz - r && z < b.maxz + r) g = b.h; }
+  for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (b.h > feet + stepH() || b.h <= g || !topOk(b, feet, wt) || b.glass) continue; if (x > b.minx - r && x < b.maxx + r && z > b.minz - r && z < b.maxz + r) g = b.h; }
   return g;
 }
 const JUMP_V = 6.4, GRAVITY = 17, TUCK = .45; // jump lifts the feet ~1.2 m; crouching in the air pulls the legs up another .45 m (crouch-jump onto a car or a high crate)
@@ -1828,10 +1829,10 @@ function hasLOS(a, b) {
   return true;
 }
 let tuckNow = 0; // pulled up legs clear obstacles below, they do not raise the head
-const overhead = (b, feet) => !!b.y0 && (b.roof || feet - tuckNow + 1.15 < b.y0); // a roof or the wall above a window: the body passes under it
+const overhead = (b, feet) => !!b.y0 && (b.roof && feet - tuckNow < b.y0 || feet - tuckNow + 1.15 < b.y0); // a roof or the wall above a window: the body passes under it
 function bodyFree(x, z, r, feet) { // nothing solid inside the body circle (2 cm of slack)
   const wt = wallTop(), q = (r - .02) * (r - .02);
-  for (let i = 0; i < solids.length; i++) { const b = solids[i]; if ((b.h <= feet + stepH() && b.h < wt) || overhead(b, feet)) continue; const dx = x - clamp(x, b.minx, b.maxx), dz = z - clamp(z, b.minz, b.maxz); if (dx * dx + dz * dz < q) return false; }
+  for (let i = 0; i < solids.length; i++) { const b = solids[i]; if ((b.h <= feet + stepH() && topOk(b, feet, wt)) || overhead(b, feet)) continue; const dx = x - clamp(x, b.minx, b.maxx), dz = z - clamp(z, b.minz, b.maxz); if (dx * dx + dz * dz < q) return false; }
   return true;
 }
 function segClear(x0, z0, x1, z1, feet) { // the body centre did not cross a solid on the way
@@ -1849,7 +1850,7 @@ function pushOnce(p, r, feet) {
   let moved = false; const wt = wallTop();
   for (let i = 0; i < solids.length; i++) {
     const b = solids[i];
-    if (feet != null && ((b.h <= feet + stepH() && b.h < wt) || overhead(b, feet))) continue; // standing on (or above) a crate / desk / step: it no longer blocks
+    if (feet != null && ((b.h <= feet + stepH() && topOk(b, feet, wt)) || overhead(b, feet))) continue; // standing on (or above) a crate / desk / step: it no longer blocks
     if (p.x < b.minx - r || p.x > b.maxx + r || p.z < b.minz - r || p.z > b.maxz + r) continue;
     const cx = clamp(p.x, b.minx, b.maxx), cz = clamp(p.z, b.minz, b.maxz);
     let dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
@@ -2857,7 +2858,7 @@ function yardBuild(map, W, H, mergeBoxes, addSolid, th) {
   const wx = (c) => c - W / 2 + .5, wz = (r) => r - H / 2 + .5, TOP = YARD.top, F = HOUSE.floor;
   const R4 = ([c0, r0, c1, r1]) => ({ minx: c0 - W / 2, maxx: c1 + 1 - W / 2, minz: r0 - H / 2, maxz: r1 + 1 - H / 2 });
   const solid = (b, o) => { Object.assign(b, o); solids.push(b); return b; };
-  const fence = rects(map, '#').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, th.wallH, 0); b.mat = 'wall'; return b; });
+  const fence = rects(map, '#').map((q) => { const b = addSolid(q.c, q.r, q.w, q.h, th.wallH, 0); b.mat = 'wall'; b.fence = true; return b; });
   mergeBoxes(fence, surfMat(th.wall, th.wallTint, null), TEX_M[th.wall] || 2.7);
   mergeBoxes(fence.map((b) => ({ minx: b.minx - .05, maxx: b.maxx + .05, minz: b.minz - .05, maxz: b.maxz + .05, y0: b.h, h: b.h + .12 })), detMat('paint', 0x6a6e74, { roughness: .6, metalness: .4 }), 1);
   // the hall: corrugated walls up to the roof, the vent opening in the north wall, a roof slab
@@ -2868,7 +2869,7 @@ function yardBuild(map, W, H, mergeBoxes, addSolid, th) {
       const b = addSolid(c, r, 1, 1, TOP, 0); b.y0 = (c === c0 || c === c1) ? 4.2 : 3.4; b.mat = 'wall'; iron.push(b); } }
   mergeBoxes(iron, surfMat('corrugated_iron_03', 0xe4eaf0, null, { metalness: .2 }), TEX_M.corrugated_iron_03);
   const rf = R4(YARD.roof), roof = { minx: rf.minx - .3, maxx: rf.maxx + .3, minz: rf.minz - .3, maxz: rf.maxz + .3, y0: TOP, h: TOP + .25 };
-  solid(Object.assign({}, roof), { mat: 'wall', roof: true }); mergeBoxes([roof], surfMat('corrugated_iron_03', 0x7d8792, null, { metalness: .35 }), 2);
+  solid(Object.assign({}, roof), { mat: 'metal', roof: true, deck: true }); mergeBoxes([roof], surfMat('corrugated_iron_03', 0x7d8792, null, { metalness: .35 }), 2);
   // hall floor: worn concrete over the yard asphalt
   const plane = (q, y, tex) => { const g = new THREE.PlaneGeometry(q.w, q.h); g.rotateX(-Math.PI / 2); g.translate(wx(q.c) - .5 + q.w / 2, y, wz(q.r) - .5 + q.h / 2); const ps = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < ps.count; i++) uv.setXY(i, ps.getX(i) / TEX_M[tex], ps.getZ(i) / TEX_M[tex]); return g; };
   const inner = map.map((row, r) => [...row].map((ch, c) => (c >= YARD.roof[0] && c <= YARD.roof[2] && r >= YARD.roof[1] && r <= YARD.roof[3] && ch !== 'I' && ch !== '#' ? ';' : ' ')).join(''));
@@ -2906,8 +2907,32 @@ function yardBuild(map, W, H, mergeBoxes, addSolid, th) {
   mergeBoxes(steps, surfMat('concrete_floor_worn_001', 0xd8d5cc, null), 3); mergeBoxes(stone, surfMat('concrete_floor_worn_001', 0xe6e2d8, null), 3); mergeBoxes(cope, surfMat('concrete_floor_worn_001', 0xffffff, null), 3);
   // rails along the open edges of the catwalk and the annex roof
   bars(dk.minx, dk.maxx, dk.maxz - .06, dk.maxz, F + .96);
-  for (const [x0, x1, z0, z1] of [[an.minx, an.maxx, an.minz, an.minz + .06], [an.maxx - .06, an.maxx, an.minz, an.maxz], [an.minx, an.minx + .06, an.minz, an.minz + 1]]) bars(x0, x1, z0, z1, F + .96);
-  kit.run([[an.minx + .04, F, an.minz + .78], [an.minx + .04, F, an.minz + .04], [an.maxx - .04, F, an.minz + .04], [an.maxx - .04, F, an.maxz - .03]]);
+  // second flight: from the annex roof west over the yard to a landing, then out onto the roof of the hall (14 x 0.28 = 3.92 m)
+  { const T0 = an.minx, z0 = an.minz - .8, z1 = an.minz + .75, n2 = 14, LX = T0 - n2 * .5, L0 = LX - 2, RT = TOP + .25, re = roof.minz, st2 = (k) => F + HOUSE.rise * (k + 1), slab = [], posts = [];
+    const deck = (x0, x1, za, zb, y0, h) => solid({ minx: x0, maxx: x1, minz: za, maxz: zb }, { y0, h, mat: 'concrete', floor: true, deck: true });
+    const guard = (x0, x1, za, zb, y0, h) => solid({ minx: x0, maxx: x1, minz: za, maxz: zb }, { y0, h: h + .96, mat: 'thin', floor: true, bars: true });
+    for (let k = 0; k < n2; k++) { const x1 = T0 - k * .5, h = st2(k); deck(x1 - .5, x1, z0, z1, h - .5, h); for (const z of [z0, z1 - .06]) guard(x1 - .5, x1, z, z + .06, h - .3, h); }
+    slab.push(deck(T0, T0 + 2, z0, an.minz, F - .22, F), deck(L0, LX, z0, re, TOP - .22, TOP));
+    const sh = new THREE.Shape(); sh.moveTo(0, F - .22); sh.lineTo(0, st2(0)); for (let k = 0; k < n2; k++) { sh.lineTo(-(k + 1) * .5, st2(k)); if (k < n2 - 1) sh.lineTo(-(k + 1) * .5, st2(k + 1)); } sh.lineTo(-n2 * .5, TOP - .22); sh.lineTo(-n2 * .5 + .5, TOP - .22);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: z1 - z0, bevelEnabled: false }); { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3, uv.getY(i) / 3); } g.translate(T0, 0, z0);
+    const fl = new THREE.Mesh(g, surfMat('concrete_floor_worn_001', 0xe6e2d8, null)); fl.castShadow = fl.receiveShadow = true; fl.userData.ownGeo = true; levelGroup.add(fl);
+    for (const [c, r, y] of [[18, 4, TOP - .22], [22, 4, F + 2.1]]) { const x = wx(c), z = wz(r); posts.push(solid({ minx: x - .15, maxx: x + .15, minz: z - .15, maxz: z + .15 }, { h: y, mat: 'wall' })); L.walk[r * W + c] = 0; } // columns down to the yard
+    mergeBoxes(slab.concat(posts), surfMat('concrete_floor_worn_001', 0xe6e2d8, null), 3);
+    const lip = []; for (let k = 0; k < n2; k++) lip.push({ minx: T0 - k * .5 - .05, maxx: T0 - k * .5 + .004, minz: z0, maxz: z1, y0: st2(k) - .05, h: st2(k) + .005 }); mergeBoxes(lip, new THREE.MeshStandardMaterial({ color: 0xe8b020, roughness: .7 }), 1);
+    const foot = (x, z, y) => (x < T0 && x > LX && z < an.minz + 1 && y < TOP - .01 ? st2(Math.min(n2 - 1, Math.max(0, Math.floor((T0 - x) / .5 - 1e-6)))) : y), o = .04, za = an.minz + o, xe = an.maxx - o, bx = T0 + 2 - o;
+    kit.run([[L0 + o, TOP, re - .04], [L0 + o, TOP, z0 + o], [LX + .5, TOP, z0 + o], [T0 + .5, F, z0 + o], [bx, F, z0 + o], [bx, F, za], [xe, F, za], [xe, F, an.maxz - .03]], foot);
+    kit.run([[T0 - .06, F + HOUSE.rise * 1.12, z1 - o], [LX + .5, TOP, z1 - o], [LX - o, TOP, z1 - o], [LX - o, TOP, re - .04]], foot);
+    guard(L0, L0 + .06, z0, re, TOP - .2, TOP); guard(L0, LX, z0, z0 + .06, TOP - .2, TOP); guard(LX - .06, LX, z1 - .06, re, TOP - .2, TOP);
+    guard(T0, T0 + 2, z0, z0 + .06, F - .2, F); guard(T0 + 1.94, T0 + 2, z0, an.minz + .06, F - .2, F); guard(T0 + 2, an.maxx, an.minz, an.minz + .06, F - .2, F); guard(an.maxx - .06, an.maxx, an.minz, an.maxz, F - .2, F);
+    // the roof itself: gravel, a railing all around with the way out at the landing, two air handlers as cover
+    const q = { minx: roof.minx + .12, maxx: roof.maxx - .12, minz: roof.minz + .12, maxz: roof.maxz - .12 }, e = q.minz;
+    mergeBoxes([{ minx: roof.minx, maxx: roof.maxx, minz: roof.minz, maxz: roof.maxz, y0: RT, h: RT + .012 }], surfMat('tarred_gravel', 0xb8b4ac, null), 2.2);
+    kit.run([[LX - o, RT, e], [q.maxx, RT, e], [q.maxx, RT, q.maxz], [q.minx, RT, q.maxz], [q.minx, RT, e], [L0 + o, RT, e]]);
+    guard(LX - .06, q.maxx, e - .03, e + .03, TOP, RT); guard(q.minx, L0 + .06, e - .03, e + .03, TOP, RT); guard(q.minx, q.maxx, q.maxz - .03, q.maxz + .03, TOP, RT); guard(q.minx - .03, q.minx + .03, e, q.maxz, TOP, RT); guard(q.maxx - .03, q.maxx + .03, e, q.maxz, TOP, RT);
+    const unit = [], cap = [], grill = []; for (const [x, z] of [[-7.5, -2.5], [5.5, -4], [-1, 3]]) { const b = { minx: x - 1.1, maxx: x + 1.1, minz: z - .7, maxz: z + .7 }; unit.push(solid(Object.assign({}, b), { y0: RT, h: RT + 1.25, mat: 'metal', deck: true })); cap.push({ minx: b.minx - .05, maxx: b.maxx + .05, minz: b.minz - .05, maxz: b.maxz + .05, y0: RT + 1.25, h: RT + 1.31 });
+      for (let k = 0; k < 7; k++) for (const s2 of [b.minz - .012, b.maxz]) grill.push({ minx: x - .85, maxx: x + .85, minz: s2, maxz: s2 + .012, y0: RT + .2 + k * .13, h: RT + .27 + k * .13 }); }
+    mergeBoxes(unit, detMat('paint', 0xaeb4ba, { roughness: .5, metalness: .4 }), 1); mergeBoxes(cap, detMat('paint', 0x7c838b, { roughness: .5, metalness: .5 }), 1); mergeBoxes(grill, detMat('paint', 0x2b3036, { roughness: .6, metalness: .4 }), 1);
+  }
   kit.done(steelRail());
   // vent opening: a dark steel frame in the wall
   const vt = R4(YARD.vent);
@@ -5272,7 +5297,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261222d'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261222e'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
