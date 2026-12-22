@@ -3,6 +3,7 @@ import { $, IS_TOUCH, persist, save } from '../core/config.js';
 import { L, levelGroup, state } from '../core/state.js';
 import { gunLight, vm } from '../weapons/viewmodel.js';
 import { toast } from '../ui/hud.js';
+import { AOPass, GRADE, depthTex } from './post.js';
 
 
 /* ================= RENDERER ================= */
@@ -26,20 +27,12 @@ function gfxPost() {
   const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio(), gl2 = renderer.capabilities.isWebGL2;
   const rt = gl2 && THREE.WebGLMultisampleRenderTarget ? new THREE.WebGLMultisampleRenderTarget(w * pr, h * pr, { format: THREE.RGBAFormat, type: THREE.HalfFloatType, stencilBuffer: true }) : new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, stencilBuffer: true }); // depth+stencil = 24-bit depth: a 16-bit one made windows and wall decor shimmer in stripes
   if (rt.samples !== undefined) rt.samples = 4;
-  const c = new THREE.EffectComposer(renderer, rt); c.setPixelRatio(pr); c.setSize(w, h);
-  c.addPass(new THREE.RenderPass(scene, camera));
+  if (gl2) rt.depthTexture = depthTex(); // the world's depth, for ambient occlusion
+  const c = new THREE.EffectComposer(renderer, rt); if (gl2) c.renderTarget2.depthTexture = depthTex(); c.setPixelRatio(pr); c.setSize(w, h);
+  c.addPass(new THREE.RenderPass(scene, camera)); if (gl2) c.addPass(GFX.ao = new AOPass(camera));
   { const vp = new THREE.RenderPass(scene, camera); vp.clear = false; vp.clearDepth = true; const r0 = vp.render.bind(vp); vp.render = (...a) => { const bg = scene.background; scene.background = null; camera.layers.set(VM_LAYER); r0(...a); camera.layers.set(0); scene.background = bg; }; c.addPass(vp); } // hands on top; no background in that pass (a colour background would clear the world away)
   GFX.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), .32, .45, .88); c.addPass(GFX.bloom);
-  c.addPass(new THREE.ShaderPass({ // linear to sRGB, gentle contrast, a touch of warmth in highlights, vignette
-    uniforms: { tDiffuse: { value: null } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-      vec3 toSRGB(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - .055, step(.0031308, c)); }
-      void main(){ vec3 c = toSRGB(max(texture2D(tDiffuse, vUv).rgb, 0.0));
-        c = mix(vec3(.5), c, 1.06); float l = dot(c, vec3(.299, .587, .114)); c = mix(vec3(l), c, 1.08);
-        c += vec3(.012, .006, -.008) * smoothstep(.55, 1.0, l);
-        vec2 d = vUv - .5; c *= 1.0 - dot(d, d) * .55; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`
-  }));
+  GFX.grade = new THREE.ShaderPass(GRADE); c.addPass(GFX.grade);
   GFX.composer = c; return c;
 }
 function setGfx(mode) {
@@ -55,8 +48,12 @@ function vmPrep() {
   if (vmLightsFor !== levelGroup) { vmLightsFor = levelGroup; vmLights = []; scene.traverse((o) => { if (o.isLight) vmLights.push(o); }); }
   vmLights.forEach((l) => l.layers.enable(VM_LAYER)); gunLight.layers.enable(VM_LAYER); return true;
 }
+let frameN = 0, dynOn = null;
+function unitShadows(root) { root.traverse((o) => { if (o.userData.unit) o.castShadow = GFX.mode === 'high'; }); }
 function drawFrame() {
-  const sep = vmPrep();
+  const sep = vmPrep(), hi = GFX.mode === 'high'; frameN++;
+  if (hi !== dynOn) { dynOn = hi; unitShadows(scene); renderer.shadowMap.needsUpdate = true; } else if (hi && frameN % 2) renderer.shadowMap.needsUpdate = true; // people and everything that moves cast live shadows
+  if (GFX.grade) { const u = GFX.grade.uniforms; u.time.value = frameN % 1000 * .017; u.px.value.set(1 / canvas.width, 1 / canvas.height); }
   if (GFX.mode === 'high' && GFX.composer) { GFX.composer.render(); return; }
   renderer.render(scene, camera); if (!sep) return;
   const bg = scene.background; scene.background = null; renderer.autoClear = false; renderer.clearDepth(); camera.layers.set(VM_LAYER); renderer.render(scene, camera); camera.layers.set(0); renderer.autoClear = true; scene.background = bg;
@@ -67,9 +64,10 @@ function gfxWatch(dt, fps) { // drop to normal quality if the machine can't keep
   if (GFX.mode !== 'high') { if (GFX.slowT > 5 && GFX.auto > .55) { GFX.auto *= .8; GFX.slowT = 0; applyRender(); } return; } // still slow: draw fewer pixels
   if (GFX.slowT > 8) { setGfx('normal'); save.gfx = 'normal'; persist(); if (typeof toast === 'function') toast('Графіку знижено до звичайної для плавності', 2.5); const el = $('#gfx'); if (el) el.value = 'normal'; }
 }
+let roomEnv = null;
 { const pm = new THREE.PMREMGenerator(renderer), room = new THREE.RoomEnvironment(); // dimmed studio room: soft reflections, not extra light
   room.traverse((o) => { if (o.isLight) o.intensity *= .3; if (o.material && o.material.isMeshBasicMaterial) o.material.color.multiplyScalar(.3); });
-  scene.environment = pm.fromScene(room, .04).texture; pm.dispose(); }
+  roomEnv = scene.environment = pm.fromScene(room, .04).texture; pm.dispose(); }
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -82,4 +80,4 @@ function applyRender() {
   if (Math.abs(renderer.getPixelRatio() - pr) > .001) { renderer.setPixelRatio(pr); if (GFX.composer) GFX.composer.setPixelRatio(pr); resize(); }
 }
 addEventListener('resize', resize); resize(); setGfx(save.gfx || (IS_TOUCH ? 'normal' : 'high')); applyRender();
-export { GFX, applyRender, camera, canvas, drawFrame, gfxWatch, renderer, scene, setGfx };
+export { GFX, applyRender, camera, canvas, drawFrame, gfxWatch, renderer, roomEnv, scene, setGfx, unitShadows };

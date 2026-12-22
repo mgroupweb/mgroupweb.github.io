@@ -52,18 +52,25 @@ function glassAlong(o, d, tMax) {
 }
 function glaze() { for (const b of L.panes) { if (!b.broken) continue; b.broken = false; b.mesh.visible = true; if (b.edge) { levelGroup.remove(b.edge); b.edge = null; } solids.push(b); } } // a new round: whole windows again
 function onWindow(p) { if (!L || !L.wins) return false; for (const w of L.wins) { if (Math.abs((p.x - w.x) * w.nx + (p.z - w.z) * w.nz) > .12) continue; if (Math.abs((p.x - w.x) * w.nz - (p.z - w.z) * w.nx) < .98 && p.y > w.y0 - .03 && p.y < w.y1 + .03) return true; } return false; }
-function shotTrace(o, d, maxT) { // {wr: where the bullet stops, pens: [{t, mult, pin, pout}]}
-  const pens = []; let mult = 1, start = 0, wr = null; ptO.copy(o);
+function shotTrace(o, d, maxT, cal) { // cal: how hard the bullet is (1 = rifle). {wr: where the bullet stops, pens: [{t, mult, pin, pout}]}
+  const pens = []; let mult = 1, start = 0, wr = null; cal = cal || 1; ptO.copy(o);
   for (let k = 0; k < 4; k++) {
     const r = rayWorld(ptO, d, maxT - start), hit = r.hit, pe = hit && typeof hit === 'object' && PEN[hit.mat];
     wr = { t: r.t + start, hit }; if (!pe) break;
-    const tin = wr.t, tex = start + rayExit(ptO, d, hit), thick = tex - tin; if (thick > pe[0]) break;
-    const m2 = mult * (1 - pe[1] - pe[2] * thick); if (m2 < .15) break; mult = m2;
+    const tin = wr.t; let tex = start + rayExit(ptO, d, hit), depth = (tex - tin) / pe[0], loss = pe[1] + pe[2] * (tex - tin), solid = false;
+    for (let j = 0; j < 6 && depth <= cal; j++) { // boxes that touch or overlap are one thick wall: go on until the bullet is really out
+      ptO.copy(o).addScaledVector(d, tex + .012); const b = solidAt(ptO); if (!b) break;
+      const q = PEN[b.mat]; if (!q) { solid = true; break; }
+      const t2 = tex + .012 + rayExit(ptO, d, b); depth += (t2 - tex) / q[0]; loss += q[2] * (t2 - tex); tex = t2;
+    }
+    if (solid || depth > cal) break;
+    const m2 = mult * (1 - loss / cal); if (m2 < .15) break; mult = m2;
     pens.push({ t: tin, mult, pin: o.clone().addScaledVector(d, tin), pout: o.clone().addScaledVector(d, tex) });
     start = tex + .02; ptO.copy(o).addScaledVector(d, start);
   }
   return { wr, pens };
 }
+function solidAt(p) { for (const b of solids) if (!b.bars && !b.glass && p.x > b.minx && p.x < b.maxx && p.z > b.minz && p.z < b.maxz && p.y > (b.y0 || 0) && p.y < b.h) return b; return null; }
 const penMul = (tr, x) => { let m = 1; for (const q of tr.pens) if (q.t < x) m = q.mult; return m; };
 // returns {t, box|null, normal-ish}
 function rayWorld(o, d, maxT, glass) {

@@ -175,7 +175,7 @@ function botShoot(b, dist) { // the same bullet as the player's: a ray along the
   if (!hp && wEye < 60) { const wr = shotTrace(botEye, dir, 60).wr, n = new V3(); if (wr.hit && typeof wr.hit === 'object') { const e = .03; if (Math.abs(end.x - wr.hit.minx) < e) n.set(-1, 0, 0); else if (Math.abs(end.x - wr.hit.maxx) < e) n.set(1, 0, 0); else if (Math.abs(end.z - wr.hit.minz) < e) n.set(0, 0, -1); else n.set(0, 0, 1); surfaceHit(end, n, surfOf(wr.hit), null, false); } }
   const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, pan = Math.sin(angDiff(P.yaw, Math.atan2(-dx, -dz)) * -1);
   SFX.bot(dist, -pan); noise(b.pos, 28, 'shot'); L.bst.shots++; if (hp) { L.bst.hits++; if (hp.head) L.bst.heads++; }
-  if (hp) hurtPlayer(L.def.diff.dmg * (hp.head ? 2.5 : 1) * (b.boss ? 1.4 : 1), b, hp.head); // where it lands is physics; how much it hurts stays the stage's balance
+  if (hp) hurtPlayer(L.def.diff.dmg * (hp.head ? 2.5 : hp.leg ? .7 : 1) * (b.boss ? 1.4 : 1), b, hp.head); // where it lands is physics; how much it hurts stays the stage's balance
 }
 
 /* ================= HOSTAGE ================= */

@@ -6,16 +6,10 @@ CC-BY files are credited below and in the game menu. Textures were downscaled to
 
 | File | Source | Author | License |
 |---|---|---|---|
-| `models/rb_mil01.glb` | Microsoft Rocketbox "Military_Male_01" + clips m_idle_neutral_01, m_walk_neutral, m_run_neutral, m_crouch_idle: https://github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT |
-| `models/rb_mil04.glb` | Microsoft Rocketbox "Military_Male_04" + same clips | Microsoft | MIT |
-| `models/rb_pol01.glb` | Microsoft Rocketbox "Police_Male_01" + same clips | Microsoft | MIT |
-| `models/rb_biz01.glb` | Microsoft Rocketbox "Business_Male_01" + same clips | Microsoft | MIT |
+| `models/rb_mil01.glb` | Microsoft Rocketbox "Military_Male_01" + clips m_idle_neutral_01, m_walk_neutral, m_run_neutral, m_crouch_idle: https://github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT (uniform repainted dark, original insignia removed) |
+| `tex/faces/*.webp` | face textures of Microsoft Rocketbox "Military_Male_01", "Military_Male_04" and "Police_Male_01", recombined | Microsoft | MIT |
+| `models/rb_mil04.glb` | Microsoft Rocketbox "Military_Male_04" + same clips | Microsoft | MIT (uniform repainted in green pixel camouflage, original insignia removed) |
 | `models/rb_bizf01.glb` | Microsoft Rocketbox "Business_Female_01" + clips f_idle_breathe_01, f_walk_neutral, f_run_neutral, f_cheer_01 | Microsoft | MIT |
-| `models/suit.glb` | "Business Man", Poly Pizza: https://poly.pizza/m/JFrLIKqvCH | Quaternius | CC0 1.0 |
-| `models/woman.glb` | "Woman Casual", Poly Pizza: https://poly.pizza/m/jpKRgGDxhk | Quaternius | CC0 1.0 |
-| `models/glock.glb` | "Glock", Poly Pizza: https://poly.pizza/m/q3lsX3tSta | J-Toastie | CC-BY 3.0 |
-| `models/fighter.glb` | "Soldier", Poly Pizza: https://poly.pizza/m/XT8jgwSesV | KolosStudios | CC-BY 3.0 |
-| `models/ak47.glb` | "Ak47", Poly Pizza: https://poly.pizza/m/5HaOYIsAtE | AdamKokrito | CC-BY 3.0 |
 | `models/fps_akm.glb` | "Fps Rig AKM", Poly Pizza: https://poly.pizza/m/U6l6wjxFhC | J-Toastie | CC-BY 3.0 |
 | `models/fps_glock.glb` | "Fps Rig" (Glock 19), Poly Pizza: https://poly.pizza/m/uxko5LkGia | J-Toastie | CC-BY 3.0 |
 | `models/w_shotgun.glb` | "Shotgun", Poly Pizza: https://poly.pizza/m/TyWl27dUz6 | Quaternius | CC0 1.0 |
@@ -59,8 +53,6 @@ CC-BY files are credited below and in the game menu. Textures were downscaled to
 | `models/sf/G6.glb` (thrown frag grenade) | https://sketchfab.com/3d-models/26eda181849f4d188f69105302fd7b65 ("M67 Fragmentation Grenade") | FJH | CC-BY 4.0 |
 | `models/sf/G7.glb` (thrown flashbang; only one of the three colour variants is shown) | https://sketchfab.com/3d-models/624484cc711c421490ddfbf1e7b31774 ("Flashbang") | Sean Thomas (foon.) | CC-BY 4.0 |
 | `models/sf/G8.glb` (thrown smoke grenade) | https://sketchfab.com/3d-models/7e7bbd1eb478426dbd9b4f2f5820f7e8 ("M18 Smoke Grenade Green") | Hitansh 3D (Hitansh_3DArtist) | CC-BY 4.0 |
-| `models/rb_swat.glb` (QA fighters; body moved onto the Rocketbox Police_Male_01 skeleton and clips in Blender, eyelashes and the model's own rifle removed, decimated to 16k triangles, textures 512 px) | https://sketchfab.com/3d-models/swat-operator-4k-followers-special-remaster-f6923917c8014578b1c1cb2b4c249268 ("S.W.A.T. Operator- 4k Followers Special Remaster") | Mateusz Woliński (jeandiz) | CC-BY 4.0 |
-| `models/rb_ncop.glb` (Null Crew fighters; body moved onto the Rocketbox Military_Male_01 skeleton and clips, rifle, magazines and insignia patch removed, gear darkened, decimated to 16k triangles, textures 512 px) | https://sketchfab.com/3d-models/fsb-operator-43a561e941704eefb1ab0614be4f0049 ("FSB Operator") | Mateusz Woliński (jeandiz) | CC-BY 4.0 |
 | `models/g3/g_m4.glb` (M4A1 held by bots and players in third person, in the Arsenal and lying on the map; cut out of `models/sf/m4_fps.glb` without the arms, aligned, decimated to 3.5k triangles) | https://sketchfab.com/3d-models/662fc74dda2646cfb48fc610705768ef | BarcodeGames | CC-BY 4.0 |
 | `models/g3/g_smg2.glb` (PP «Shershen», third person; weapon cut out of "Kriss Vector Animated (Free)") | https://sketchfab.com/3d-models/54530c888cfd4ae7aab3c3852b229c7e | BarcodeGames | CC-BY 4.0 |
 | `models/g3/g_glock.glb` (Glock 19, third person; from "FPS pistol animations") | https://sketchfab.com/3d-models/0d7a343dcb6f401197a73c91aee93f6d | Cransh (ccransh) | CC-BY 4.0 |

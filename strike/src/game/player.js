@@ -1,8 +1,8 @@
 import './objectives.js'; // keeps evaluation order
 import { KB, save } from '../core/config.js';
-import { clamp, rnd, tmpV2 } from '../core/math.js';
+import { V3, clamp, rnd, tmpV2 } from '../core/math.js';
 import { camera } from '../engine/renderer.js';
-import { SFX, sfxStep, surfaceAt } from '../engine/audio.js';
+import { SFX, sfxNoise, sfxStep, surfaceAt } from '../engine/audio.js';
 import { L, N, P, bombOn, input, keys, mpOn, solids, state } from '../core/state.js';
 import { GRAVITY, TUCK, groundUnder, keepInside, overhead, pushOut, rayWorld, setTuckNow } from '../physics/world.js';
 import { adsPose, flash, gunLight, knifePose, knifePose2 } from '../weapons/viewmodel.js';
@@ -24,6 +24,7 @@ function weaponSpeed(w) { // run speed by what you carry: knife and pistols fast
   if (w.melee) return 5.4; if (w.spd) return w.spd; const g = GUNS[w.id] || w;
   return g.zoom ? 4.2 : g.pellets ? 4.4 : g.cls === 's' || w.id === 'pistol' ? 5 : g.rate < .09 && (g.mag || 0) <= 32 && (g.dmg || 0) < 24 ? 4.85 : 4.6;
 }
+const gunO = new V3(), GUN_RAY = [[0, 0], [.13, -.12], [.05, -.24]];
 function updatePlayer(dt) {
   if (L.lifts && dt > 0) liftStep(dt);
   let mx = 0, mz = 0;
@@ -80,23 +81,29 @@ function updatePlayer(dt) {
   // weapon timers
   if (P.reloading > 0) { P.reloading -= dt; if (P.reloading <= 0) { P.reloading = 0; finishReload(); } }
   if (P.switching > 0) P.switching = Math.max(0, P.switching - dt);
+  { const w = WEAPONS[P.w], on = w.spin && input.fire && P.alive && P.reloading <= 0 && P.switching <= 0 && P.ammo[P.w] > 0; if (on && !P.spin) sfxNoise(.16, 700, w.spin); P.spin = on ? Math.min(1, (P.spin || 0) + dt / w.spin) : Math.max(0, (P.spin || 0) - dt * 1.5); } // barrels spin up before the first round
   if (input.fire && state === 'play') fireWeapon(); else P.triggerUsed = false;
   if (!input.fire) P.triggerUsed = false;
   if (save.autoRel && P.ammo[P.w] === 0 && P.reloading <= 0 && P.reserve[P.w] > 0 && !input.fire) startReload();
   // camera
   const bobY = save.bob ? Math.sin(P.bob * 2) * (P.crouch ? .03 * Math.min(1, P.speed / 1.4) : .035 * Math.min(1, P.speed / 4)) * (P.onGround ? 1 : 0) : 0, sh = P.shake > 0 ? (P.shake -= dt, rnd(-.012, .012) * (save.bob ? 1 : .3)) : 0;
   camera.position.set(P.pos.x, P.pos.y + P.eye + bobY - P.land * .12, P.pos.z);
-  camera.rotation.set(P.pitch + sh + P.punchP * VIEW_PUNCH, P.yaw + P.punchY * VIEW_PUNCH, P.alive ? 0 : .5);
+  const sway = P.zoom > .5 ? .0016 * (P.crouch ? .45 : 1) * (1 + Math.min(1, P.speed / 2)) : 0, sT = L.time; // breathing moves a scoped rifle, crouching steadies it
+  camera.rotation.set(P.pitch + sh + P.punchP * VIEW_PUNCH + sway * (Math.sin(sT * 1.7) + .4 * Math.sin(sT * 3.1)), P.yaw + P.punchY * VIEW_PUNCH + sway * (Math.sin(sT * 1.1 + 1) + .3 * Math.sin(sT * 2.7)), P.alive ? 0 : .5);
   eyeP.set(P.pos.x, P.pos.y + P.eye, P.pos.z);
   // view model
   const w = WEAPONS[P.w], g = w.vm, base = g.userData.base;
   P.kick = Math.max(0, P.kick - dt * 12);
   const swd = P.switching / .35, df = L.defusing ? 1 : 0, u = g.userData, rl = w.gl && P.reloading > 0 ? Math.sin(Math.PI * clamp(1 - P.reloading / w.reload, 0, 1)) : 0; // launcher: break open, tilt down, load, back up
   u.mixer.update(dt); if (u.hideL) u.hideL.scale.setScalar(1e-4); if (u.knife) knifePose(g, dt); if (u.cur && !u.cur.isRunning() && (u.cur.time >= u.cur.getClip().duration - .001 || P.reloading <= 0 && u.cur.getClip().name.includes('Reload'))) { u.cur.stop(); u.cur = null; u.actions.Idle.reset().play(); }
-  camera.getWorldDirection(tmpV2); const near = rayWorld(eyeP, tmpV2, .9).t; P.wallK += (clamp((.75 - near) / .5, 0, 1) - P.wallK) * Math.min(1, dt * 12);
-  g.position.set(base.x + Math.sin(P.bob) * .004, base.y + Math.abs(Math.cos(P.bob)) * .003 - swd * .1 - df * .08 - P.wallK * .02 - rl * .035, base.z + P.kick * .012 + P.wallK * .03);
-  g.rotation.set(P.kick * .03 - swd * .8 - P.wallK * .55 - rl * .22 + (u.rx || 0), P.wallK * .25 + rl * .12 + (u.ry || 0), (u.rz || 0) + rl * .3);
-  const sight = P.ads > 0 ? adsPose(w) : null; if (sight) { const k = P.ads * P.ads * (3 - 2 * P.ads); adsP.copy(sight.p); adsP.x += Math.sin(P.bob) * .0008; adsP.y -= Math.abs(Math.cos(P.bob)) * .0008; adsP.z += P.kick * .014; g.position.lerp(adsP, k); g.quaternion.slerp(sight.q, k); } // sights up to the eye
+  camera.getWorldDirection(tmpV2); let near = 9; const wl = w.len || (w.melee ? .3 : P.w ? .19 : .88), need = u.knife || u.knife2 ? .45 : .32 + wl * .72; // how far this weapon sticks out
+  for (let i = 0; i < 3; i++) { gunO.set(eyeP.x + Math.cos(P.yaw) * GUN_RAY[i][0], eyeP.y + GUN_RAY[i][1], eyeP.z - Math.sin(P.yaw) * GUN_RAY[i][0]); const t = rayWorld(gunO, tmpV2, 1.4, true); near = Math.min(near, t.hit === 'floor' ? 9 : t.t); } // the eye line, the barrel on the right and the fore-end below
+  P.wallK += (clamp((need - near) / (need * .6), 0, 1) - P.wallK) * Math.min(1, dt * 11);
+  const dy = Math.atan2(Math.sin(P.yaw - (P.lagY == null ? P.yaw : P.lagY)), Math.cos(P.yaw - (P.lagY == null ? P.yaw : P.lagY))), lagM = clamp(wl, .25, 1.1); P.lagY = P.yaw; // a turn leaves the weapon a little behind, the heavier the more
+  P.swX = clamp((P.swX || 0) + dy * .35 * lagM, -.09, .09) * Math.exp(-dt * 9); P.swY = clamp((P.swY || 0) + (P.pitch - (P.lagP == null ? P.pitch : P.lagP)) * .3 * lagM, -.07, .07) * Math.exp(-dt * 9); P.lagP = P.pitch;
+  g.position.set(base.x + Math.sin(P.bob) * .004, base.y + Math.abs(Math.cos(P.bob)) * .003 - swd * .1 - df * .08 - P.wallK * .05 - rl * .035, base.z + P.kick * .012 + P.wallK * .09); g.position.x -= P.swX * .16 * (1 - P.ads);
+  g.rotation.set(P.kick * .03 - swd * .8 + P.wallK * (w.cls === 's' ? .5 : .85) - rl * .22 - P.swY * (1 - P.ads) + (u.rx || 0), P.wallK * .3 - P.swX * (1 - P.ads) + rl * .12 + (u.ry || 0), (u.rz || 0) + rl * .3);
+  const sight = P.ads > 0 ? adsPose(w) : null; if (sight) { const k = P.ads * P.ads * (3 - 2 * P.ads) * (1 - P.wallK); adsP.copy(sight.p); adsP.x += Math.sin(P.bob) * .0008; adsP.y -= Math.abs(Math.cos(P.bob)) * .0008; adsP.z += P.kick * .014; g.position.lerp(adsP, k); g.quaternion.slerp(sight.q, k); } // sights up to the eye
   if (P.stabT > 0) P.stabT -= dt;
   if (P.slashT > 0) { P.slashT -= dt; if (!u.knife && !u.knife2) { const k = Math.sin((1 - P.slashT / .3) * Math.PI); g.position.x -= k * .06; g.position.z -= k * .1; g.rotation.z += k * .7; g.rotation.y += k * .35; } }
   if (u.knife2) { g.position.copy(base); g.rotation.set(0, 0, 0); knifePose2(g, dt); } // knife: no walk bob, kick or wall pull on the arm // after this frame's bob, kick and wall pull are on g: posing against last frame's g made the arm shake while walking or landing

@@ -31,17 +31,6 @@ function tracer(a, b, color) {
 const chipGeo = new THREE.BoxGeometry(.035, .035, .02), chipMat = new THREE.MeshLambertMaterial({ color: 0xc9ccd4 });
 const chips = []; let chipI = 0;
 for (let i = 0; i < 90; i++) { const m = new THREE.Mesh(chipGeo, chipMat); m.visible = false; m.userData = { v: new V3(), t: 0, s: new V3() }; fxGroup.add(m); chips.push(m); }
-const dustMat = new THREE.SpriteMaterial({ map: SPARK_TEX, color: 0xb8bcc6, transparent: true, depthWrite: false, opacity: .5 });
-const dusts = []; let dustI = 0;
-for (let i = 0; i < 12; i++) { const s = new THREE.Sprite(dustMat.clone()); s.visible = false; s.userData = { t: 0, v: new V3() }; fxGroup.add(s); dusts.push(s); }
-function wallImpact(p, n, color) {
-  for (let k = 0; k < 5; k++) {
-    const m = chips[chipI++ % chips.length], u = m.userData; m.geometry = chipGeo; m.scale.setScalar(1); m.position.copy(p).addScaledVector(n, .03); m.visible = true; u.t = 1.4;
-    u.v.copy(n).multiplyScalar(rnd(1.2, 3)).add(tmpV2.set(rnd(-1.4, 1.4), rnd(.4, 2.4), rnd(-1.4, 1.4))); u.s.set(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14));
-    m.material = color ? chipMatFor(color) : chipMat;
-  }
-  const d = dusts[dustI++ % dusts.length]; d.position.copy(p).addScaledVector(n, .08); d.scale.setScalar(.25); d.material.opacity = .55; d.userData.t = .6; d.userData.v.copy(n).multiplyScalar(.5).y += .25; d.visible = true;
-}
 const CHIP_MATS = {};
 /* material-aware impacts: stone dust and chips, wood splinters, hot sparks off metal, blood mist and splats on people */
 const decalMats = {}; function decalMatFor(tex) { return decalMats[tex.uuid] || (decalMats[tex.uuid] = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); }
@@ -108,7 +97,6 @@ function updateFx(dt) {
   }
   for (const m of shards) if (m.visible) { const u = m.userData; u.t -= dt; if (u.t <= 0) { m.visible = false; continue; }
     u.v.y -= 9.8 * dt; m.position.addScaledVector(u.v, dt); const fy = hAt(m.position.x, m.position.z) + .012; if (m.position.y > fy || m.position.y < fy - .5) { m.rotation.x += u.s.x * dt; m.rotation.y += u.s.y * dt; } else { m.position.y = fy; u.v.set(0, 0, 0); m.rotation.set(-Math.PI / 2, 0, m.rotation.z); } }
-  for (const d of dusts) if (d.visible) { const u = d.userData; u.t -= dt; if (u.t <= 0) { d.visible = false; continue; } d.position.addScaledVector(u.v, dt); d.scale.setScalar(.25 + (.6 - u.t) * 1.2); d.material.opacity = u.t / .6 * .55; }
   for (const s of puffs) if (s.visible) { const u = s.userData; u.t -= dt; if (u.t <= 0) { s.visible = false; continue; } const k = 1 - u.t / u.life; s.position.addScaledVector(u.v, dt); u.v.multiplyScalar(1 - 2.5 * dt); s.scale.setScalar(u.s0 + (u.s1 - u.s0) * Math.sqrt(k)); s.material.opacity = u.a * (1 - k) * Math.min(1, k * 12 + .35); if (u.g) { u.v.y -= .12 * dt; s.material.rotation += .25 * dt; } }
   let gm = false; for (let j = 0; j < GRIT_N; j++) { if (gritT[j] <= 0) continue; const o = j * 3; gritT[j] -= dt; gm = true; if (gritT[j] <= 0) { gritP[o + 1] = -999; continue; }
     gritV[o + 1] -= 9.8 * dt; const dr = 1 - 2.6 * dt; gritV[o] *= dr; gritV[o + 2] *= dr; gritP[o] += gritV[o] * dt; gritP[o + 1] += gritV[o + 1] * dt; gritP[o + 2] += gritV[o + 2] * dt;

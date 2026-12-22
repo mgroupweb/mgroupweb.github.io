@@ -1,4 +1,5 @@
 import '../weapons/explosives.js'; // keeps evaluation order
+import { rayBody } from '../physics/hitbox.js';
 import { BOTDBG } from '../core/config.js';
 import { V3, angDiff, clamp, rnd, tmpV } from '../core/math.js';
 import { SFX, voice } from '../engine/audio.js';
@@ -13,16 +14,16 @@ import { GUN_ICON, PNAME, feedKill, hitMarker, toast } from '../ui/hud.js';
 
 
 let flashT = 0;
-function damageBot(b, dmg, head) {
+function damageBot(b, dmg, head, src) { // src: {pos, push, up} where it came from and how hard it throws the body
   b.hp -= dmg; if (b.human && b.hp > 0) { b.hitT = b.r.quat ? .28 : (Math.random() < .3 ? .2 : 0); playAnim(b.r, 'Hit', .05); } hitMarker(head); head ? SFX.head() : SFX.hit();
   if (b.state === 'patrol' || b.state === 'hunt') { b.state = 'engage'; b.react = L.def.diff.react * .6; }
   b.lastSeen.copy(P.pos); b.lastSeenT = L.time;
-  if (b.hp <= 0) killBot(b, head);
+  if (b.hp <= 0) killBot(b, head, src);
   else if (!b.boss && b.state !== 'cover' && L.time > b.coverT && (b.hp < b.maxHp * .7 || Math.random() < .4)) goCover(b);
 }
-function killBot(b, head) {
+function killBot(b, head, src) {
   b.dead = true; b.deadT = 0; b.state = 'dead'; L.kills++; if (!mpOn()) { L.money += 300; } if (head) L.heads++;
-  b.r.dieHead = !!head; playAnim(b.r, 'Death', .1); deathFrom(b.r, P.pos.x, P.pos.z); if (b.r.gun && !b.r.human) b.r.gun.visible = false; SFX.kill();
+  const at = src && src.pos || P.pos; b.r.dieHead = !!head; b.r.diePush = src && src.push || 0; b.r.dieUp = src && src.up || 0; playAnim(b.r, 'Death', .1); deathFrom(b.r, at.x, at.z); if (b.r.gun && !b.r.human) b.r.gun.visible = false; SFX.kill();
   L.streak = L.time - (L.lastKillT || -9) < 4 ? (L.streak || 1) + 1 : 1; L.lastKillT = L.time; if (L.streak === 2) voice('multi_kill');
   feedKill(PNAME(), 'q', WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || (P.w === 1 ? 'pistol' : 'rifle'), b.name || 'MGROUP Terrorist', 'n', head, true);
   if (b.boss) toast('Kernel Panic знешкоджено', 1.8);
@@ -63,14 +64,7 @@ function narrowAt(x, z, ax, az) { const px = -az, pz = ax; return !walkAt(x + px
 const PERC = { contact: .18 }, botPts = [new V3(), new V3(), new V3()];
 const BOT_SQUAD = { investigate: 2, fire: 2, hunt: 2 }; // how many bots may go after a sound, shoot at you at once, chase your last position
 function playerPts() { const e = P.pos.y + P.eye; botPts[0].set(P.pos.x, e - .02, P.pos.z); botPts[1].set(P.pos.x, P.pos.y + P.eye * .72, P.pos.z); botPts[2].set(P.pos.x, P.pos.y + P.eye * .5, P.pos.z); return botPts; }
-function rayPlayer(o, d, maxT) { // the player's hit zones: head sphere + body cylinder, lowered with the crouch like the camera
-  const R = .3, top = P.pos.y + P.eye + .1, hc = P.pos.y + P.eye - .04, hr = .14; let best = maxT, head = false;
-  const ox = o.x - P.pos.x, oy = o.y - hc, oz = o.z - P.pos.z, B = ox * d.x + oy * d.y + oz * d.z, C = ox * ox + oy * oy + oz * oz - hr * hr, disc = B * B - C;
-  if (disc >= 0) { const t = -B - Math.sqrt(disc); if (t > 0 && t < best) { best = t; head = true; } }
-  const a = d.x * d.x + d.z * d.z; if (a > 1e-9) { const bb = ox * d.x + oz * d.z, cc = ox * ox + oz * oz - R * R, dd = bb * bb - a * cc;
-    if (dd >= 0) { const sq = Math.sqrt(dd); let t0 = (-bb - sq) / a, t1 = (-bb + sq) / a; const y0 = o.y; if (Math.abs(d.y) > 1e-6) { let ya = (P.pos.y + .05 - y0) / d.y, yb = (top - hr * 2 - y0) / d.y; if (ya > yb) [ya, yb] = [yb, ya]; t0 = Math.max(t0, ya); t1 = Math.min(t1, yb); } t0 = Math.max(t0, .01); if (t1 >= t0 && t0 < best) { best = t0; head = false; } } }
-  return best < maxT ? { t: best, head } : null;
-}
+function rayPlayer(o, d, maxT) { return rayBody(o, d, P.pos.x, P.pos.y, P.pos.z, .3, P.eye - .18, P.eye - .04, .14, maxT); } // lowered with the crouch like the camera
 function botGun(b) { return GUNS[b.r && b.r.wcls === 's' ? 'glock' : 'ak']; } // the same weapon table the player uses
 function botSkill() { const d = L.def.diff; return clamp((d.acc - .28) / .16, 0, 1); } // 0 = first stage .. 1 = last stage
 function botReaction(b) { const k = L.def.diff.react / .75; return rnd(.35, .55) * k * (b.boss ? .7 : 1); } // fixed at the moment of detection

@@ -1,4 +1,5 @@
 import '../ui/screens.js'; // keeps evaluation order
+import { flushHits } from './hits.js';
 import { $, IS_TOUCH, KB, keyLabel, persist, save } from '../core/config.js';
 import { MP_MAPS, MP_MAP_IDS, mpFixed, mpLevel } from '../data/levels.js';
 import { V3, angDiff, clamp, tmpV } from '../core/math.js';
@@ -7,13 +8,13 @@ import { SFX, audio, stepAt, voice } from '../engine/audio.js';
 import { CLIENT_VER, L, N, NET_URL, P, TEAM_NAME, bombOn, foe, input, isFfa, keys, levelGroup, mpOn, setLast, setState_, state } from '../core/state.js';
 import { glassAlong, glaze, hAt, hasLOS } from '../physics/world.js';
 import { deathFrom } from '../physics/ragdoll.js';
-import { makeUnit, playAnim, setUnitWeapon, syncGun } from '../actors/units.js';
+import { makeUnit, playAnim, setUnitWeapon } from '../actors/units.js';
 import { tracer } from '../fx/pools.js';
 import { GUNS, GUN_CODES, LOOT, RND_ROOM, SPECIAL, WEAPONS, equipGun, resetLoadout, rndGive, rndOn, wCode } from '../weapons/catalog.js';
 import { requestLock } from '../core/input.js';
 import { buildLevel, liftGo, liftY, netY, pitBase } from '../level/build.js';
 import { setWeapon } from '../weapons/fire.js';
-import { NADE_ORDER, addTrap, blastFx, boomLight, boomSprite, detonate, flameJet, sprayExt, trapClear, trapRemove } from '../weapons/explosives.js';
+import { NADE_ORDER, addTrap, blastFx, blastPush, boomLight, boomSprite, detonate, dropGhost, flameJet, netThrow, sprayExt, trapClear, trapRemove, trapShare } from '../weapons/explosives.js';
 import { eyeP } from '../bots/ai.js';
 import { showPrompt } from '../game/objectives.js';
 import { GUN_ICON, MG_TEAM, PNAME, feed, feedKill, fmt, icon, toast, updateAmmoHud, updateHpHud, wIcon } from '../ui/hud.js';
@@ -173,7 +174,7 @@ function nameTag(text, team) {
 }
 function mpSkin(rp) { // build (or rebuild after a team change) the 3D figure of a remote player
   if (rp.unit && rp.unitTeam === rp.team) return;
-  if (rp.unit) { levelGroup.remove(rp.unit.o); levelGroup.remove(rp.tag); }
+  if (rp.unit) { rp.unit.o.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); levelGroup.remove(rp.unit.o); levelGroup.remove(rp.tag); }
   rp.unit = makeUnit(rp.team === 'q' ? 'swat' : 'mpn'); rp.unitTeam = rp.team; rp.r = rp.unit; rp.s = 1; rp.pos = rp.unit.o.position;
   rp.tag = nameTag(rp.name, isFfa() ? 'n' : rp.team);
   levelGroup.add(rp.unit.o); levelGroup.add(rp.tag); playAnim(rp.unit, 'Idle', 0);
@@ -196,7 +197,7 @@ function mpAdd(info) {
 }
 function mpRemove(id) {
   const rp = N.players.get(id); if (!rp) return;
-  if (rp.unit) { levelGroup.remove(rp.unit.o); levelGroup.remove(rp.tag); }
+  if (rp.unit) { rp.unit.o.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); levelGroup.remove(rp.unit.o); levelGroup.remove(rp.tag); }
   N.players.delete(id);
 }
 function mpPush(rp, v, snap) {
@@ -207,7 +208,7 @@ function mpPush(rp, v, snap) {
 }
 function mpSendState() { N.sendT = 1 / 15; mpSend({ t: 's', v: [+P.pos.x.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(3), +P.pitch.toFixed(2), P.crouch ? 1 : 0, +P.speed.toFixed(2), wCode(), netY(P.pos)] }); }
 function mpUpdate(dt) {
-  roundUpdate(dt);
+  roundUpdate(dt); flushHits();
   // send own state ~15 Hz, ping every 4 s
   N.sendT -= dt; N.pingT -= dt;
   if (N.sendT <= 0 && P.alive) mpSendState(); // dead: nothing to send, a late packet from the body would show you there again after the respawn
@@ -237,7 +238,6 @@ function mpUpdate(dt) {
     if (rp.vis && foe(rp)) rp.seenT = L.time;
     rp.tag.position.set(x, y + (rp.crouch ? 1.55 : 2.12), z);
     rp.tag.visible = !foe(rp) || !!rp.vis;
-    syncGun(rp.unit);
   }
 }
 function mpHurt(hp, by) {
@@ -271,14 +271,14 @@ function mpEnter(sp) {
   $('#objTitle').textContent = `${rndOn() ? 'Випадкова зброя' : isFfa() ? 'Кожен сам за себе' : N.mode === 'bomb' ? 'Підрив' : 'Командний бій'} · ${(MP_MAPS[N.map] || MP_MAPS.office).name} · кімната ${N.room}`;
   updateHpHud(); updateAmmoHud();
   if (N.mode === 'bomb') { feed('Підрив: раунди до 8 перемог. B: закупівля, E: закласти або знешкодити бомбу'); return; }
-  toast(rndOn() ? `Випадкова зброя: міняється кожні 20 секунд. Перемога за ${N.goal}` : isFfa() ? `Кожен сам за себе: перемагає той, хто першим набере ${N.goal}` : `Ти в команді ${TEAM_NAME[N.team]}`, 2.6);
+  toast(rndOn() ? `Випадкова зброя: міняється кожні 45 секунд. Перемога за ${N.goal}` : isFfa() ? `Кожен сам за себе: перемагає той, хто першим набере ${N.goal}` : `Ти в команді ${TEAM_NAME[N.team]}`, 2.6);
   feed(`Кімната ${N.room}. Tab: таблиця рахунку`);
 }
 function mpMsg(m) {
   const rp = m.id != null ? N.players.get(m.id) : null;
   switch (m.t) {
     case 'hello':
-      N.lifts = [0, 0];
+      N.lifts = [0, 0]; N.lastKillT = -9;
       N.id = m.id; N.team = m.team; N.mode = m.mode === 'ffa' ? 'ffa' : 'team'; N.verWarned = false; N.score = m.score; N.goal = m.goal; N.endsAt = m.endsAt; N.skew = m.now - Date.now(); N.phase = m.phase; N.k = 0; N.d = 0;
       try { history.replaceState(null, '', location.pathname + '?room=' + N.room); } catch (e) {}
       N.round = null; N.bomb = null; N.money = 0; N.armor = 0; N.helmet = false; N.kit = false; N.mode = m.mode === 'ffa' || m.mode === 'bomb' ? m.mode : 'team'; N.map = MP_MAPS[m.map] ? m.map : 'office';
@@ -288,7 +288,7 @@ function mpMsg(m) {
       if (m.round) { roundMsg({ r: m.round }); if (m.round.phase !== 'warm') { const me = m.players.find((p) => p.id === N.id); if (me && !me.alive) { P.alive = false; P.hp = 0; updateHpHud(); toast('Раунд уже триває: ти зайдеш у наступному', 3); } else siteMarks(); } else toast('Розминка: раунди почнуться, щойно в обох командах буде хоча б по гравцю', 3.2); }
       if (N.players.size === 0) setTimeout(() => { if (mpOn() && N.players.size === 0) toast('Поки ти сам. Надішли друзям посилання на цю кімнату', 3.5); }, 2500);
       break;
-    case 'join': mpAdd(m.p); if (!m.p.bot && isHost()) N.liftSay = true; if (m.p.bot && isHost() && m.p.alive) nbSpawn(m.p.id, (Math.random() * 4) | 0, m.p.team); feed(isFfa() ? `${m.p.name} увійшов у бій` : `${m.p.name} грає за ${TEAM_NAME[m.p.team]}`); break;
+    case 'join': mpAdd(m.p); if (!m.p.bot) setTimeout(trapShare, 900); if (!m.p.bot && isHost()) N.liftSay = true; if (m.p.bot && isHost() && m.p.alive) nbSpawn(m.p.id, (Math.random() * 4) | 0, m.p.team); feed(isFfa() ? `${m.p.name} увійшов у бій` : `${m.p.name} грає за ${TEAM_NAME[m.p.team]}`); break;
     case 'leave': if (rp) feed(`${rp.name} вийшов`); mpRemove(m.id); NB.delete(m.id); trapClear(m.id); break;
     case 'host': N.host = m.id; if (isHost()) { nbAdoptAll(); toast('Тепер ботами керує твій браузер', 2.4); } else NB.clear(); break;
     case 'bots': N.bots = m.n; break;
@@ -296,12 +296,13 @@ function mpMsg(m) {
     case 'f':
       if (rp && isHost() && !NB.has(rp.id) && m.a && m.w < 13) nbHear(m.a[0], m.a[2], rp.id);
       if (rp && m.w === 16 && m.a[1] === 122) { if (m.a[0] === 0 || m.a[0] === 1) liftGo(m.a[0], m.a[2] ? 1 : 0, false, !!m.b[0]); break; }
+      if (rp && m.w === 16 && m.a[1] >= 130) { netThrow(rp.id, m.a, m.b); break; }
       if (rp && m.w === 16 && m.a[1] >= 119) { const pk = L.pickups.find((q) => q.special && Math.hypot(q.x - m.a[0], q.z - m.a[2]) < .6); if (pk) { if (m.a[1] < 120.5) { pk.taken = true; pk.mine = false; pk.holder = rp.id; pk.back = L.time + 90; if (pk.mesh) pk.mesh.visible = false; } else { pk.holder = 0; pk.back = Math.min(pk.back || 1e9, L.time + 20); } } break; }
       if (rp && m.w === 16 && m.a[1] >= 40) { flameJet(new V3(m.a[0], m.a[1] - 50, m.a[2]), new V3(m.b[0], m.b[1], m.b[2]), rp); break; }
       if (rp && m.w === 16) { sprayExt(new V3(m.a[0], m.a[1], m.a[2]), new V3(m.b[0], m.b[1], m.b[2]), false); break; }
       if (rp && (m.w === 17 || m.w === 18)) { addTrap(m.w === 17 ? 'mine' : 'trip', new V3(m.a[0], m.a[1], m.a[2]), new V3(m.b[0], m.b[1], m.b[2]), false, rp.id, rp.team); break; }
       if (m.w === 19) { const j = (L.traps || []).findIndex((q) => !q.own && q.owner === m.id && Math.hypot(q.a.x - m.a[0], q.a.z - m.a[2]) < .3); if (j >= 0) trapRemove(j); detonate('frag', new V3(m.b[0], m.b[1], m.b[2]), false); break; }
-      if (rp && m.w >= 13) { detonate(NADE_ORDER[m.w - 13] || 'frag', new V3(m.b[0], m.b[1], m.b[2]), false); break; }
+      if (rp && m.w >= 13) { dropGhost(rp.id); detonate(NADE_ORDER[m.w - 13] || 'frag', new V3(m.b[0], m.b[1], m.b[2]), false); break; }
       if (rp) {
         rp.firedT = L.time; if (foe(rp)) rp.seenT = L.time;
         const a = new V3(m.a[0], m.a[1], m.a[2]), b = new V3(m.b[0], m.b[1], m.b[2]); tracer(a, b); { const dl = b.distanceTo(a); if (dl > .01) glassAlong(a, b.clone().sub(a).divideScalar(dl), dl); }
@@ -319,7 +320,7 @@ function mpMsg(m) {
         feedKill(m.by === N.id ? PNAME() : kn, tq(kp2, m.by === N.id), gk, m.id === N.id ? PNAME() : vn, tq(vp2, m.id === N.id), m.head, m.by === N.id || m.id === N.id); }
       if (m.by === N.id) { N.k = m.k; L.kills++; if (!bombOn()) L.money += 300; if (m.head) L.heads++; SFX.kill(); N.streak = L.time - (N.lastKillT || -9) < 4 ? (N.streak || 1) + 1 : 1; N.lastKillT = L.time; if (N.streak === 2) voice('multi_kill'); }
       if (m.id === N.id) { N.d = m.d; P.alive = false; P.hp = 0; input.fire = false; N.armor = 0; N.helmet = false; N.kit = false; P.hasPrim = false; if (BUY.open) buyToggle(false); updateHpHud(); toast(bombOn() ? `${m.by === 0 ? 'Тебе накрило вибухом' : 'Тебе знешкодив ' + kn}. Чекай наступного раунду` : `Тебе знешкодив ${kn}. Відродження через 3 с`, 2.6); }
-      else if (rp) { rp.alive = false; rp.d = m.d; rp.deadT = L.time; rp.deathP = rp.pos.clone(); playAnim(rp.unit, 'Death', .1); const kp = m.by === N.id ? P.pos : killer && killer.pos; if (rp.unit.o) deathFrom(rp.unit, kp ? kp.x : null, kp ? kp.z : null); }
+      else if (rp) { rp.alive = false; rp.d = m.d; rp.deadT = L.time; rp.deathP = rp.pos.clone(); playAnim(rp.unit, 'Death', .1); const bm = L.boom && L.time - L.boom.t < .6 && L.boom.pos.distanceTo(rp.pos) < 6.6 ? L.boom.pos : null, bp = bm && blastPush(bm, bm.distanceTo(rp.pos), 6.5), kp = bm || (m.by === N.id ? P.pos : killer && killer.pos); rp.unit.dieHead = !!m.head; rp.unit.diePush = bp ? bp.push : 0; rp.unit.dieUp = bp ? bp.up : 0; if (rp.unit.o) deathFrom(rp.unit, kp ? kp.x : null, kp ? kp.z : null); }
       if (isHost() && (NB.get(m.id) || NB.get(m.by))) nbLearn(m);
       { const nb = NB.get(m.id); if (nb) { nb.alive = false; nb.act = ''; } }
       break;
@@ -496,7 +497,7 @@ function mpScreen(room) {
   <div class="status" id="mpStatus" role="status" aria-live="polite"></div>
   <div class="lbFoot"><button class="btn ghost" id="bBack">Назад</button><button class="btn ghost" id="bRules">Правила</button><button class="btn ghost" id="bNew">Нова кімната для друзів</button><button class="btn lbGo" id="bQuick">${room ? 'Увійти в ' + esc(room) : 'Грати'}</button></div>`);
   ov.classList.add('wide');
-  const TIP = { team: '<b class="tq">MGROUP SWAT</b> проти <b class="tn">MGROUP Terrorist</b>. Перемагає команда, що першою набере 50 знешкоджень; бій до 15 хвилин, відродження через 3 с.', ffa: 'Усі проти всіх. Перемагає той, хто першим набере 30 знешкоджень; бій до 15 хвилин, відродження через 3 с.', rnd: 'Усі проти всіх, а зброю обирає гра: вона міняється кожні 20 секунд і після кожного відродження. На карті зброї немає. Перемагає той, хто першим набере 30 знешкоджень.', bomb: 'Раунди без відродження й закупівля (клавіша B). <b class="tn">MGROUP Terrorist</b> закладають бомбу на A або B, <b class="tq">MGROUP SWAT</b> захищають; після 7 раундів зміна сторін, до 8 перемог.' };
+  const TIP = { team: '<b class="tq">MGROUP SWAT</b> проти <b class="tn">MGROUP Terrorist</b>. Перемагає команда, що першою набере 50 знешкоджень; бій до 15 хвилин, відродження через 3 с.', ffa: 'Усі проти всіх. Перемагає той, хто першим набере 30 знешкоджень; бій до 15 хвилин, відродження через 3 с.', rnd: 'Усі проти всіх, а зброю обирає гра: вона міняється кожні 45 секунд і після кожного відродження. На карті зброї немає. Перемагає той, хто першим набере 30 знешкоджень.', bomb: 'Раунди без відродження й закупівля (клавіша B). <b class="tn">MGROUP Terrorist</b> закладають бомбу на A або B, <b class="tq">MGROUP SWAT</b> захищають; після 7 раундів зміна сторін, до 8 перемог.' };
   $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpMap').value = MP_MAPS[save.map] ? save.map : 'office'; const selMap = () => ovBox.querySelectorAll('.mc').forEach((b) => b.classList.toggle('sel', b.dataset.k === $('#mpMap').value)); ovBox.querySelectorAll('.mc').forEach((b) => { b.onclick = () => { $('#mpMap').value = b.dataset.k; selMap(); if (room) { room = ''; $('#mpRoom').value = ''; $('#bQuick').textContent = 'Грати'; } /* another map means another room, not the one from the link */ }; }); selMap(); { const sc = ovBox.querySelector('.mc.sel'); if (sc) setTimeout(() => sc.scrollIntoView({ block: 'nearest', inline: 'center' }), 50); } $('#mpBots').value = String(save.bots || 0); $('#mpLoot').value = save.loot === false ? '0' : '1';
   const syncMode = () => { const m = $('#mpMode').value; $('#mpTeam').disabled = m === 'ffa' || m === 'rnd'; $('#mpLoot').disabled = m === 'rnd'; $('#modeTip').innerHTML = TIP[m] + ' Карту, режим і ботів задає той, хто відкриває кімнату.'; ovBox.querySelectorAll('.modeTabs button').forEach((b) => { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-selected', b.dataset.m === m); }); }; $('#mpMode').onchange = syncMode; ovBox.querySelectorAll('.modeTabs button').forEach((b) => { b.onclick = () => { $('#mpMode').value = b.dataset.m; syncMode(); }; }); syncMode();
   const read = () => { N.name = ($('#mpName').value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || nm; N.want = $('#mpTeam').value; N.wantRnd = $('#mpMode').value === 'rnd'; N.wantMode = N.wantRnd ? 'ffa' : ['ffa', 'bomb'].includes($('#mpMode').value) ? $('#mpMode').value : 'team'; N.wantMap = MP_MAPS[$('#mpMap').value] ? $('#mpMap').value : 'office'; save.map = N.wantMap; N.wantBots = clamp(+$('#mpBots').value || 0, 0, 9); save.bots = N.wantBots; save.mode = N.wantRnd ? 'rnd' : N.wantMode; save.loot = $('#mpLoot').value === '1'; save.nick = N.name; save.team = N.want; persist(); audio(); };

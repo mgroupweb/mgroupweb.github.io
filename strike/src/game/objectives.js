@@ -93,13 +93,13 @@ function updatePickups(dt) {
       showPrompt(`${IS_TOUCH ? 'E' : '[E]'}: взяти ${g.name}${WEAPONS[slot].id !== p.gun ? '' : ' (набої)'}`);
       if (!((input.use || keys[KB.use]) && !P.useLatch)) continue;
       P.useLatch = true;
-      if (WEAPONS[slot].id === p.gun && !(slot === 0 && P.hasPrim === false)) { P.reserve[slot] = Math.min(g.reserveMax, P.reserve[slot] + g.mag * 2); feed(`+${g.mag * 2} набоїв`); }
+      if (WEAPONS[slot].id === p.gun && !(slot === 0 && P.hasPrim === false)) { const n = p.ammo ? p.ammo[0] + p.ammo[1] : g.mag * 2; P.reserve[slot] = Math.min(g.reserveMax, P.reserve[slot] + n); feed(`+${n} набоїв`); }
       else {
         const old = WEAPONS[slot].id, oldAmmo = [P.ammo[slot], P.reserve[slot]];
-        equipGun(p.gun); setWeapon(slot); feed(`Підібрано: ${g.name}`);
+        equipGun(p.gun, p.ammo); setWeapon(slot); feed(`Підібрано: ${g.name}`);
         const hadPrim = slot === 1 || P.hasPrim !== false; if (slot === 0) P.hasPrim = true;
         if (g.special) { p.mine = true; feed(g.gl ? 'Гранатомет: один постріл, потім перезарядка' : 'Вогнемет: тримай вогонь, підпалює ціль на 10 с'); if (mpOn()) mpSend({ t: 'f', a: [p.x, 120, p.z], b: [0, 0, 0], w: 16 }); }
-        if (old !== 'glock' && hadPrim && !SPECIAL.includes(old)) { const d = { x: P.pos.x + Math.sin(P.yaw) * -.6, z: P.pos.z + Math.cos(P.yaw) * -.6, type: 'gun', gun: old, dropped: true }; const m = lootMesh(old); m.position.set(d.x, .5, d.z); levelGroup.add(m); d.mesh = m; L.pickups.push(d); }
+        if (old !== 'glock' && hadPrim && !SPECIAL.includes(old)) { const d = { x: P.pos.x + Math.sin(P.yaw) * -.6, z: P.pos.z + Math.cos(P.yaw) * -.6, type: 'gun', gun: old, dropped: true, ammo: oldAmmo }; const m = lootMesh(old); m.position.set(d.x, .5, d.z); levelGroup.add(m); d.mesh = m; L.pickups.push(d); }
       }
       p.taken = true; p.mesh.visible = false; SFX.pick(); updateAmmoHud(); if (L.def.mode === 'mp' && !p.dropped && !p.special) p.back = L.time + 30;
       continue;

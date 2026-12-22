@@ -1,8 +1,9 @@
 import './client.js'; // keeps evaluation order
+import { LEG_MUL, rayBody } from '../physics/hitbox.js';
 import { mpFixed } from '../data/levels.js';
 import { V3, angDiff, clamp, rnd } from '../core/math.js';
 import { L, N, P, bombOn, isFfa, mpOn } from '../core/state.js';
-import { hAt, hasLOS, shotTrace, stepOk } from '../physics/world.js';
+import { hAt, hasLOS, shotTrace } from '../physics/world.js';
 import { astar, walkAt } from '../physics/nav.js';
 import { GUNS, GUN_CODES, RND_SEC, rndOn } from '../weapons/catalog.js';
 import { LIFT, inShaft, liftGo, netY } from '../level/build.js';
@@ -72,23 +73,22 @@ function mpSpawnPoint(team, sp, id) {
 const NB_RND = ['ak', 'shotgun', 'sawedoff', 'double', 'pump590', 'autoshot', 'sniper', 'smg', 'smg2', 'mp5', 'revolver'].map((k) => GUN_CODES.indexOf(k)); // codes below 13: from 13 up a shot message means grenades and flame
 const nbRndCode = () => NB_RND[Math.random() * NB_RND.length | 0];
 const NB_HIT = { shotgun: (d, h) => clamp(Math.round((h ? 95 : 80) - d * 5), 8, 90), revolver: (d, h) => (h ? 95 : 42), smg: (d, h) => (h ? 50 : 17) }; // random weapon mode: a bot's bullet hurts like the gun it holds
-function nbSpawn(id, sp, team) {
+function nbSpawn(id, sp, team, at) { // at: [x, z, yaw] to carry on from there
   const rp = N.players.get(id); if (!rp || !L) return;
-  team = team || rp.team; const b = NB.get(id) || { id, pos: new V3() }; NB.set(id, b); b.alive = false; const s = mpSpawnPoint(team, sp, id);
+  team = team || rp.team; const b = NB.get(id) || { id, pos: new V3() }; NB.set(id, b); b.alive = false; const s = at ? { x: at[0], z: at[1], base: { x: 0, z: 0 } } : mpSpawnPoint(team, sp, id);
   let role = nbRole(), wc = role === 'knife' ? 2 : 0; const rg = rndOn(); if (rg) { wc = nbRndCode(); role = wc === NB_SNIPER ? 'sniper' : 'rifle'; }
   rp.hp = 100; b.lastHp = 100;
   Object.assign(b, { lift: null, lp: 0, up: false, role, wcode: wc, hasSniper: rg && role === 'sniper', perch: null, perchT: 0, hide: null, hideCd: 0, crouch: false, moveSpd: 0, team, alive: true, path: null, pathI: 0, repathT: 0, tgt: null, seeT: -9, nextFire: 0, burst: 0, sendT: 0, speed: 0, act: '', actEnd: 0, scanT: 0, strafeT: 0, strafe: 1, pitch: 0, hv: { x: 0, z: 0 }, cmd: { x: 0, z: 0, s: 0 }, s: 1, contact: 0, cand: null, aimF: null, lastSeen: null, lastSeenT: -99, heard: null, heardT: -99, roam: null, alertT: 0, simAcc: 0, site: Math.random() < .5 ? 'A' : 'B' });
-  b.pos.set(s.x, hAt(s.x, s.z), s.z); b.yaw = mpFixed() ? Math.atan2(s.base.x, s.base.z) : s.base.z < 0 ? Math.PI : 0; b.lookYaw = b.yaw; nbSend(b);
+  b.pos.set(s.x, hAt(s.x, s.z), s.z); b.yaw = mpFixed() ? Math.atan2(s.base.x, s.base.z) : s.base.z < 0 ? Math.PI : 0; if (at) b.yaw = at[2]; b.lookYaw = b.yaw; nbSend(b);
 }
 function nbAdoptAll() { // this browser just became the host: carry on with the bots where they stand
   for (const rp of N.players.values()) {
     if (!rp.bot) continue; const last = rp.buf.length ? rp.buf[rp.buf.length - 1].v : null;
     if (!last) { if (rp.alive) nbSpawn(rp.id, (Math.random() * 4) | 0, rp.team); continue; }
-    nbSpawn(rp.id, 0, rp.team); const b = NB.get(rp.id); b.pos.set(last[0], hAt(last[0], last[1]), last[1]); b.yaw = b.lookYaw = last[2]; b.alive = rp.alive;
+    nbSpawn(rp.id, 0, rp.team, last); const b = NB.get(rp.id); b.alive = rp.alive;
   }
 }
 function nbFree(x, z) { return walkAt(x + .28, z + .28) && walkAt(x - .28, z + .28) && walkAt(x + .28, z - .28) && walkAt(x - .28, z - .28); }
-function nbStep(b, dx, dz, d) { const l = Math.hypot(dx, dz) || 1, nx = b.pos.x + dx / l * d, nz = b.pos.z + dz / l * d; if (nbFree(nx, b.pos.z) && stepOk(b.pos.x, b.pos.z, nx, b.pos.z)) b.pos.x = nx; if (nbFree(b.pos.x, nz) && stepOk(b.pos.x, b.pos.z, b.pos.x, nz)) b.pos.z = nz; }
 function nbSend(b) { mpSend({ t: 's', bot: b.id, v: [+b.pos.x.toFixed(2), +b.pos.z.toFixed(2), +b.yaw.toFixed(3), +b.pitch.toFixed(2), b.crouch ? 1 : 0, +b.speed.toFixed(2), b.wcode || 0, netY(b.pos)] }); }
 function nbTargets() {
   const t = []; if (P.alive) t.push({ id: N.id, team: N.team, x: P.pos.x, y: P.pos.y, z: P.pos.z, crouch: P.crouch, moving: P.speed > 1, yaw: P.yaw });
@@ -115,7 +115,7 @@ function nbShoot(b) {
   const end = eye.clone().addScaledVector(dir, h ? h.t : Math.min(wall, 60)), a = [muz.x, muz.y, muz.z], e = [end.x, end.y, end.z];
   mpSend({ t: 'f', bot: b.id, a: a.map((v) => +v.toFixed(2)), b: e.map((v) => +v.toFixed(2)), w: b.wcode || 0 });
   nbHear(b.pos.x, b.pos.z, b.id);
-  if (h) mpSend({ t: 'h', bot: b.id, to: t.id, dmg: sn ? (h.head ? 110 : 90) : nh ? nh(d, h.head) : h.head ? 75 : 24, head: h.head, w: b.wcode || 0 });
+  if (h) mpSend({ t: 'h', bot: b.id, to: t.id, dmg: sn ? (h.head ? 110 : 90) : nh ? nh(d, h.head) : h.head ? 75 : h.leg ? Math.round(24 * LEG_MUL) : 24, head: h.head, w: b.wcode || 0 });
 }
 function nbWalkTo(b, x, z, dt, near) { // follow an A* path; false once within `near`
   if (Math.hypot(x - b.pos.x, z - b.pos.z) < (near || .8)) return false;
@@ -175,14 +175,7 @@ function nbRoamGoal(b) { // no foe known: walk somewhere plausible (learned hot 
   return null;
 }
 function nbPts(t) { const c = t.crouch, y = t.y || 0; return [[y + (c ? 1.0 : 1.6)], [y + (c ? .8 : 1.2)], [y + (c ? .5 : .8)]].map(([h]) => new V3(t.x, h, t.z)); }
-function rayFoe(o, d, t, maxT) { // a foe's hit zones from its network state: head sphere + body cylinder
-  const c = t.crouch, y = t.y || 0, hc = y + (c ? 1.0 : 1.6), top = y + (c ? .9 : 1.45), R = .3, hr = .14; let best = maxT, head = false;
-  const ox = o.x - t.x, oy = o.y - hc, oz = o.z - t.z, B = ox * d.x + oy * d.y + oz * d.z, C = ox * ox + oy * oy + oz * oz - hr * hr, disc = B * B - C;
-  if (disc >= 0) { const q = -B - Math.sqrt(disc); if (q > 0 && q < best) { best = q; head = true; } }
-  const a = d.x * d.x + d.z * d.z; if (a > 1e-9) { const bb = ox * d.x + oz * d.z, cc = ox * ox + oz * oz - R * R, dd = bb * bb - a * cc;
-    if (dd >= 0) { const sq = Math.sqrt(dd); let t0 = (-bb - sq) / a, t1 = (-bb + sq) / a; if (Math.abs(d.y) > 1e-6) { let ya = (y + .05 - o.y) / d.y, yb = (top - o.y) / d.y; if (ya > yb) [ya, yb] = [yb, ya]; t0 = Math.max(t0, ya); t1 = Math.min(t1, yb); } t0 = Math.max(t0, .01); if (t1 >= t0 && t0 < best) { best = t0; head = false; } } }
-  return best < maxT ? { t: best, head } : null;
-}
+function rayFoe(o, d, t, maxT) { const c = t.crouch; return rayBody(o, d, t.x, t.y || 0, t.z, .3, c ? .9 : 1.45, c ? 1 : 1.6, .14, maxT); } // a foe from its network state
 function nbAim(b, dt) { // smooth aim with a drifting error; returns true when the barrel is on the target
   const t = b.tgt, pts = nbPts(t), tp = pts[b.aimPt || 1], acc = nbBrain().acc, sn = b.wcode === NB_SNIPER;
   const wantF = Math.atan2(tp.x - botEye.x, tp.z - botEye.z), wantP = Math.atan2(tp.y - botEye.y, Math.hypot(tp.x - botEye.x, tp.z - botEye.z));

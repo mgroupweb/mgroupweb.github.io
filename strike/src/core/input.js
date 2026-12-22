@@ -7,7 +7,7 @@ import { ADM, ADM_OPT, L, P, flyAllowed, input, keys, mpOn, state } from './stat
 import { jump } from '../physics/world.js';
 import { WEAPONS } from '../weapons/catalog.js';
 import { aimSens, fireWeapon, meleeAttack, startReload, switchWeapon } from '../weapons/fire.js';
-import { NADE_ORDER, selectNade, throwNade } from '../weapons/explosives.js';
+import { NADE_ORDER, nadeDown, nadeUp, selectNade, throwNade } from '../weapons/explosives.js';
 import { toast } from '../ui/hud.js';
 import { pause } from '../ui/screens.js';
 import { BUY, buyToggle, mpSend } from '../net/client.js';
@@ -36,7 +36,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Digit2') switchWeapon(1);
   if (e.code === 'Digit3') switchWeapon(2);
   if (e.code === KB.quick) { const t = P.lastW !== undefined && P.lastW !== P.w ? P.lastW : (P.w === 0 ? 1 : 0); switchWeapon(t === 0 && P.hasPrim === false ? (P.w === 1 ? 2 : 1) : t); }
-  if (e.code === KB.nade) throwNade();
+  if (e.code === KB.nade) nadeDown();
   if (e.code === 'Digit4' || e.code === 'Digit5' || e.code === 'Digit6') selectNade(NADE_ORDER[+e.code.slice(-1) - 4]);
   if (e.code === 'Digit7') selectNade('mine'); if (e.code === 'Digit8') selectNade('trip');
   if (e.code === KB.mine || e.code === KB.trip) { const t = e.code === KB.mine ? 'mine' : 'trip'; if (!(P.gren && P.gren[t] > 0)) toast(t === 'mine' ? 'Мін немає' : 'Розтяжок немає', 1.2); else { P.gsel = t; throwNade(); } }
@@ -44,8 +44,8 @@ addEventListener('keydown', (e) => {
   if (e.code === KB.jump && !P.fly) jump();
   if (['Space', 'ArrowUp', 'ArrowDown', KB.jump, KB.board].includes(e.code)) e.preventDefault();
 });
-addEventListener('keyup', (e) => { keys[e.code] = false; if (save.crouchHold && state === 'play' && (e.code === KB.crouch || (e.code === 'ControlLeft' && !Object.values(KB).includes('ControlLeft')))) P.crouch = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; input.fire = false; });
+addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === KB.nade) nadeUp(); if (save.crouchHold && state === 'play' && (e.code === KB.crouch || (e.code === 'ControlLeft' && !Object.values(KB).includes('ControlLeft')))) P.crouch = false; });
+addEventListener('blur', () => { P.cook = 0; for (const k in keys) keys[k] = false; input.fire = false; });
 let locked = false, lockedOnce = false;
 function requestLock() {
   if (IS_TOUCH || AUTOTEST || !canvas.requestPointerLock) return;
@@ -89,7 +89,7 @@ if (IS_TOUCH) {
   btn('#tReload', () => startReload());
   btn('#tJump', () => jump());
   btn('#tSwap', () => switchWeapon((P.w + 1) % 3));
-  btn('#tGren', () => throwNade());
+  btn('#tGren', () => nadeDown(), () => nadeUp());
   btn('#tGsel', () => selectNade(NADE_ORDER[(NADE_ORDER.indexOf(P.gsel) + 1) % 3]));
   btn('#tCrouch', () => { P.crouch = !P.crouch; });
   btn('#tPause', () => pause());

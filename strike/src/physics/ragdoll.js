@@ -30,7 +30,7 @@ function deathReset(r) { if (r.die) { r.die = null; r.o.rotation.set(0, r.o.rota
    the floor, props and walls, rubs on the ground and goes to sleep when still. Bones are posed from the points every
    frame (segment direction for limbs, two-axis frames for the pelvis and the chest). The weapon drops on its own. */
 const RAG_BONES = ['Bip01_Pelvis', 'Bip01_Spine2', 'Bip01_Head', 'Bip01_R_UpperArm', 'Bip01_R_Forearm', 'Bip01_R_Hand', 'Bip01_L_UpperArm', 'Bip01_L_Forearm', 'Bip01_L_Hand', 'Bip01_R_Thigh', 'Bip01_R_Calf', 'Bip01_R_Foot', 'Bip01_L_Thigh', 'Bip01_L_Calf', 'Bip01_L_Foot'];
-const RAG_G = 10.5; // bodies fall with real gravity (the player's jump uses a snappier 17)
+const RAG_G = 9.81; // bodies fall with real gravity (the player's jump uses a snappier 17)
 const RAG_R = [.13, .15, .12, .07, .06, .06, .07, .06, .06, .08, .07, .06, .08, .07, .06]; // collision radius per point
 const RAG_M = [3, 3, 1.2, 1, .7, .4, 1, .7, .4, 1.6, 1, .5, 1.6, 1, .5]; // relative masses
 // segments posed by direction: [bone point, child point]
@@ -46,10 +46,10 @@ function ragStart(r) {
   r.o.updateMatrixWorld(true);
   const pts = bones.map((b) => b.getWorldPosition(new V3())), d = r.die || { a: r.o.rotation.y + Math.PI };
   const dir = new V3(Math.sin(d.a), 0, Math.cos(d.a)), face = new V3(Math.sin(r.o.rotation.y), 0, Math.cos(r.o.rotation.y));
-  const spd = rnd(1.4, 2.3) * (r.dieHead ? 1.25 : 1), dt0 = 1 / 60;
+  const blast = r.dieUp > 0, spd = (r.diePush || rnd(.4, .9)) * (r.dieHead ? 1.25 : 1), dt0 = 1 / 120; // a bullet does not throw a body, it drops; a blast does
   // impulse: the upper body takes the hit, the pelvis less, legs buckle forward at the knees
   const kick = [.55, 1, r.dieHead ? 1.6 : 1, .9, .9, .9, .9, .9, .9, .25, .35, .1, .25, .35, .1];
-  const prev = pts.map((q, i) => { const v = dir.clone().multiplyScalar(spd * kick[i]); if (i === 10 || i === 13) v.addScaledVector(face, .9); v.y = i < 9 ? -.4 : 0; return q.clone().addScaledVector(v, -dt0); });
+  const prev = pts.map((q, i) => { const v = dir.clone().multiplyScalar(spd * (blast ? .8 + kick[i] * .3 : kick[i])); if (!blast && (i === 10 || i === 13)) v.addScaledVector(face, .9); v.y = blast ? r.dieUp * rnd(.8, 1.1) : i < 9 ? -.4 : 0; return q.clone().addScaledVector(v, -dt0); });
   const C = [], dist = (a, b) => pts[a].distanceTo(pts[b]);
   const rod = (a, b, k) => C.push([a, b, dist(a, b), dist(a, b), k == null ? 1 : k]);
   const range = (a, b, lo, hi, k) => { const L0 = dist(a, b); C.push([a, b, L0 * lo, L0 * hi, k == null ? 1 : k]); };
@@ -70,7 +70,7 @@ function ragStart(r) {
   if (r.gun && r.gun.visible && r.gun.parent) {
     const g = r.gun; g.updateMatrixWorld(true); levelGroup.attach(g); const half = Math.max(.12, (r.glen || .5) / 2);
     const a = new V3(0, 0, -half).applyMatrix4(g.matrixWorld), b = new V3(0, 0, half).applyMatrix4(g.matrixWorld), q0 = g.quaternion.clone();
-    const v = dir.clone().multiplyScalar(spd * .8).add(face.clone().multiplyScalar(.6)); v.y = 1.2;
+    const v = dir.clone().multiplyScalar(spd * .8).add(face.clone().multiplyScalar(.6)); v.y = blast ? r.dieUp : .6;
     gun = { g, p: [a, b], o: [a.clone().addScaledVector(v, -dt0), b.clone().addScaledVector(v, -dt0 * .6)], L: half * 2, q0, d0: b.clone().sub(a).normalize(), mid: new V3() };
   }
   return { bones, p: pts, o: prev, C, rest, acc: 0, t: 0, still: 0, sleep: false, y0: r.o.position.y, gun };

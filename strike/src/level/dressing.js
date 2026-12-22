@@ -14,7 +14,7 @@ import { PIT } from './build.js';
 function clearLevel() {
   if (levelGroup) {
     scene.remove(levelGroup);
-    levelGroup.traverse((o) => { if (o.isMesh || o.isInstancedMesh) { if (o.userData.ownGeo) o.geometry.dispose(); } });
+    levelGroup.traverse((o) => { if (o.isMesh || o.isInstancedMesh) { if (!o.isSkinnedMesh) o.geometry.dispose(); /* shared shapes are uploaded again when the next map needs them */ if (o.isSkinnedMesh) o.skeleton.dispose(); if (o.isInstancedMesh) o.dispose(); } else if (o.isLight && o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
   }
   for (const k in TEX_MATS) TEX_MATS[k] = []; TEX_LINKS.length = 0; TEX_USED.clear(); // materials of the old map are gone
   setLevelGroup(new THREE.Group()); scene.add(levelGroup); solids.length = 0; if (L) { L.wins = []; L.panes = []; }
@@ -218,11 +218,6 @@ const GRIME_TEX = canvasTex(512, 512, (g, w, h) => { // 2x2 atlas: stain, scuffs
   g.lineCap = 'round'; for (let i = 0; i < 40; i++) { const x = 256 + R() * 256, y = R() * 256, a = R() * 6.3, l = 20 + R() * 70; g.strokeStyle = `rgba(20,20,22,${.08 + R() * .14})`; g.lineWidth = 1 + R() * 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
   for (let i = 0; i < 14; i++) blob(128 + (R() - .5) * 110, 384 + (R() - .5) * 110, 30 + R() * 50, .22 + R() * .1, '12,14,18');
   for (let i = 0; i < 60; i++) blob(384 + (R() - .5) * 200, 384 + (R() - .5) * 200, 8 + R() * 30, .1 + R() * .1, '60,52,40');
-});
-const CITY_TEX = canvasTex(256, 192, (g, w, h) => {
-  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0b1030'); gr.addColorStop(.7, '#2a2a5a'); gr.addColorStop(1, '#5a3c5a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 26; i++) { const bw = 14 + Math.random() * 30, bh = 40 + Math.random() * 120, x = Math.random() * w, y = h - bh; g.fillStyle = `rgb(${12 + i % 3 * 6},${16 + i % 4 * 5},${34 + i % 5 * 6})`; g.fillRect(x, y, bw, bh);
-    for (let yy = y + 4; yy < h - 4; yy += 6) for (let xx = x + 3; xx < x + bw - 3; xx += 5) if (Math.random() < .35) { g.fillStyle = Math.random() < .8 ? '#ffd58a' : '#9fd8ff'; g.fillRect(xx, yy, 2, 3); } }
 });
 // night city behind the windows: far skyline (opaque) and near towers (alpha), drawn for this game; the window shader looks into them with parallax
 const cityRnd = seededRnd(7177);

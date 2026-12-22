@@ -1,12 +1,14 @@
 import '../level/build.js'; // keeps evaluation order
-import { V3, angDiff, clamp, tmpV, tmpV2 } from '../core/math.js';
+import { sendHit } from '../net/hits.js';
+import { LEG_MUL, rayBody } from '../physics/hitbox.js';
+import { V3, angDiff, clamp, rnd, tmpV, tmpV2 } from '../core/math.js';
 import { camera } from '../engine/renderer.js';
 import { SFX } from '../engine/audio.js';
 import { L, N, P, bombOn, foe, input, mpOn } from '../core/state.js';
 import { glassAlong, onWindow, penMul, rayWorld, shotTrace } from '../physics/world.js';
 import { bloodHit, decal, ejectShell, spark, surfOf, surfaceHit, tracer } from '../fx/pools.js';
 import { adsFov, flash, gunLight, vmPlay } from './viewmodel.js';
-import { WEAPONS, buckshot, shotCode, wCode } from './catalog.js';
+import { WEAPONS, buckshot, calibre, chambers, shotCode, wCode } from './catalog.js';
 import { fireFlame, fireGL } from './explosives.js';
 import { damageBot, noise, setFlashT } from '../bots/body.js';
 import { feed, hitMarker, showSlots, updateAmmoHud } from '../ui/hud.js';
@@ -21,31 +23,18 @@ function setWeapon(i, instant) {
   const muzzle = WEAPONS[i].vm.userData.muzzle; muzzle.add(flash);
   P.switching = instant ? 0 : .35; P.reloading = 0; input.tzoom = false; updateAmmoHud(); if (!instant) showSlots();
 }
-function switchWeapon(i) { if (i === P.w || !P.alive) return; setWeapon(i); }
+function switchWeapon(i) { if (i === P.w || !P.alive) return; P.cook = 0; setWeapon(i); }
 function startReload() {
   const w = WEAPONS[P.w]; if (P.reloading > 0 || P.switching > 0 || P.ammo[P.w] >= w.mag || P.reserve[P.w] <= 0) return;
-  P.reloading = w.reload; SFX.reload(); if (!w.gl) vmPlay(w.vm, P.ammo[P.w] === 0 && w.vm.userData.actions.ReloadEmpty ? 'ReloadEmpty' : 'Reload', w.reload);
+  const T = w.reload * (P.ammo[P.w] === 0 && chambers(w) ? 1.25 : 1); // empty: the bolt has to be racked too
+  P.reloading = T; SFX.reload(); if (!w.gl) vmPlay(w.vm, P.ammo[P.w] === 0 && w.vm.userData.actions.ReloadEmpty ? 'ReloadEmpty' : 'Reload', T);
 }
 function finishReload() {
-  const w = WEAPONS[P.w], need = w.mag - P.ammo[P.w], take = Math.min(need, P.reserve[P.w]);
+  const w = WEAPONS[P.w], need = w.mag + (P.ammo[P.w] > 0 && chambers(w) ? 1 : 0) - P.ammo[P.w], take = Math.min(need, P.reserve[P.w]);
   P.ammo[P.w] += take; if (P.reserve[P.w] !== Infinity) P.reserve[P.w] -= take; updateAmmoHud();
 }
 const shotO = new V3(), shotD = new V3(), hitP = new V3();
-function rayBot(o, d, b, maxT) { // returns {t, head}
-  const s = b.s, hb = b.r.hb, cr = b.crouch ? .7 : 1, bx = b.pos.x, bz = b.pos.z, by = b.pos.y, R = hb.R * s, top = hb.top * s * cr, hc = hb.hc * s * cr, hr = hb.hr * s;
-  let best = maxT, head = false;
-  // head sphere
-  const ox = o.x - bx, oy = o.y - by - hc, oz = o.z - bz, B = ox * d.x + oy * d.y + oz * d.z, C = ox * ox + oy * oy + oz * oz - hr * hr, disc = B * B - C;
-  if (disc >= 0) { const t = -B - Math.sqrt(disc); if (t > 0 && t < best) { best = t; head = true; } }
-  // body cylinder
-  const a = d.x * d.x + d.z * d.z;
-  if (a > 1e-9) { const bb = ox * d.x + oz * d.z, cc = ox * ox + oz * oz - R * R, dd = bb * bb - a * cc;
-    if (dd >= 0) { // the whole stretch of the ray inside the cylinder counts, clipped to the body's height: close up, aiming down into the chest enters the cylinder above the shoulders
-      const sq = Math.sqrt(dd); let t0 = (-bb - sq) / a, t1 = (-bb + sq) / a; const y0 = o.y - by;
-      if (Math.abs(d.y) > 1e-6) { let ya = (.05 - y0) / d.y, yb = (top - y0) / d.y; if (ya > yb) [ya, yb] = [yb, ya]; t0 = Math.max(t0, ya); t1 = Math.min(t1, yb); } else if (y0 <= .05 || y0 >= top) t1 = -1;
-      t0 = Math.max(t0, .01); if (t1 >= t0 && t0 < best) { best = t0; head = false; } } }
-  return best < maxT ? { t: best, head } : null;
-}
+function rayBot(o, d, b, maxT) { const s = b.s, hb = b.r.hb, k = s * (b.crouch ? .7 : 1); return rayBody(o, d, b.pos.x, b.pos.y, b.pos.z, hb.R * s, hb.top * k, hb.hc * k, hb.hr * s, maxT); }
 // recoil: every automatic weapon has its own fixed spray (up first, then a left/right sway), so it can be learnt and pulled down
 const adsP = new V3();
 const VIEW_PUNCH = .55; // share of the punch the camera shows; the rest only moves the bullets
@@ -73,11 +62,11 @@ function fireWeapon() {
   const w = WEAPONS[P.w];
   if (P.reloading > 0 || P.switching > 0 || !P.alive || L.defusing) return;
   if (mpOn() && (N.phase !== 'play' || BUY.open || N.act || (bombOn() && N.round.phase === 'buy'))) return;
-  if (L.time < P.nextFire) return;
+  if (L.time < P.nextFire || P.cook || w.spin && (P.spin || 0) < 1) return;
   if (w.melee) { meleeAttack(w); return; }
   if (!w.auto && P.triggerUsed) return;
   if (P.ammo[P.w] <= 0) { if (!P.triggerUsed) SFX.empty(); P.triggerUsed = true; P.nextFire = L.time + .25; if (P.reserve[P.w] > 0) startReload(); return; }
-  P.triggerUsed = true; P.nextFire = L.time + w.rate; if (!P.inf) P.ammo[P.w]--; L.shots++; if (!mpOn()) noise(P.pos, 38, 'shot'); else if (isHost()) nbHear(P.pos.x, P.pos.z, N.id);
+  P.triggerUsed = true; P.nextFire = (w.auto && L.time - P.nextFire < .05 ? P.nextFire : L.time) + w.rate; if (!P.inf) P.ammo[P.w]--; L.shots++; if (!mpOn()) noise(P.pos, 38, 'shot'); else if (isHost()) nbHear(P.pos.x, P.pos.z, N.id);
   SFX[w.sfx](); updateAmmoHud();
   if (w.gl || w.flame) { (w.gl ? fireGL : fireFlame)(w); return; }
   // spread
@@ -90,19 +79,19 @@ function fireWeapon() {
   for (let pi = 0; pi < nP; pi++) {
     const spd = (w.zoom && P.zoom > .8) ? sp * .15 : sp, ang = Math.random() * Math.PI * 2, rad = nP > 1 ? Math.sqrt(Math.random()) * spd : Math.random() * spd;
     shotD.copy(aimD).addScaledVector(right, Math.cos(ang) * rad).addScaledVector(up, Math.sin(ang) * rad).normalize();
-    const tr = shotTrace(shotO, shotD, 120), wr = tr.wr; let best = wr.t, hitBot = null, head = false, hitRp = null;
-    for (const b of L.bots) { if (b.dead) continue; const h = rayBot(shotO, shotD, b, best); if (h) { best = h.t; hitBot = b; head = h.head; } }
-    if (mpOn()) for (const rp of N.players.values()) { if (!rp.alive || !foe(rp) || !rp.unit || !rp.unit.o.visible) continue; const h = rayBot(shotO, shotD, rp, best); if (h) { best = h.t; hitRp = rp; hitBot = null; head = h.head; } }
+    const tr = shotTrace(shotO, shotD, 120, calibre(w)), wr = tr.wr; let best = wr.t, hitBot = null, head = false, leg = false, hitRp = null;
+    for (const b of L.bots) { if (b.dead) continue; const h = rayBot(shotO, shotD, b, best); if (h) { best = h.t; hitBot = b; head = h.head; leg = h.leg; } }
+    if (mpOn()) for (const rp of N.players.values()) { if (!rp.alive || !foe(rp) || !rp.unit || !rp.unit.o.visible) continue; const h = rayBot(shotO, shotD, rp, best); if (h) { best = h.t; hitRp = rp; hitBot = null; head = h.head; leg = h.leg; } }
     hitP.copy(shotO).addScaledVector(shotD, best); if (!firstHit) firstHit = hitP.clone(); glassAlong(shotO, shotD, best);
-    const fall = w.near ? buckshot(w, best) : w.range ? clamp(1.3 - best / w.range, .12, 1) : w.fo ? 1 - (1 - w.fo[1]) * clamp((best - w.fo[0]) / (2 * w.fo[0]), 0, 1) : 1, dmg = w.dmg * (head ? w.head : 1) * fall * penMul(tr, best);
+    const fall = w.near ? buckshot(w, best) : w.range ? clamp(1.3 - best / w.range, .12, 1) : w.fo ? 1 - (1 - w.fo[1]) * clamp((best - w.fo[0]) / (2 * w.fo[0]), 0, 1) : 1, dmg = w.dmg * (head ? w.head : leg ? LEG_MUL : 1) * fall * penMul(tr, best);
     if (pi < 4) for (const q of tr.pens) if (q.t < best) { spark(q.pin, .12, 0xd8c8a8); spark(q.pout, .1, 0xd8c8a8); } // splinters / fluff where it went through
     if (!mzP) mzP = w.vm.userData.muzzle.getWorldPosition(new V3());
     if (pi < 4 || hitBot || hitRp) tracer(mzP, hitP);
     if (hitBot) { const e = hitsB.get(hitBot) || { d: 0, head: false }; e.d += dmg; e.head = e.head || head; hitsB.set(hitBot, e); if (pi < 4) bloodHit(hitP, shotD, head); }
     else if (hitRp) { const e = hitsR.get(hitRp) || { d: 0, head: false }; e.d += dmg; e.head = e.head || head; hitsR.set(hitRp, e); if (pi < 4) bloodHit(hitP, shotD, head); }
     else if (wr.hit && pi < 4 && !onWindow(hitP)) { // a window is a picture on the wall: no hole or dust floating in the city view
-      if (wr.hit !== 'floor' && wr.hit !== 'ceil') { const b = wr.hit, n = new V3(); const e = .02; if (Math.abs(hitP.x - b.minx) < e) n.set(-1, 0, 0); else if (Math.abs(hitP.x - b.maxx) < e) n.set(1, 0, 0); else if (Math.abs(hitP.z - b.minz) < e) n.set(0, 0, -1); else if (Math.abs(hitP.z - b.maxz) < e) n.set(0, 0, 1); else n.set(0, 1, 0); if (pi < 2) surfaceHit(hitP, n, surfOf(b), b.h > 3 ? null : 0x8a8478, !w.pellets); else decal(hitP, n); }
-      else { const fn = new V3(0, wr.hit === 'floor' ? 1 : -1, 0); if (pi < 2) surfaceHit(hitP, fn, 'stone', 0x55586a, !w.pellets); else decal(hitP, fn); }
+      if (wr.hit !== 'floor' && wr.hit !== 'ceil') { const b = wr.hit, n = new V3(); const e = .02; if (Math.abs(hitP.x - b.minx) < e) n.set(-1, 0, 0); else if (Math.abs(hitP.x - b.maxx) < e) n.set(1, 0, 0); else if (Math.abs(hitP.z - b.minz) < e) n.set(0, 0, -1); else if (Math.abs(hitP.z - b.maxz) < e) n.set(0, 0, 1); else n.set(0, 1, 0); if (pi < 2) surfaceHit(hitP, n, surfOf(b), b.h > 3 ? null : 0x8a8478, !w.pellets); else decal(hitP, n); if (pi < 2) ricochet(hitP, shotD, n, surfOf(b)); }
+      else { const fn = new V3(0, wr.hit === 'floor' ? 1 : -1, 0); if (pi < 2) surfaceHit(hitP, fn, 'stone', 0x55586a, !w.pellets); else decal(hitP, fn); if (pi < 2) ricochet(hitP, shotD, fn, 'stone'); }
     }
   }
   if (mpOn()) mpSend({ t: 'f', a: [P.pos.x, P.pos.y + P.eye - .25, P.pos.z], b: [firstHit.x, firstHit.y, firstHit.z], w: shotCode() });
@@ -112,8 +101,14 @@ function fireWeapon() {
   // alert bots by sound
   for (const b of L.bots) if (!b.dead && b.pos.distanceTo(P.pos) < 17) { if (b.state === 'patrol') { b.state = 'hunt'; b.react = L.def.diff.react; } b.lastSeen.copy(P.pos); b.lastSeenT = L.time; }
   if (hitsB.size || hitsR.size) L.hits++;
-  hitsB.forEach((e, b) => { if (b.dead) return; if (w.near && b.hv) { const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, dd = Math.hypot(dx, dz) || 1, k = clamp(e.d / 25, 0, 5) * clamp(1.4 - dd / w.range, 0, 1); b.hv.x += dx / dd * k; b.hv.z += dz / dd * k; } damageBot(b, e.d, e.head); }); // a close blast shoves the body back
-  hitsR.forEach((e, rp) => { hitMarker(e.head); e.head ? SFX.head() : SFX.hit(); mpSend({ t: 'h', to: rp.id, dmg: Math.min(WEAPONS[P.w].near ? 240 : 110, Math.round(e.d)), head: e.head, w: wCode() }); });
+  hitsB.forEach((e, b) => { if (b.dead) return; if (w.near && b.hv) { const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, dd = Math.hypot(dx, dz) || 1, k = clamp(e.d / 90, 0, 1.3) * clamp(1.4 - dd / w.range, 0, 1); b.hv.x += dx / dd * k; b.hv.z += dz / dd * k; } damageBot(b, e.d, e.head, { pos: P.pos, push: w.near ? .6 + clamp(e.d / 120, 0, 1.4) : 0 }); }); // a close blast shoves the body back, but nobody flies across the room
+  hitsR.forEach((e, rp) => { hitMarker(e.head); e.head ? SFX.head() : SFX.hit(); sendHit(rp.id, e.d, e.head, wCode(), w.near ? 240 : w.zoom ? 200 : 110); });
+}
+const ricD = new V3(), ricE = new V3();
+function ricochet(p, d, n, surf) { // a bullet that only grazes metal or concrete skips off: a second streak and a spark, no damage
+  const c = d.dot(n); if (surf === 'wood' || c > 0 || c < -.17 || Math.random() < .35) return;
+  ricD.copy(d).addScaledVector(n, -1.7 * c); ricD.x += rnd(-.06, .06); ricD.y += rnd(-.06, .06); ricD.z += rnd(-.06, .06); ricD.normalize();
+  const t = rayWorld(ricE.copy(p).addScaledVector(n, .03), ricD, rnd(6, 16)).t; tracer(ricE.clone(), ricE.clone().addScaledVector(ricD, t)); SFX.ric();
 }
 const UPV = new V3(0, 1, 0), meleeD = new V3();
 function meleeAttack(w, stab) { // slash (LMB, alternating sides) or heavy stab (RMB: slower, shorter, harder)

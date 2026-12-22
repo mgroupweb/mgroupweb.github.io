@@ -14,6 +14,7 @@ const MATCH_MS = 15 * 60 * 1000; // time limit
 const LOBBY = '__lobby__', REPORT_MS = 10000, STALE_MS = 35000;
 const RESPAWN_MS = 3000;
 const BREAK_MS = 10000;          // pause between matches
+const SILENT_MS = 12000;          // the host has said nothing for this long (it pings every 4 s): give the bots to another browser
 const SPAWNS = 4;
 const SAFE_MS = 2500;             // spawn protection after a respawn (team / ffa), ends when the player fires                // spawn points per team in the arena map
 const TEAMS = ['q', 'n'];        // q = QA team, n = Null Crew
@@ -144,9 +145,11 @@ export class Room {
   counts() { const c = { q: 0, n: 0 }; for (const p of this.players.values()) c[p.team]++; return c; }
   dropBomb(p) { const b = this.mode === 'bomb' && this.r ? this.r.bomb : null; if (b && b.state === 'carried' && b.carrier === p.id) { b.state = 'dropped'; b.carrier = 0; b.x = p.v ? p.v[0] : 0; b.z = p.v ? p.v[1] : 0; this.broadcast({ t: 'bomb', b }); } }
   electHost() { // lowest id among humans whose tab is in front (bots run in the host's browser), else any human
-    const hs = [...this.players.values()].filter((x) => !x.bot), live = hs.filter((x) => !x.away), pick = (live.length ? live : hs).reduce((a, x) => (!a || x.id < a.id ? x : a), null);
+    const hs = [...this.players.values()].filter((x) => !x.bot), now = Date.now(), live = hs.filter((x) => !x.away && now - (x.seen || now) < SILENT_MS), pick = (live.length ? live : hs).reduce((a, x) => (!a || x.id < a.id ? x : a), null);
     const id = pick ? pick.id : 0; if (id !== this.host) { this.host = id; if (id) this.broadcast({ t: 'host', id }); }
   }
+  late(p, w, now) { return w >= 13 && w <= 15 && now - (p.diedAt || 0) < 8000; } // a grenade thrown before death still goes off
+  hostCheck(now) { const h = this.players.get(this.host); if (!h || (!h.away && now - (h.seen || now) > SILENT_MS)) this.electHost(); } // the host's browser froze: the bots move to another one
   humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
   bots() { return [...this.players.values()].filter((p) => p.bot); }
   addBot() {
@@ -181,7 +184,7 @@ export class Room {
 
   onMessage(p, data) {
     if (typeof data !== 'string' || data.length > 400) return;
-    const now = Date.now();
+    const now = Date.now(); p.seen = now;
     if (now - p.win > 1000) { p.win = now; p.msgs = 0; }
     if (++p.msgs > 90 + (p.id === this.host ? 45 * this.botsWant : 0)) return; // flood guard (the host also speaks for the bots)
     let m; try { m = JSON.parse(data); } catch (e) { return; }
@@ -205,17 +208,17 @@ export class Room {
       p.v = [r2(x), r2(z), r2(yaw % (Math.PI * 2)), r2(pitch), v[4] ? 1 : 0, r2(spd), Math.round(w), r2(y)];
       if (p.alive) this.broadcast({ t: 's', id: p.id, v: p.v }, p.bot ? null : p);
     } else if (m.t === 'f') { // shot for tracer and sound
-      if ((!p.alive && m.w !== 19) || !Array.isArray(m.a) || !Array.isArray(m.b) || m.a.length !== 3 || m.b.length !== 3) return; // 19: a mine or tripwire going off, also after its owner died
+      if ((!p.alive && m.w !== 19 && !this.late(p, m.w, now)) || !Array.isArray(m.a) || !Array.isArray(m.b) || m.a.length !== 3 || m.b.length !== 3) return; // 19: a mine or tripwire going off, also after its owner died
       const a = m.a.map((n) => num(n, -200, 200)), b = m.b.map((n) => num(n, -200, 200));
       if (a.includes(null) || b.includes(null)) return;
       p.safeUntil = 0; // shooting ends the spawn protection
       this.broadcast({ t: 'f', id: p.id, a: a.map(r2), b: b.map(r2), w: Math.round(num(m.w, 0, 63) || 0) }, p.bot ? null : p);
     } else if (m.t === 'h') { // shooter reports a hit
-      if (this.phase !== 'play' || (!p.alive && m.w !== 20)) return; // 20: blast of a mine or tripwire, it outlives its owner
+      if (this.phase !== 'play' || (!p.alive && m.w !== 20 && !this.late(p, m.w, now))) return; // 20: blast of a mine or tripwire, it outlives its owner
       if (this.mode === 'bomb' && this.r && (this.r.phase === 'buy' || this.r.phase === 'over')) return;
       if (now - p.hitWin > 1000) { p.hitWin = now; p.hits = 0; }
-      if (++p.hits > 12) return; // faster than any weapon fires
-      const tgt = this.players.get(m.to); let dmg = num(m.dmg, 0, BUCKSHOT.has(m.w) ? 240 : 110); // a shotgun at arm's length beats armour
+      if (++p.hits > 30) return; // faster than any weapon fires
+      const tgt = this.players.get(m.to); let dmg = num(m.dmg, 0, BUCKSHOT.has(m.w) ? 240 : m.w === 8 ? 200 : 110); // a shotgun at arm's length beats armour
       if (!tgt || !tgt.alive || !this.foes(tgt, p) || !dmg) return;
       if (tgt.safeUntil && now < tgt.safeUntil) return; // just spawned
       if (tgt.god) return; // admin immortality (easter egg in the client)
@@ -245,7 +248,7 @@ export class Room {
 
   kill(victim, killer, head, w) {
     if (this.mode === 'bomb') return this.roundKill(victim, killer, head, w);
-    victim.alive = false; victim.d++; killer.k++; this.score[killer.team]++;
+    victim.alive = false; victim.diedAt = Date.now(); victim.d++; killer.k++; this.score[killer.team]++;
     this.broadcast({ t: 'kill', id: victim.id, by: killer.id, head, score: this.score, k: killer.k, d: victim.d });
     if (this.mode === 'ffa' ? killer.k >= GOAL_FFA : this.score[killer.team] >= GOAL) this.endMatch(this.mode === 'ffa' ? killer.id : killer.team);
     else this.scheduleSpawn(victim, RESPAWN_MS);
@@ -281,7 +284,7 @@ export class Room {
     this.broadcast({ t: 'rlist', players: this.list() });
   }
   roundKill(victim, killer, head, w) {
-    const r = this.r; victim.alive = false; victim.d++; victim.act = ''; victim.armor = 0; victim.helmet = false; victim.kit = false;
+    const r = this.r; victim.alive = false; victim.diedAt = Date.now(); victim.d++; victim.act = ''; victim.armor = 0; victim.helmet = false; victim.kit = false;
     if (killer && killer !== victim) { killer.k++; if (r.phase !== 'warm') this.pay(killer, KILL_CASH(w)); this.send(killer, { t: 'money', money: killer.money }); }
     this.broadcast({ t: 'kill', id: victim.id, by: killer ? killer.id : 0, head, score: r.wins, k: killer ? killer.k : 0, d: victim.d });
     if (r.bomb.state === 'carried' && r.bomb.carrier === victim.id) { r.bomb.state = 'dropped'; r.bomb.carrier = 0; r.bomb.x = victim.v ? victim.v[0] : 0; r.bomb.z = victim.v ? victim.v[1] : 0; this.broadcast({ t: 'bomb', b: r.bomb }); }
@@ -303,8 +306,8 @@ export class Room {
     }
     this.score = r.wins;
     this.sendRound({ win, why });
-    if (r.wins[win] >= ROUNDS_TO_WIN) setTimeout(() => this.endMatch(win), 2500);
-    else if (r.n >= HALF * 2 + 1) setTimeout(() => this.endMatch(r.wins.q === r.wins.n ? 'draw' : r.wins.q > r.wins.n ? 'q' : 'n'), 2500);
+    if (r.wins[win] >= ROUNDS_TO_WIN) this.endT = setTimeout(() => this.endMatch(win), 2500);
+    else if (r.n >= HALF * 2 + 1) this.endT = setTimeout(() => this.endMatch(r.wins.q === r.wins.n ? 'draw' : r.wins.q > r.wins.n ? 'q' : 'n'), 2500);
   }
   roundTick(now) {
     const r = this.r; if (!r || this.phase !== 'play') return;
@@ -364,17 +367,17 @@ export class Room {
     this.phase = 'end';
     for (const p of this.players.values()) clearTimeout(p.spawnTimer);
     this.broadcast({ t: 'end', winner, score: this.score, board: this.list() });
-    setTimeout(() => this.resetMatch(true), BREAK_MS);
+    clearTimeout(this.endT); this.endT = setTimeout(() => this.resetMatch(true), BREAK_MS);
   }
 
   resetMatch(announce) {
-    this.phase = 'play'; this.score = { q: 0, n: 0 }; this.endsAt = Date.now() + (this.mode === 'bomb' ? 60 * 60 * 1000 : MATCH_MS);
+    clearTimeout(this.endT); this.phase = 'play'; this.score = { q: 0, n: 0 }; this.endsAt = Date.now() + (this.mode === 'bomb' ? 60 * 60 * 1000 : MATCH_MS);
     for (const p of this.players.values()) { p.k = 0; p.d = 0; p.hp = 100; p.alive = true; p.safeUntil = Date.now() + SAFE_MS; clearTimeout(p.spawnTimer); p.money = MONEY0; p.armor = 0; p.helmet = false; p.kit = false; }
     if (this.mode === 'bomb') this.r = { phase: 'warm', n: 0, endsAt: 0, atk: 'n', wins: { q: 0, n: 0 }, loss: { q: 0, n: 0 }, bomb: { state: 'none' }, planter: 0 };
     clearInterval(this.clock);
     this.clock = setInterval(() => {
       if (!this.humans()) { clearInterval(this.clock); this.clock = null; return; }
-      this.report(false);
+      this.report(false); this.hostCheck(Date.now());
       if (this.mode === 'bomb') { this.roundTick(Date.now()); return; }
       if (this.phase !== 'play' || Date.now() < this.endsAt) return;
       if (this.mode === 'ffa') { const top = [...this.players.values()].sort((a, b) => b.k - a.k || a.d - b.d); this.endMatch(!top.length || (top[1] && top[1].k === top[0].k) ? 'draw' : top[0].id); }

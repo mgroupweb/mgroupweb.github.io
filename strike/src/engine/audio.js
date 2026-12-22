@@ -37,7 +37,7 @@ const STEP_SURF = {
   carpet: { f: 700, q: .7, v: .16, d: .07, t: 0 }, tile: { f: 3200, q: 2.5, v: .22, d: .05, t: 1900 }, concrete: { f: 1500, q: 1.2, v: .24, d: .07, t: 0 },
   asphalt: { f: 1100, q: .9, v: .26, d: .09, t: 0 }, metal: { f: 2600, q: 4, v: .22, d: .12, t: 640 }, wood: { f: 420, q: 1.4, v: .3, d: .09, t: 180 }
 };
-const FLOOR_SURF = { dirty_carpet: 'carpet', interior_tiles: 'tile', smooth_concrete_floor: 'concrete', asphalt_02: 'asphalt', metal_plate: 'metal' };
+const FLOOR_SURF = { dirty_carpet: 'carpet', interior_tiles: 'tile', smooth_concrete_floor: 'concrete', asphalt_02: 'asphalt', metal_plate: 'metal', sand_03: 'sand', tarred_gravel: 'gravel' };
 const STEP_REC = { carpet: ['boots', 2600, .55], tile: ['tile', 0, .8], concrete: ['boots', 0, .85], asphalt: ['gravel', 0, .7], metal: ['metal', 0, .75], wood: ['wood', 0, .85] }; // recording, low-pass, volume
 function sfxStep(surf, vol, pan) {
   vol *= save.stVol / 100; if (!AC || AUTOTEST || vol < .01) return;
@@ -99,6 +99,7 @@ const SFX = {
   toss() { sfxNoise(.14, 1400, .12); },
   gl() { sfxTone(95, .12, .5, 'sine', 40); sfxNoise(.35, 900, .12); },
   flame() { const t = performance.now(); if (t - (SFX.flameT || 0) < 140) return; SFX.flameT = t; sfxNoise(.3, 650, .22); sfxNoise(.12, 2400, .15); },
+  ric() { sfxTone(3400 + Math.random() * 1200, .22, .05, 'triangle', 900); },
   clink() { sfxTone(2300, .04, .1, 'triangle', 1700); },
   glass(p) { const k = p ? clamp(1 - p.distanceTo(P.pos) / 30, .15, 1) : 1; sfxNoise(.55 * k, 9000, .32); sfxNoise(.3 * k, 3500, .12); for (let i = 0; i < 6; i++) setTimeout(() => sfxTone(2600 + Math.random() * 3200, .05 + Math.random() * .08, .12 * k, 'triangle', 1800 + Math.random() * 2000), 40 + i * (30 + Math.random() * 60)); },
   frag(d) { const v = clamp(1 - d / 60, .15, 1); if (sfxPlay('boom_frag', 1.1 * v, 0, .95 + Math.random() * .1, clamp(18000 - d * 300, 1800, 18000))) { sfxTone(52, .45, .45 * v, 'sine', 22); return; } sfxNoise(.95 * v, 700, .8); sfxTone(52, .55, .75 * v, 'sine', 22); },

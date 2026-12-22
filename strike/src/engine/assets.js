@@ -159,7 +159,7 @@ let READY = false; const READY_Q = [];
 function whenReady(fn) { if (READY) return fn(); READY_Q.length = 0; READY_Q.push(fn); const el = $('#loading'); el.style.display = ''; ldRender(); } // a map was chosen before the models arrived: show the progress, then go on
 const LD = { tasks: [], groups: {}, order: ['tex', 'ppl', 'gun', 'prop', 'snd'] }, LD_G = { tex: 'Текстури поверхонь', ppl: 'Бійці та персонажі', gun: 'Зброя', prop: 'Меблі та предмети', snd: 'Звуки та озвучка' };
 const LD_NAME = { smooth_concrete_floor: 'бетонна підлога', interior_tiles: 'плитка', plastered_wall: 'штукатурка', metal_plate: 'металеві плити', corrugated_iron: 'профнастил', asphalt_02: 'асфальт', dirty_carpet: 'ковролін',
-  sfw_W_glock: 'Glock 19 у руках', rb_ncop: 'боєць MGROUP Terrorist', rb_swat: 'боєць MGROUP SWAT', rb_mil01: 'боєць MGROUP Terrorist', rb_mil04: 'Kernel Panic', rb_pol01: 'боєць MGROUP SWAT', rb_biz01: 'оператор MGROUP Terrorist', rb_bizf01: 'Мія', suit: 'оператор у костюмі', woman: 'Мія (запасна модель)', fighter: 'боєць (запасна модель)',
+  sfw_W_glock: 'Glock 19 у руках', rb_mil01: 'боєць MGROUP SWAT', rb_mil04: 'боєць MGROUP Terrorist', rb_bizf01: 'Мія', suit: 'оператор у костюмі', woman: 'Мія (запасна модель)', fighter: 'боєць (запасна модель)',
   glock: 'пістолет', ak47: 'автомат', fps_akm: 'руки з автоматом', sf_m4: 'руки з M4A1', sf_knife: 'ніж Ka-Bar', sf_frag: 'граната M67', sf_flash: 'світлошумова', sf_smoke: 'димова M18', fps_glock: 'руки з пістолетом', lamp_fluo: 'лампи', lamp_pend: 'світильники', plant_big: 'велика рослина', plant_small: 'мала рослина', sofa: 'диван', cabinet: 'шафа', crate: 'ящики', barrel: 'бочки', ccar: 'машини на паркінгу', desk: 'столи', logo: 'логотипи на стінах' };
 function ldGroup(key) { return /^(rb_|suit|woman|fighter)/.test(key) ? 'ppl' : /^(glock|ak47|fps_|sf_|w_)/.test(key) ? 'gun' : 'prop'; }
 function ldTask(group, label, start) { // start(t) -> promise; t.f = 0..1 for byte progress
@@ -267,6 +267,8 @@ const RACK_EMI = canvasTex(256, 256, (g, w, h) => {
     if (s.kind === 'drives') { const bays = s.n === 1 ? 8 : 12, bw = (ww - 70) / bays; for (let b = 0; b < bays; b++) { g.fillStyle = R() < .1 ? '#ffb02e' : '#3dff8f'; g.fillRect(x0 + 28 + b * bw + bw - 6, y0 + s.n * U - 7, 2, 2); } }
   }
 });
+const DAY_WIN = canvasTex(128, 256, (g, w, h) => { const R = seededRnd(8); g.fillStyle = '#c9c4ba'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { g.fillStyle = R() < .5 ? 'rgba(90,84,76,.08)' : 'rgba(255,255,255,.07)'; g.fillRect(R() * w, R() * h, 2 + R() * 6, 1 + R() * 9); }
+  for (let y = 0; y < 8; y++) { g.fillStyle = 'rgba(70,66,60,.35)'; g.fillRect(0, y * 32 + 30, w, 2); for (let x = 0; x < 4; x++) { const v = 34 + R() * 46 | 0; g.fillStyle = '#eceae4'; g.fillRect(x * 32 + 7, y * 32 + 6, 18, 20); g.fillStyle = `rgb(${v},${v + 14},${v + 28})`; g.fillRect(x * 32 + 8, y * 32 + 7, 16, 18); if (R() < .4) { g.fillStyle = 'rgba(226,220,206,.75)'; g.fillRect(x * 32 + 8, y * 32 + 7, 5 + R() * 8, 18); } g.fillStyle = '#eceae4'; g.fillRect(x * 32 + 15, y * 32 + 7, 1, 18); } } });
 const WIN_TEX = canvasTex(64, 128, (g, w, h) => {
   g.fillStyle = '#0b0e1c'; g.fillRect(0, 0, w, h);
   for (let y = 4; y < h; y += 10) for (let x = 4; x < w; x += 10) { if (Math.random() < .45) { g.fillStyle = Math.random() < .7 ? '#ffd58a' : '#8fd8ff'; g.fillRect(x, y, 5, 6); } }
@@ -284,4 +286,4 @@ const FLASH_TEX = canvasTex(64, 64, (g) => {
 const MED_TEX = canvasTex(64, 64, (g) => { g.fillStyle = '#f4f6fb'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#e23b4b'; g.fillRect(24, 10, 16, 44); g.fillRect(10, 24, 44, 16); });
 const AMMO_TEX = canvasTex(64, 64, (g) => { g.fillStyle = '#2c3b2a'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#ffc24b'; for (let i = 0; i < 4; i++) g.fillRect(8 + i * 13, 16, 7, 32); g.fillStyle = '#40d0ff'; g.fillRect(0, 56, 64, 8); });
 export function setREADY(v) { return (READY = v); }
-export { AMMO_TEX, FLASH_TEX, LD_NAME, MED_TEX, MODELS, RACK_EMI, RACK_TEX, READY, READY_Q, SMOKE_TEX, SPARK_TEX, SURF_U, TEX, TEX_LINKS, TEX_M, TEX_MATS, TEX_USED, WIN_TEX, bombModel, canvasTex, cityDressing, cityStyle, detMat, facadeMat, floorAO, gltfLoader, hiNext, ldTask, loadModel, loadTex, pickupMesh, surfMat, texTrim, whenReady };
+export { AMMO_TEX, DAY_WIN, FLASH_TEX, LD_NAME, MED_TEX, MODELS, RACK_EMI, RACK_TEX, READY, READY_Q, SMOKE_TEX, SPARK_TEX, SURF_U, TEX, TEX_LINKS, TEX_M, TEX_MATS, TEX_USED, WIN_TEX, bombModel, canvasTex, cityDressing, cityStyle, detMat, facadeMat, floorAO, gltfLoader, hiNext, ldTask, loadModel, loadTex, pickupMesh, surfMat, texTrim, whenReady };

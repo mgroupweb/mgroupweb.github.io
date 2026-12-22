@@ -1,4 +1,7 @@
 import '../physics/ragdoll.js'; // keeps evaluation order
+import { GFX } from '../engine/renderer.js';
+import { addPatches } from './patches.js';
+import { HOLD, closeHand, gripInit, gripPoint, twist, upAngle, wallAhead, wristTarget } from './grip.js';
 import { V3, clamp, tmpV2 } from '../core/math.js';
 import { MODELS } from '../engine/assets.js';
 import { deathPose, deathReset, ragEnd, ragTick } from '../physics/ragdoll.js';
@@ -7,82 +10,24 @@ import { GUNS, GUN_CODES } from '../weapons/catalog.js';
 
 
 /* ================= CHARACTERS ================= */
-let FIGHTER_SCALE = 1;
 const HB_HUMAN = { R: .3, top: 1.42, hc: 1.64, hr: .17 };
-// team looks: Null Crew = desert tan + AK, QA = navy + M4 (same CC-BY soldier model, tinted in code)
-const FIGHTER_TINT = { n: { 'Material.003': 0x9c8a5c, 'Material.002': 0x5f5233 }, q: { 'Material.003': 0x3a4a78, 'Material.002': 0x222c4a }, b: { 'Material.003': 0x2a2b30, 'Material.002': 0x4a1416 } };
-const HUMAN_MATS = {};
-function humanMats(team) {
-  if (HUMAN_MATS[team]) return HUMAN_MATS[team];
-  const map = {}, tint = FIGHTER_TINT[team];
-  MODELS.fighter.scene.traverse((o) => { if (o.isMesh) { const m = o.material; if (map[m.name]) return; const c = m.clone(); c.skinning = true; c.metalness = 0; c.roughness = .85;
-    if (tint[m.name] != null) c.color.setHex(tint[m.name]).convertSRGBToLinear();
-    if (m.name.includes('lambert')) { c.map = null; c.color.setHex(0x1c1d22).convertSRGBToLinear(); } // gloves
-    map[m.name] = c; } });
-  return (HUMAN_MATS[team] = map);
-}
-const PROC_BONES = ['spine', 'chest', 'neck', 'uplegL', 'uplegR', 'legL', 'legR', 'footL', 'footR'];
-const pQ = new THREE.Quaternion(), pE = new THREE.Euler(), pX = new THREE.Quaternion(), AX_X = new V3(1, 0, 0);
-function makeHuman(team, size) {
-  const src = MODELS.fighter, o = THREE.SkeletonUtils.clone(src.scene), mats = humanMats(team);
-  o.scale.setScalar(FIGHTER_SCALE * (size || 1));
-  o.traverse((m) => { if (m.isMesh) { m.material = mats[m.material.name] || m.material; m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; } });
-  // the file has one static clip ("Standing", rifle at low ready): apply it once and animate the rest procedurally
-  const mx = new THREE.AnimationMixer(o); mx.clipAction(src.animations[0]).play(); mx.update(.01); mx.stopAllAction();
-  const B = (n) => o.getObjectByName(n), bones = {}, base = {};
-  PROC_BONES.forEach((n) => { bones[n] = B(n); base[n] = bones[n].quaternion.clone(); });
-  const rn = B('RootNode'), hand = B('handR'), m4 = B('M4'), bi = m4.skeleton.boneInverses[m4.skeleton.bones.indexOf(hand)];
-  let gun = m4;
-  if (team !== 'q') { // swap the model's own M4 for the AK47 (same grip, matched to the M4 mesh space)
-    m4.visible = false; B('M4_Amo').visible = false;
-    gun = new THREE.Group(); gun.matrixAutoUpdate = false; gun.matrix.copy(bi).multiply(AK_ALIGN); gun.add(MODELS.ak47.scene.clone()); hand.add(gun);
-  }
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, -.56, -.03).applyMatrix4(bi); hand.add(muzzle);
-  const r = { o, mixer: null, actions: {}, cur: 'Idle', scale: size || 1, gun, muzzle, crouchK: 0, crouchOn: false, hb: HB_HUMAN, human: true, proc: true, team, bones, base, rn, rn0: rn.quaternion.clone(), rny: rn.position.y, t: Math.random() * 9, animT: 0, run: 0, aim: 0, hitK: 0 };
-  r.mixer = { update: (dt) => humanTick(r, dt) };
-  humanTick(r, 0);
-  return r;
-}
-function humanTick(r, dt) {
-  r.t += dt; r.animT += dt;
-  const a = r.cur, dead = a === 'Death', k = Math.min(1, dt * 9);
-  r.run += ((a === 'Running' ? 1 : a === 'Walking' ? .55 : 0) - r.run) * k;
-  r.aim += ((a === 'Shoot' ? 1 : 0) - r.aim) * k;
-  r.hitK = Math.max(0, r.hitK - dt * 4);
-  const w = dead ? 0 : r.run, ph = r.t * (a === 'Running' ? 10.5 : 7), sn = Math.sin(ph), cs = Math.cos(ph), am = r.aim, kick = a === 'Shoot' ? Math.max(0, Math.sin(r.animT * 26)) * .05 : 0;
-  const set = (n, x, y, z) => { r.bones[n].quaternion.copy(r.base[n]).multiply(pQ.setFromEuler(pE.set(x, y, z))); };
-  r.crouchK += ((r.crouchOn || dead ? 1 : 0) - r.crouchK) * Math.min(1, dt * (dead ? 12 : 7)); const ck = r.crouchK;
-  set('uplegL', sn * .55 * w + 1.05 * ck, 0, 0); set('uplegR', -sn * .55 * w + .55 * ck, 0, 0);
-  set('legL', -(.08 + .75 * Math.max(0, cs)) * w - 1.9 * ck, 0, 0); set('legR', -(.08 + .75 * Math.max(0, -cs)) * w - 1.55 * ck, 0, 0);
-  set('footL', (.3 * Math.max(0, cs) - .1 * sn) * w, 0, 0); set('footR', (.3 * Math.max(0, -cs) + .1 * sn) * w, 0, 0);
-  const br = Math.sin(r.t * 1.9) * .015;
-  const low = dead ? 0 : 1 - am; // the clip pose already aims straight ahead: patrol = rifle lowered
-  set('spine', .1 * w + .08 * low + .12 * r.hitK, 0, 0);
-  set('chest', br + .22 * low - kick + .2 * r.hitK, .15 * r.hitK, 0);
-  set('neck', 0, 0, 0);
-  // whole body: bladed stance when aiming, step bob, fall backwards on death
-  if (dead) deathPose(r); else deathReset(r);
-  r.rn.quaternion.copy(r.rn0);
-  r.rn.position.y = r.rny + (Math.abs(sn) * .035 * w - ck * (dead ? .3 : .52)) / FIGHTER_SCALE;
-}
 
-function syncGun() {}
-const AK_ALIGN = new THREE.Matrix4();
-let rbN = 0;
 function makeUnit(kind) {
-  if (kind === 'merc' || kind === 'mpn') return makeRB(MODELS.rb_ncop ? 'rb_ncop' : rbN++ % 2 ? 'rb_mil04' : 'rb_mil01', 'n');
-  if (kind === 'swat') return makeRB(MODELS.rb_swat ? 'rb_swat' : 'rb_pol01', 'q');
+  if (kind === 'swat') return makeRB('rb_mil01', 'q');
   if (kind === 'boss') { const r = makeRB('rb_mil04', 'n'); r.o.scale.setScalar(1.12); r.scale = 1.12; return r; }
   if (kind === 'hostage') return makeRB('rb_bizf01', 'c');
-  return makeRB('rb_biz01', 'n');
+  return makeRB('rb_mil04', 'n');
 }
-// Quaternius CC0 characters with their own clips: "suit" = Null Crew operator in a suit, "woman" = Mia (intern)
-const QUAT = {
-  suit: { h: 1.8, gun: true, map: { Idle: 'Idle_Gun', Walking: 'WalkGun', Running: 'Run_Shoot', Shoot: 'Idle_Gun_Shoot', Hit: 'HitRecieve', Death: 'Death', Wave: 'Wave' },
-    looks: [{ Suit: 0x2b2f3a, Tie: 0x7a1820, Hair: 0x1d1612 }, { Suit: 0x15171c, Tie: 0x15171c, Hair: 0x3a2a1c }, { Suit: 0x3b3f46, Tie: 0x1f2544, Hair: 0x0f0d0c }, { Suit: 0x23283a, Tie: 0x5a1818, Hair: 0x6b4a2a }] },
-  woman: { h: 1.68, gun: false, map: { Idle: 'Female_Idle', Walking: 'Female_Walk', Running: 'Female_Run', Shoot: 'Female_Idle', Hit: 'Female_Idle', Death: 'Female_Death', Wave: 'Female_Clapping', Sitting: 'Female_Sitting', Standing: 'Female_Standing' },
-    looks: [{ Shirt: 0x5a58e2, Pants: 0x1f2544 }] },
-};
+// no two fighters look the same: cloth faded or darker, skin tone, height
+const LOOKS = [[1, 1, 1, 1], [.84, .82, .78, .92], [1.1, 1.07, .98, 1.05], [.9, .96, .87, .85], [.97, .91, .84, .97]]; const lookMats = new Map(); let lookN = Math.random() * 5 | 0;
+// several faces per model: the heads share one texture layout
+const FACES = { rb_mil04: ['', 'a', 'c'], rb_mil01: ['', 'g_b', 'g_c'] }, faceTex = {}; let faceN = Math.random() * 3 | 0;
+function faceMap(n, like) { if (!faceTex[n]) { const t = faceTex[n] = new THREE.TextureLoader().load('assets/tex/faces/' + n + '.webp'); t.flipY = false; t.encoding = THREE.sRGBEncoding; t.wrapS = like.wrapS; t.wrapT = like.wrapT; t.anisotropy = 4; } return faceTex[n]; }
+function applyLook(body, o, key) {
+  const l = lookN++ % LOOKS.length, k = LOOKS[l], fs = FACES[key] || [''], fc = fs[faceN++ % fs.length]; o.scale.setScalar(.97 + Math.random() * .06);
+  body.traverse((m) => { if (!m.isMesh || m.name === 'patch' || Array.isArray(m.material)) return; const id = m.material.uuid + l + fc; let c = lookMats.get(id);
+    if (!c) { c = m.material.clone(); if (/face|head|skin/i.test(c.name) && !/gear|helmet/i.test(c.name)) { c.color.multiplyScalar(k[3]); if (fc && c.map && /head/i.test(c.name)) c.map = faceMap(fc, c.map); } else { c.color.r *= k[0]; c.color.g *= k[1]; c.color.b *= k[2]; } lookMats.set(id, c); } m.material = c; });
+}
 // ===== Microsoft Rocketbox (MIT) realistic people: own idle/walk/run/crouch clips, rifle held with two-bone IK =====
 const RB = { faceY: 0, gunR: [-.15, 1.4, .3], gunLow: .55, gripR: .40, gripL: .70, glockFlip: 1 };
 // third person weapons, in unit space (unit faces +Z, its right hand side is -X): rifle at the shoulder, pistol at arm's length, knife low in the right hand
@@ -101,12 +46,6 @@ function knifeMeshBox() { // tactical knife, blade along +Z from the guard (orig
   const pom = new THREE.Mesh(new THREE.CylinderGeometry(.012, .017, .014, 10), steel); pom.rotation.x = Math.PI / 2; pom.position.z = -.062; g.add(pom);
   return g;
 }
-function fitAlongZ(src, len, flip) { // wrap a weapon model so that its longest axis runs along +Z, centred, given length
-  const bb = new THREE.Box3().setFromObject(src.scene), sz = bb.getSize(new V3()), m = src.scene.clone(), inner = new THREE.Group(), outer = new THREE.Group();
-  m.position.set(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2); inner.add(m);
-  const ax = sz.x >= sz.z ? 'x' : 'z'; inner.scale.setScalar(len / Math.max(sz.x, sz.z));
-  inner.rotation.y = (ax === 'x' ? -Math.PI / 2 : 0) + (flip < 0 ? Math.PI : 0); outer.add(inner); return outer;
-}
 const ikA = new V3(), ikB = new V3(), ikC = new V3(), ikE = new V3(), ikN = new V3(), ikP = new V3(), ikD0 = new V3(), ikD1 = new V3(), ikQ = new THREE.Quaternion(), ikQ2 = new THREE.Quaternion();
 function rotBoneTo(bone, from, to) { // rotate bone in world space so that the direction from->child turns into "to"
   ikQ.setFromUnitVectors(from, to); bone.getWorldQuaternion(ikQ2); ikQ2.premultiply(ikQ);
@@ -123,8 +62,10 @@ function ik2(up, lo, hand, target, pole) {
   rotBoneTo(lo, ikD0.subVectors(ikC, ikB).normalize(), ikD1.subVectors(target, ikB).normalize());
 }
 function makeRB(key, team) {
-  const src = MODELS[key], body = THREE.SkeletonUtils.clone(src.scene), o = new THREE.Group(); o.add(body);
-  o.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x) => { x.roughness = Math.max(.6, x.roughness); x.metalness = 0; }); if (ms.some((x) => /opacity/i.test(x.name) && !x.map)) m.visible = false; } }); // lash/hair cards need an alpha map we don't ship
+  const src = MODELS[key], body = THREE.SkeletonUtils.clone(src.scene), o = new THREE.Group(), armed = team !== 'c'; o.add(body);
+  o.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x) => { x.roughness = Math.max(.6, x.roughness); x.metalness = 0; if (/combat_knife/.test(x.name)) x.color.setHex(0x0b0c0d); }); if (ms.some((x) => /opacity/i.test(x.name) && !x.map)) m.visible = false; } }); // lash/hair cards need an alpha map we don't ship
+  if (armed) { addPatches(key, body); applyLook(body, o, key); }
+  o.traverse((m) => { if (m.isMesh) { m.userData.unit = true; m.castShadow = GFX.mode === 'high' && m.name !== 'patch'; m.receiveShadow = true; } });
   body.rotation.y = RB.faceY; o.rotation.order = 'YXZ';
   if (!src.userData.rbInPlace) { // clips carry root motion: keep the height, the game moves the unit itself
     src.userData.rbInPlace = true;
@@ -137,10 +78,11 @@ function makeRB(key, team) {
   const mixer = new THREE.AnimationMixer(body), actions = {};
   src.animations.forEach((clip) => { actions[clip.name] = mixer.clipAction(clip); });
   const B = (n) => body.getObjectByName(n), bones = { ua: B('Bip01_R_UpperArm'), fa: B('Bip01_R_Forearm'), ha: B('Bip01_R_Hand'), ual: B('Bip01_L_UpperArm'), fal: B('Bip01_L_Forearm'), hal: B('Bip01_L_Hand'), sp: B('Bip01_Spine2') || B('Bip01_Spine1'), head: B('Bip01_Head'), thL: B('Bip01_L_Thigh'), thR: B('Bip01_R_Thigh'), caL: B('Bip01_L_Calf'), caR: B('Bip01_R_Calf') };
-  const armed = team !== 'c', weps = [];
+  const weps = [];
   const gun = null, muzzle = null, gR = null, gL = null;
   const r = { o, mx: mixer, mixer: null, actions, cur: null, scale: 1, gun, muzzle, weps, wi: -1, armed, aimPitch: 0, hb: HB_HUMAN, human: true, rb: true, proc: true, team: team === 'q' ? 'q' : 'n', bones, gR, gL, t: Math.random() * 9, animT: 0, aim: 0, run: 0, hitK: 0, crouchK: 0, crouchOn: false, clip: null };
   const play = (n) => { if (r.clip === n || !actions[n]) return; const a = actions[n]; if (r.clip && actions[r.clip]) actions[r.clip].fadeOut(.2); a.reset().fadeIn(.2).play(); r.clip = n; };
+  gripInit(r, key, body);
   r.mixer = { update: (dt) => rbTick(r, dt, play, actions) };
   if (armed) setUnitWeapon(r, 0);
   play('Idle'); mixer.update(0);
@@ -149,7 +91,7 @@ function makeRB(key, team) {
   return r;
 }
 function unitWeapon(code) { // third person weapon in unit space: barrel along +Z, hand targets gR / gL, muzzle
-  const key = GUN_CODES[code] || 'ak', g = new THREE.Group(), e = { g, gR: new THREE.Object3D(), gL: null, muzzle: new THREE.Object3D(), cls: 'p' };
+  const key = GUN_CODES[code] || 'ak', g = new THREE.Group(), e = { g, gR: new THREE.Object3D(), gL: null, muzzle: new THREE.Object3D(), cls: 'p', hold: HOLD[key] };
   if (key === 'knife') { g.add(knifeMesh()); e.gR.position.set(0, 0, -.02); e.muzzle.position.set(0, 0, .25); e.cls = 'k'; e.gL = new THREE.Object3D(); e.gL.position.set(.3, .1, -.12); g.add(e.gL); } // free hand up in front of the chest as a guard
   else {
     const c = GUNS[key], len = c.len, m = gunModel(c, len); m.rotation.y = -Math.PI / 2; m.position.set(0, m.userData.h * .45, -len / 2); g.add(m);
@@ -164,9 +106,9 @@ function unitWeapon(code) { // third person weapon in unit space: barrel along +
 }
 function setUnitWeapon(r, code) {
   if (!r.armed || r.wi === code) return;
-  if (!r.weps[code]) { const e = unitWeapon(code); e.g.visible = false; r.o.add(e.g); r.weps[code] = e; }
+  if (!r.weps[code]) { const e = unitWeapon(code); e.g.visible = false; e.g.traverse((m) => { if (m.isMesh) { m.userData.unit = true; m.castShadow = GFX.mode === 'high'; } }); r.o.add(e.g); r.weps[code] = e; }
   r.weps.forEach((e, k) => { if (e) e.g.visible = k === code; }); const e = r.weps[code];
-  r.wi = code; r.gun = e.g; r.gR = e.gR; r.gL = e.gL; r.muzzle = e.muzzle; r.wcls = e.cls; r.gh = e.h || 0; r.glen = e.len || 0;
+  r.wi = code; r.gun = e.g; r.gR = e.gR; r.gL = e.gL; r.muzzle = e.muzzle; r.wcls = e.cls; r.hold = e.hold; r.gh = e.h || 0; r.glen = e.len || 0;
 }
 const CROUCH_AX = new V3(0, 0, 1), crQ = new THREE.Quaternion();
 function crouchStep(r, dt, moving) { // crouched and moving: the Crouch clip is a still pose, so step the legs by hand (duck walk) instead of gliding
@@ -179,7 +121,8 @@ function crouchStep(r, dt, moving) { // crouched and moving: the Crouch clip is 
 const rbPole = new V3(), rbT = new V3(), rbSh = new V3(), rbHd = new V3(), rbRear = new V3(), rbOff = new V3(), rbEu = new THREE.Euler();
 function rbTick(r, dt, play, actions) {
   r.t += dt; r.animT += dt; const a = r.cur, dead = a === 'Death', k = Math.min(1, dt * 8);
-  r.aim += ((a === 'Shoot' || a === 'Walking' || a === 'Idle' ? 1 : 0) - r.aim) * k; r.run += ((a === 'Running' ? 1 : 0) - r.run) * k; // armed people keep the weapon up; only running lowers it r.hitK = Math.max(0, r.hitK - dt * 4);
+  r.aim += ((a === 'Shoot' || a === 'Walking' || a === 'Idle' ? 1 : 0) - r.aim) * k; r.run += ((a === 'Running' ? 1 : 0) - r.run) * k; // armed people keep the weapon up; only running lowers it
+  r.hitK = Math.max(0, r.hitK - dt * 4);
   r.crouchK += ((r.crouchOn && !dead ? 1 : 0) - r.crouchK) * Math.min(1, dt * 7);
   if (dead && !r.ragFail) { if (r.die) r.o.rotation.set(0, r.die.yaw != null ? r.die.yaw : r.o.rotation.y, 0); if (ragTick(r, dt)) return; }
   else if (!dead && (r.rag || r.ragFail)) ragEnd(r);
@@ -198,42 +141,24 @@ function rbTick(r, dt, play, actions) {
   } else if (!r.glen) {
     r.gun.position.set(wp.pos[0], wp.pos[1] + cy - low * .12 + Math.sin(pit) * .12, wp.pos[2] - low * .05);
     r.gun.rotation.set(low * .6 - pit + (wp.rx || 0) * (1 - low) + r.hitK * .25 + Math.sin(r.t * 1.7) * .01, -low * .35, 0);
-  } else { // from the skeleton: rifle stock in the right shoulder pocket, sight line at the eye; pistol held out in both hands at eye level
+  } else { // from the skeleton: stock in the shoulder pocket and sights at the eye, a heavy gun carried low, a pistol held out in both hands
+    const h = r.hold, m = h.m, len = r.glen, tw = dead ? 0 : (m === 'pi' ? -.12 : m === 'hip' ? -.5 : -.42) * (1 - r.run * .5); twist(r.bones.sp, tw); twist(r.bones.head, -tw); // the body turns side on, so the support arm reaches the handguard
     r.bones.ua.getWorldPosition(rbSh); r.o.worldToLocal(rbSh); r.bones.head.getWorldPosition(rbHd); r.o.worldToLocal(rbHd);
-    const eyeY = rbHd.y + .06, rx = low * .6 - pit + r.hitK * .2 + Math.sin(r.t * 1.7) * .008, ry = -low * .35;
-    if (r.wcls === 's') rbRear.set(rbHd.x * .7 + rbSh.x * .3, eyeY - .07 - low * .2, rbHd.z + .3 - low * .12);
-    else rbRear.set(rbSh.x * .55 + rbHd.x * .45, eyeY - .035 - low * .16, rbSh.z + .03 - low * .04);
-    rbOff.set(0, -r.gh * .45, r.glen / 2).applyEuler(rbEu.set(rx, ry, 0));
+    const eyeY = rbHd.y + .06, ry = -low * .35; let rx = low * .6 - pit + r.hitK * .2 + Math.sin(r.t * 1.7) * .008;
+    if (m === 'sh') rbRear.set(rbSh.x * .55 + rbHd.x * .45, eyeY - .035 - low * .16, rbSh.z + .075 + (h.out || 0) - low * .02);
+    else if (m === 'pi') rbRear.set(rbHd.x * .75 + rbSh.x * .25, eyeY - .06 - low * .22, Math.max(rbSh.z, rbHd.z - .05) + .42 - low * .14);
+    else rbRear.set(rbSh.x * h.at[0], rbSh.y + h.at[1] - low * .05, rbSh.z + h.at[2]);
+    const back = m === 'hip' ? h.R[0] * len : 0, reach = rbRear.z - back + len, free = dead ? 9 : wallAhead(r, rbRear.y * r.o.scale.y, reach, dt) - .15, tight = Math.max(0, reach - free); // no room for the barrel: a pistol comes to the chest, a long gun points up
+    const pull = m === 'pi' ? Math.min(.24, tight) : Math.min(.05, tight), up = tight > pull ? upAngle(free - rbRear.z + back + pull, len) : 0;
+    r.wPull = (r.wPull || 0) + (pull - (r.wPull || 0)) * Math.min(1, dt * 12); r.wUp = (r.wUp || 0) + (up - (r.wUp || 0)) * Math.min(1, dt * 12);
+    rbRear.z -= r.wPull; rbRear.y -= r.wUp * (m === 'hip' ? 0 : .13); rx -= r.wUp; rbEu.set(rx, ry, 0);
+    if (m === 'hip') rbOff.copy(gripPoint(h.R, len, rbOff)).negate().applyEuler(rbEu); else rbOff.set(0, -r.gh * .45, len / 2).applyEuler(rbEu);
     r.gun.position.copy(rbRear).add(rbOff); r.gun.rotation.set(rx, ry, 0);
   }
   r.gun.updateMatrixWorld(true);
   const yy = r.o.rotation.y;
-  r.bones.sp.getWorldPosition(rbPole); rbPole.y -= 1; rbPole.x -= Math.cos(yy) * .7; rbPole.z += Math.sin(yy) * .7; r.gR.getWorldPosition(rbT); ik2(r.bones.ua, r.bones.fa, r.bones.ha, rbT, rbPole);
-  if (r.gL) { r.bones.sp.getWorldPosition(rbPole); rbPole.y -= 1; rbPole.x += Math.cos(yy) * .5; rbPole.z -= Math.sin(yy) * .5; r.gL.getWorldPosition(rbT); ik2(r.bones.ual, r.bones.fal, r.bones.hal, rbT, rbPole); }
-}
-const QUAT_MATS = {}, QUAT_GUN = { off: [1.0, .06], r: [0, 0, Math.PI / 2], len: .19 }; // J-Toastie Glock in the wrist bone: barrel along the hand, grip in the palm
-let quatN = 0;
-function makeQuat(key) {
-  const cfg = QUAT[key], src = MODELS[key], o = THREE.SkeletonUtils.clone(src.scene), li = quatN++ % cfg.looks.length, look = cfg.looks[li], mk = key + li;
-  const mats = QUAT_MATS[mk] || (QUAT_MATS[mk] = {});
-  o.traverse((m) => { if (!m.isMesh) return; const ms = Array.isArray(m.material) ? m.material : [m.material];
-    const nm = ms.map((x) => { if (!mats[x.name]) { const c = x.clone(); c.skinning = true; c.metalness = 0; c.roughness = x.name === 'Skin' ? .6 : .85; if (look[x.name] != null) c.color.setHex(look[x.name]).convertSRGBToLinear(); mats[x.name] = c; } return mats[x.name]; });
-    m.material = Array.isArray(m.material) ? nm : nm[0]; m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; });
-  o.scale.setScalar(src.userData.k);
-  const mixer = new THREE.AnimationMixer(o), actions = {};
-  src.animations.forEach((clip) => { actions[clip.name.split('|').pop()] = mixer.clipAction(clip); });
-  if (actions.Run_Shoot) { actions.WalkGun = mixer.clipAction(src.userData.walkClip); actions.WalkGun.timeScale = .62; }
-  ['Death', 'Wave', 'HitRecieve', 'Female_Death', 'Female_Standing', 'Female_Sitting'].forEach((n) => { if (actions[n]) { actions[n].setLoop(THREE.LoopOnce); actions[n].clampWhenFinished = true; } });
-  let gun = null, muzzle = null;
-  if (cfg.gun) {
-    o.updateMatrixWorld(true); const wrist = o.getObjectByName('WristR'), ws = wrist.getWorldScale(new V3()).x;
-    gun = new THREE.Group(); const pg = MODELS.glock.scene.clone(), bb = MODELS.glock.userData.bb, sz = bb.getSize(new V3()), k = QUAT_GUN.len / Math.max(sz.x, sz.y, sz.z);
-    pg.position.set(-(bb.min.x + bb.max.x) / 2 + QUAT_GUN.off[0], -(bb.min.y + bb.max.y) / 2 + QUAT_GUN.off[1], -(bb.min.z + bb.max.z) / 2); gun.add(pg);
-    muzzle = new THREE.Object3D(); muzzle.position.set(pg.position.x + bb.max.x, pg.position.y + bb.max.y * .7, 0); gun.add(muzzle);
-    gun.scale.setScalar(k / ws); gun.rotation.set(QUAT_GUN.r[0], QUAT_GUN.r[1], QUAT_GUN.r[2]);
-    gun.userData.ws = ws; wrist.add(gun);
-  }
-  return { o, mixer, actions, cur: null, scale: 1, gun, muzzle, amap: cfg.map, hb: HB_HUMAN, human: true, quat: true, team: 'n' };
+  r.bones.sp.getWorldPosition(rbPole); rbPole.y -= 1; rbPole.x -= Math.cos(yy) * .7; rbPole.z += Math.sin(yy) * .7; const gp = r.glen && !dead && r.grip.R && r.grip.L; if (gp) wristTarget(r, 'R', r.hold.R, rbT); else r.gR.getWorldPosition(rbT); ik2(r.bones.ua, r.bones.fa, r.bones.ha, rbT, rbPole); if (gp) closeHand(r, 'R', r.hold.R);
+  if (r.gL) { r.bones.sp.getWorldPosition(rbPole); rbPole.y -= 1; rbPole.x += Math.cos(yy) * .5; rbPole.z -= Math.sin(yy) * .5; if (gp) wristTarget(r, 'L', r.hold.L, rbT); else r.gL.getWorldPosition(rbT); ik2(r.bones.ual, r.bones.fal, r.bones.hal, rbT, rbPole); if (gp) closeHand(r, 'L', r.hold.L); }
 }
 function playAnim(r, name, fade) {
   if (r.proc) { if (name === 'Hit') { r.hitK = 1; return; } if (r.cur !== name) { r.cur = name; r.animT = 0; } return; }
@@ -242,5 +167,4 @@ function playAnim(r, name, fade) {
   const a = r.actions[name]; if (r.cur && r.actions[r.cur]) r.actions[r.cur].fadeOut(fade == null ? .2 : fade);
   a.reset().setEffectiveWeight(1).fadeIn(fade == null ? .2 : fade).play(); r.cur = name;
 }
-export function setFIGHTER_SCALE(v) { return (FIGHTER_SCALE = v); }
-export { AK_ALIGN, QUAT, ik2, knifeMesh, makeUnit, playAnim, setUnitWeapon, syncGun };
+export { ik2, knifeMesh, makeUnit, playAnim, setUnitWeapon };

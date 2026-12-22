@@ -1,4 +1,5 @@
 import './debug/qa.js'; // keeps evaluation order
+import { skyTick } from './level/sky.js';
 import { $, AUTOTEST, BOTDBG, TS, params } from './core/config.js';
 import { LEVELS, THEMES, mpLevel } from './data/levels.js';
 import { V3 } from './core/math.js';
@@ -8,7 +9,7 @@ import { SNDRAW, SND_KEYS } from './engine/audio.js';
 import { CLIENT_VER, L, N, P, fpsAvg, input, last, levelGroup, mpOn, setFpsAvg, setLast, setState_, solids, state } from './core/state.js';
 import { hAt, jump, shotTrace } from './physics/world.js';
 import { astar } from './physics/nav.js';
-import { AK_ALIGN, QUAT, makeUnit, playAnim, setFIGHTER_SCALE, setUnitWeapon, syncGun } from './actors/units.js';
+import { makeUnit, playAnim, setUnitWeapon } from './actors/units.js';
 import { surfaceHit, updateFx } from './fx/pools.js';
 import { KN, KNIFE_VM, KNS, KP, KSW, PISTOL_VM, RIFLE_VM, SFW, SF_ARMS, buildViewModels, gunVM, sfwLoad, vm } from './weapons/viewmodel.js';
 import { GUNS, LOOT, SPECIAL, WEAPONS, equipGun, rndTick } from './weapons/catalog.js';
@@ -26,7 +27,7 @@ import { mpScreen, mpUpdate } from './net/client.js';
 import { NB } from './net/bots.js';
 import { autopilot, botDebugDraw } from './debug/qa.js';
 
-function renderOnce() { if (L) { camera.position.set(P.pos.x, P.pos.y + P.eye, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0); } drawFrame(); }
+function renderOnce() { skyTick(); if (L) { camera.position.set(P.pos.x, P.pos.y + P.eye, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0); } drawFrame(); }
 function frame(now) {
   requestAnimationFrame(frame);
   const real = Math.min(.3, (now - last) / 1000); setLast(now); // a slow frame is played as several short steps, so walking speed does not depend on the frame rate
@@ -43,8 +44,8 @@ function frame(now) {
     }
     updateHud(real);
   }
-  for (let s = 0; s < parts && N.ws && mpOn(); s++) { mpUpdate(dt); if (state !== 'play') { L.time += dt; updateFx(dt); updateHud(dt); } }
-  if (L && state !== 'loading') { drawFrame(); gfxWatch(real, fpsAvg); if (BOTDBG) botDebugDraw(); }
+  for (let s = 0; s < parts && N.ws && mpOn(); s++) { mpUpdate(dt); if (state !== 'play') { L.time += dt; updateNades(dt); updateFx(dt); updateHud(dt); } }
+  if (L && state !== 'loading') { skyTick(); drawFrame(); gfxWatch(real, fpsAvg); if (BOTDBG) botDebugDraw(); }
 }
 
 /* ================= BOOT ================= */
@@ -77,7 +78,7 @@ window.__strike = {
     g.position.copy(u.base); g.rotation.set(u.rx || 0, u.ry || 0, u.rz || 0); setState_('pause'); renderer.render(scene, camera); return { sfw: !!u.sfw, clips: Object.keys(u.actions) }; },
   show(kind, anim, dist, yaw, wcode) { // QA helper: put a figure in front of the camera (facing it), frozen in a pose
     if (window.__shown) levelGroup.remove(window.__shown.o); const u = makeUnit(kind); if (wcode != null) setUnitWeapon(u, wcode); const d = dist || 3; u.o.position.set(P.pos.x - Math.sin(P.yaw) * d, 0, P.pos.z - Math.cos(P.yaw) * d); u.o.rotation.y = P.yaw + (yaw || 0);
-    levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; syncGun(u); setState_('pause'); updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
+    levelGroup.add(u.o); playAnim(u, anim || 'Idle', 0); u.mixer.update(.4); window.__shown = u; setState_('pause'); updatePlayer(0); vm.visible = false; L.bots.forEach((b) => { b.r.o.visible = false; }); renderer.render(scene, camera); return u.o.position.toArray().map((v) => +v.toFixed(2));
   }, get P() { return P; }, get L() { return L; }, get W() { return WEAPONS; }, equipGun, damageBot, shotTrace, KP, KSW, KN, KNS, meleeAttack, get NB() { return NB; }, get vm() { return vm; }, get cam() { return camera; }, get renderer() { return renderer; }, get scene() { return scene; }, get RV() { return { RIFLE_VM, PISTOL_VM, KNIFE_VM }; }
 };
 // animated arms packs: fetched one by one, but unpacked only between fights (menu, waiting to respawn), because a 5 MB pack costs a visible hitch
@@ -96,10 +97,7 @@ if (!AUTOTEST) { $('#loading').style.display = 'none'; if (/^[A-Za-z0-9]{3,8}$/.
 Promise.all([
   ...['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].map(loadTex),
   ...[...new Set(Object.values(THEMES).flatMap((t) => [t.floor, t.wall, t.pave].filter(Boolean)))].filter((n) => !['smooth_concrete_floor', 'interior_tiles', 'plastered_wall', 'metal_plate', 'corrugated_iron', 'asphalt_02', 'dirty_carpet'].includes(n)).map(loadTex), // every theme's floor and wall load behind the loading screen, so no map starts flat
-  ...['rb_ncop', 'rb_swat', 'rb_mil04', 'rb_biz01', 'rb_bizf01'].map((k) => loadModel(k, 'assets/models/' + k + '.glb')),
-  loadModel('suit', 'assets/models/suit.glb'),
-  loadModel('woman', 'assets/models/woman.glb'),
-  loadModel('glock', 'assets/models/glock.glb'),
+  ...['rb_mil01', 'rb_mil04', 'rb_bizf01'].map((k) => loadModel(k, 'assets/models/' + k + '.glb' + (k === 'rb_bizf01' ? '' : '?v=2'))),
   loadModel('lamp_fluo', 'assets/models/mounted_fluorescent_lights/mounted_fluorescent_lights.gltf'),
   loadModel('lamp_pend', 'assets/models/modern_ceiling_lamp_01/modern_ceiling_lamp_01.gltf'),
   loadModel('plant_big', 'assets/models/potted_plant_02/potted_plant_02.gltf'),
@@ -107,8 +105,6 @@ Promise.all([
   loadModel('sofa', 'assets/models/sofa_03/sofa_03.gltf'),
   loadModel('cabinet', 'assets/models/drawer_cabinet/drawer_cabinet.gltf'),
   ldTask('prop', LD_NAME.logo, loadLogo),
-  loadModel('fighter', 'assets/models/fighter.glb'),
-  loadModel('ak47', 'assets/models/ak47.glb'),
   ...['ak', 'glock', ...LOOT, ...SPECIAL].map((k) => loadModel(GUNS[k].model, GUNS[k].model.startsWith('g3_') ? `assets/models/g3/g_${GUNS[k].model.slice(3)}.glb` : `assets/models/${GUNS[k].model}.glb`, GUNS[k].name.toLowerCase())),
   ...(AUTOTEST ? [] : SND_KEYS.map((k) => ldTask('snd', k.startsWith('v_') ? 'голос: ' + k.slice(2).replace(/_/g, ' ') : k.startsWith('st_') ? 'кроки: ' + k.split('_')[1] : k.startsWith('boom') ? 'вибух' : 'постріл: ' + (GUNS[k] ? GUNS[k].name.toLowerCase() : k), () => fetch('assets/sfx/' + k + '.m4a').then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null).then((b) => { SNDRAW[k] = b; })))),
   loadModel('fps_akm', 'assets/models/fps_akm.glb'),
@@ -124,12 +120,6 @@ Promise.all([
   loadModel('desk', 'assets/models/metal_office_desk/metal_office_desk.gltf')
 ]).then(() => {
   MODELS.lamp_fluo.scene.traverse((o) => { if (o.isMesh && o.material.name.includes('glass')) { o.material.emissive = new THREE.Color(0xf4f7ff); o.material.emissiveIntensity = 1.3; } });
-  { const g = MODELS.glock.scene; g.updateMatrixWorld(true); g.userData = {}; MODELS.glock.userData.bb = new THREE.Box3().setFromObject(g); }
-  for (const k in QUAT) { const g = MODELS[k], bb = new THREE.Box3().setFromObject(g.scene); g.userData.k = QUAT[k].h / (bb.max.y - bb.min.y);
-    const rs = g.animations.find((c) => c.name.endsWith('|Run_Shoot')); if (rs) { g.userData.walkClip = rs.clone(); g.userData.walkClip.name = 'WalkGun'; } }
-  { const sc = MODELS.fighter.scene, v = new V3(); sc.updateMatrixWorld(true); sc.getObjectByName('head_end').getWorldPosition(v); setFIGHTER_SCALE(1.8 / v.y); } // top of the helmet -> 1.8 m
-  { const ak = MODELS.ak47.scene, c = new THREE.Box3().setFromObject(ak).getCenter(new V3()); // AK47 local (X barrel, Y up) -> the soldier's M4 mesh space (-Y barrel, Z up)
-    AK_ALIGN.makeTranslation(.0005, .0045, -.034).multiply(new THREE.Matrix4().makeBasis(new V3(0, 1, 0), new V3(0, 0, 1), new V3(1, 0, 0))).multiply(new THREE.Matrix4().makeScale(.106, .106, .106)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)); }
   buildViewModels();
   setREADY(true); $('#loading').style.display = 'none'; READY_Q.splice(0).forEach((f) => f()); hiNext();
   setTimeout(warmPacks, 2500);
