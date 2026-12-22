@@ -256,6 +256,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 #pAmmo #ammoVal small{font-size:24px;color:inherit;opacity:.75;font-weight:700}
 #pAmmo #ammoVal i{width:2px;height:30px;background:currentColor;opacity:.55;display:inline-block}
 #pAmmo #ammoVal svg{width:16px;height:30px;fill:currentColor}
+#rndHud{font-size:12px;font-weight:700;color:#ffc857;text-shadow:0 1px 2px #000;margin-bottom:3px}#rndHud.soon{color:#ff5a5a}
 #pAmmo.empty #ammoVal{color:var(--red)}
 #moneyHud{display:none;justify-content:flex-end;align-items:center;gap:6px;color:#7dffb0;font-weight:800;font-size:30px;text-shadow:0 0 8px rgba(0,0,0,.9),0 2px 2px #000;margin-bottom:6px}
 #moneyHud.on{display:flex}
@@ -410,7 +411,7 @@ const kl=()=>{try{const k=navigator.keyboard;if(!k||!k.lock)return;if(on())k.loc
   <div id="toast"></div>
   <div class="pan" id="pHp"><div class="hrow"><span class="hn hp"><svg viewBox="0 0 24 24"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/></svg><b id="hpVal">100</b></span><span class="hn none" id="arHud"><svg viewBox="0 0 24 24"><path d="M12 1l9 4v6c0 6-4 10.5-9 12-5-1.5-9-6-9-12V5zm0 3L6 6.6V11c0 4.2 2.6 7.6 6 9 3.4-1.4 6-4.8 6-9V6.6z"/></svg><b id="arVal">0</b></span></div><div id="hpBar"><i id="hpFill"></i></div><div class="lab" id="cashHud"></div></div>
   <div id="buyMenu" role="dialog" aria-label="Закупівля"></div>
-  <div class="pan" id="pAmmo"><button type="button" id="buyBtn" aria-label="Закупівля" title="Закупівля (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h11l2-8H6.3"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg></button><div id="moneyHud"></div><div class="lab" id="wName">АКМ</div><div class="val" id="ammoVal">30 <small>/ 90</small></div><div class="lab" id="grenHud"></div></div>
+  <div class="pan" id="pAmmo"><button type="button" id="buyBtn" aria-label="Закупівля" title="Закупівля (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h11l2-8H6.3"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg></button><div id="moneyHud"></div><div id="rndHud" hidden></div><div class="lab" id="wName">АКМ</div><div class="val" id="ammoVal">30 <small>/ 90</small></div><div class="lab" id="grenHud"></div></div>
   <div class="pan" id="board"></div>
   <div id="slots"></div>
   <div id="fps"></div>
@@ -1366,18 +1367,32 @@ const texLoader = new THREE.TextureLoader();
 const TEX = {};
 const TEXN = {}, TEXR = {};
 const texFile = (file, srgb, into, name, dir) => new Promise((res) => texLoader.load('assets/tex/' + dir + file + '.webp', (t) => {
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.encoding = THREE.sRGBEncoding; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.encoding = THREE.sRGBEncoding; t.anisotropy = Math.min(IS_TOUCH ? 4 : 16, renderer.capabilities.getMaxAnisotropy());
   const ok = () => { into[name] = t; res(); }; t.image.decode ? t.image.decode().then(ok, ok) : ok(); // decoded off the main thread, so the swap never stalls a frame
 }, undefined, () => { console.warn('texture missing', file); res(); }));
 const texSet = (name, dir, A, B, C) => Promise.all([texFile(name, true, A, name, dir), texFile(name + '_nor', false, B, name, dir), texFile(name + '_rough', false, C, name, dir)]);
 function loadTex(name) { return ldTask('tex', LD_NAME[name] || name, () => texSet(name, '', TEX, TEXN, TEXR)); } // the light 512 px set (1 MB for all themes) starts the game
-// desktop: the 2K sets with baked ambient occlusion follow in the background, the surfaces of the current map first; materials already on screen swap over
-const TEX_MATS = {}, TEX_HI = {}; let hiBusy = false;
-function hiNext() {
-  if (IS_TOUCH || hiBusy || !READY) return; const all = Object.keys(TEX), name = Object.keys(TEX_MATS).find((n) => TEX_MATS[n].length && !TEX_HI[n]) || all.find((n) => !TEX_HI[n]); if (!name) return;
-  hiBusy = true; TEX_HI[name] = 1; const A = {}, B = {}, C = {};
-  texSet(name, '2k/', A, B, C).then(() => { if (A[name]) TEX[name] = A[name]; if (B[name]) TEXN[name] = B[name]; if (C[name]) TEXR[name] = C[name]; (TEX_MATS[name] || []).forEach((f) => f()); TEX_MATS[name] = []; hiBusy = false; setTimeout(hiNext, 60); });
+// desktop: the 2K sets with baked ambient occlusion follow in the background, only for the surfaces of the current map; materials already on screen swap over
+const TEX_MATS = {}, TEX_HI = {}, TEX_USED = new Set(); let hiBusy = 0;
+const nextFrame = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
+async function hiOne(name) {
+  const A = {}, B = {}, C = {}; await texSet(name, '2k/', A, B, C);
+  for (const t of [A[name], B[name], C[name]]) if (t && TEX_USED.has(name)) { await nextFrame(); renderer.initTexture(t); } // one upload per frame: no hitch in a fight
+  for (const [T, X] of [[TEX, A], [TEXN, B], [TEXR, C]]) if (X[name]) { if (T[name]) T[name].dispose(); T[name] = X[name]; }
+  (TEX_MATS[name] || []).forEach((f) => f()); TEX_MATS[name] = [];
 }
+function hiNext() {
+  if (IS_TOUCH || !READY) return;
+  while (hiBusy < 2) { const name = Object.keys(TEX_MATS).find((n) => TEX_MATS[n].length && !TEX_HI[n]); if (!name) return; hiBusy++; TEX_HI[name] = 1; hiOne(name).catch(() => {}).then(() => { hiBusy--; hiNext(); }); }
+}
+// a material with its own repeat needs its own texture object, but not its own copy in video memory: the clone borrows the GPU texture of the original
+const TEX_LINKS = [];
+function texLink(base, rep) {
+  if (!base || !rep) return base || null; const c = base.clone(); c.repeat.set(rep[0], rep[1]); // version stays 0, so three.js never uploads it
+  const l = () => { renderer.initTexture(base); renderer.properties.get(c).__webglTexture = renderer.properties.get(base).__webglTexture; }; l(); TEX_LINKS.push(l); return c;
+}
+canvas.addEventListener('webglcontextrestored', () => setTimeout(() => TEX_LINKS.forEach((l) => l()), 0));
+function texTrim() { for (const n in TEX) if (!TEX_USED.has(n)) for (const T of [TEX, TEXN, TEXR]) if (T[n]) T[n].dispose(); } // surfaces of other maps leave video memory; they upload again when needed
 // real world size of one texture tile in metres (Poly Haven 'dimensions'); walls and floors tile at that size
 const TEX_M = { dirty_carpet: 1.2, plastered_wall: 2.5, smooth_concrete_floor: 3, interior_tiles: 3, metal_plate: 3, corrugated_iron: 2.5, asphalt_02: 3,
   beige_wall_001: 3, white_stucco: 2, marble_01: 1.5, painted_concrete_02: 4, ribbed_block_wall: 1.9, tarred_gravel: 2.2, concrete_wall_006: 2, concrete_floor_worn_001: 3, corrugated_iron_03: 2, garage_floor: 1.9, concrete_wall_008: 2.7, rubber_tiles: 2, concrete_wall_004: 2, sand_03: 2, sandstone_blocks_08: 3, sandstone_cracks: 2 };
@@ -1393,8 +1408,8 @@ function facadeMat(style) {
     for (let k = 0; k < 9000; k++) { g.fillStyle = R() < .5 ? 'rgba(40,26,22,.16)' : 'rgba(230,205,185,.12)'; g.fillRect(R() * N, R() * N, 1 + R() * 4, 1 + R() * 3); }
     for (let k = 0; k < 26; k++) { const x = R() * N, y = R() * N, q = 60 + R() * 150, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, R() < .6 ? 'rgba(40,32,30,.2)' : 'rgba(225,215,205,.16)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); }
     const tx = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.encoding = THREE.sRGBEncoding; return t; };
-    FACADE = [new THREE.MeshStandardMaterial({ map: tx(cc, true), bumpMap: tx(cb), bumpScale: .012, color: 0xd8cfc8, roughness: .93, metalness: 0, envMapIntensity: .3 }), surfMat('plastered_wall', 0xd6c7a8), surfMat('concrete_wall_008', 0xb9bcc0)];
-  }
+    FACADE = [new THREE.MeshStandardMaterial({ map: tx(cc, true), bumpMap: tx(cb), bumpScale: .012, color: 0xd8cfc8, roughness: .93, metalness: 0, envMapIntensity: .3 }), surfMat('plastered_wall', 0xd6c7a8), surfMat('concrete_wall_008', 0xb9bcc0)]; if (!IS_TOUCH) FACADE[0].onBeforeCompile = surfFx;
+  } else if (style) surfUse(FACADE[style]);
   return FACADE[style || 0];
 }
 let CITY_ATLAS = null;
@@ -1455,11 +1470,47 @@ function cityDressing(map, W, H, wallH) { // everything that sits on the house f
   const A = cityAtlas(), mats = { open: A.open, dirt: A.dirt, stone: surfMat('white_stucco', 0xc9c0b0), white: detMat('paint', 0xe9e6df, { roughness: .55 }), metal: detMat('brushed', 0x7c828a, { roughness: .5, metalness: .6 }), dark: new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: .5, metalness: .6 }), lamp: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd9a0).multiplyScalar(1.7), toneMapped: false }) };
   Object.keys(G).forEach((k) => { if (!G[k].length) return; const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(G[k]), mats[k]); m.userData.ownGeo = true; m.receiveShadow = k !== 'dirt' && k !== 'lamp'; m.castShadow = k === 'stone' || k === 'white'; if (k === 'dirt') m.renderOrder = 1; levelGroup.add(m); G[k].forEach((g) => g.dispose()); });
 }
-function surfMat(name, color, rep, extra) { // PBR surface: colour, normal and roughness maps share one repeat
-  const cl = (t) => { if (!t) return null; const c = t.clone(); c.needsUpdate = true; if (rep) c.repeat.set(rep[0], rep[1]); return c; };
-  const m = new THREE.MeshStandardMaterial(Object.assign({ map: cl(TEX[name]), normalMap: cl(TEXN[name]), roughnessMap: cl(TEXR[name]), color, roughness: 1, metalness: 0, envMapIntensity: .35, normalScale: new THREE.Vector2(.9, .9) }, extra || {}));
-  if (!TEX_HI[name] && !IS_TOUCH) (TEX_MATS[name] || (TEX_MATS[name] = [])).push(() => { for (const [k, src] of [['map', TEX], ['normalMap', TEXN], ['roughnessMap', TEXR]]) { const was = m[k]; m[k] = cl(src[name]); if (was) was.dispose(); } });
-  return m;
+function surfMat(name, color, rep, extra) { // PBR surface: colour, normal and roughness maps share one repeat (three.js takes it from the colour map)
+  const m = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 1, metalness: 0, envMapIntensity: .35, normalScale: new THREE.Vector2(1.1, 1.1) }, extra || {}));
+  m.userData.surf = [name, rep]; surfUse(m); if (!IS_TOUCH) m.onBeforeCompile = surfFx; return m;
+}
+function surfUse(m) { // (re)attach the current textures; called again when the 2K set arrives and for materials that outlive a map
+  const [name, rep] = m.userData.surf, set = () => { m.map = texLink(TEX[name], rep); m.normalMap = TEXN[name] || null; m.roughnessMap = TEXR[name] || null; };
+  set(); TEX_USED.add(name); if (!TEX_HI[name] || (TEX_MATS[name] && TEX_MATS[name].length)) (TEX_MATS[name] || (TEX_MATS[name] = [])).push(set);
+}
+// what makes a tiled photo look like a real place: large uneven tone and gloss, rain streaks, dirt at the foot of the walls, contact shadow where the floor meets things, fine grain up close
+const SURF_U = { sfN: { value: null }, sfAO: { value: null }, sfBox: { value: new THREE.Vector4(1, 1, 0, 0) }, sfRain: { value: 1 } };
+{ const n = 128, d = new Uint8Array(n * n * 4), R = seededRnd(913), oct = (cells) => { const g = Float32Array.from({ length: cells * cells }, () => R()); return (x, y) => { const u = x / n * cells, v = y / n * cells, i = u | 0, k = v | 0, f = u - i, h = v - k, a = f * f * (3 - 2 * f), b = h * h * (3 - 2 * h), q = (p, w) => g[(w % cells) * cells + p % cells]; return (q(i, k) * (1 - a) + q(i + 1, k) * a) * (1 - b) + (q(i, k + 1) * (1 - a) + q(i + 1, k + 1) * a) * b; }; };
+  const F = [[4, 8, 16, 32], [6, 12, 24, 48], [16, 32, 64, 128], [8, 16, 32, 64]].map((c) => c.map(oct)); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) F.forEach((o, c) => { const v = o[0](x, y) * .5 + o[1](x, y) * .27 + o[2](x, y) * .15 + o[3](x, y) * .08; d[(y * n + x) * 4 + c] = Math.max(0, Math.min(255, ((v - .5) * 1.7 + .5) * 255)); });
+  const t = SURF_U.sfN.value = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  const w = SURF_U.sfAO.value = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat); w.needsUpdate = true; }
+function surfFx(sh) {
+  Object.assign(sh.uniforms, SURF_U);
+  sh.vertexShader = 'varying vec3 vSf, vSn;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  { mat4 sm = modelMatrix;
+  #ifdef USE_INSTANCING
+    sm = modelMatrix * instanceMatrix;
+  #endif
+  vSf = (sm * vec4(transformed, 1.)).xyz; vSn = mat3(sm) * objectNormal; }`);
+  sh.fragmentShader = 'varying vec3 vSf, vSn; uniform sampler2D sfN, sfAO; uniform vec4 sfBox; uniform float sfRain;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  vec3 sa = abs(vSn); float sfUp = step(max(sa.x, sa.z), sa.y); vec2 sq = sfUp > .5 ? vSf.xz : vec2(sa.x > sa.z ? vSf.z : vSf.x + 31., vSf.y);
+  vec4 s1 = texture2D(sfN, sq * .061 + .13), s2 = texture2D(sfN, sq.yx * vec2(.173, -.173) + .41); float sfM = s1.r * .62 + s2.g * .38, sfG = 0.;
+  vec3 tone = mix(vec3(1.), mix(vec3(.80, .79, .765), vec3(1.13, 1.135, 1.15), smoothstep(.2, .8, sfM)), mix(.6, 1., sfRain));
+  if (sfUp < .5) {
+    float str = texture2D(sfN, vec2(sq.x * .52, sq.y * .035 + .2)).a; tone *= 1. - .17 * sfRain * smoothstep(.55, .85, str) * smoothstep(.35, .7, s1.a);
+    sfG = vSf.y > -.05 ? smoothstep(.95, 0., vSf.y - (s2.r - .5) * .7) : 0.; tone *= mix(vec3(1.), vec3(.60, .57, .53), sfG * mix(.45, .8, sfRain));
+  } else if (vSn.y > 0. && abs(vSf.y) < .06) tone *= mix(.42, 1., texture2D(sfAO, vSf.xz * sfBox.xy + sfBox.zw).r);
+  float sfNear = smoothstep(4.5, .8, length(vViewPosition)); tone *= 1. + (texture2D(sfN, sq * 3.7).b - .5) * .20 * sfNear;
+  diffuseColor.rgb *= tone;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = clamp(roughnessFactor * mix(mix(sfUp > .5 ? .66 : .84, 1., smoothstep(.72, .9, roughnessFactor)), 1.12, smoothstep(.3, .72, s1.b * .4 + s2.a * .6)) + sfG * .12, .08, 1.);`);
+}
+function floorAO(W, H) { // soft contact shadows on the ground: everything solid that stands on it, blurred over about 40 cm
+  if (IS_TOUCH) return; const K = 8, w = W * K, h = H * K, a = new Float32Array(w * h).fill(0), b = new Float32Array(w * h);
+  for (const s of solids) { if (s.y0 > .3 || s.h < .3 || s.fence || s.bars || s.deck || s.door || s.pane) continue; const x0 = Math.max(0, Math.round((s.minx + W / 2) * K)), x1 = Math.min(w, Math.round((s.maxx + W / 2) * K)), z0 = Math.max(0, Math.round((s.minz + H / 2) * K)), z1 = Math.min(h, Math.round((s.maxz + H / 2) * K)), v = Math.min(1, s.h / .9); for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) a[z * w + x] = Math.max(a[z * w + x], v); }
+  const blur = (src, dst, n, m, st, sm, r) => { for (let j = 0; j < m; j++) { let q = 0; const o = j * sm; for (let i = -r; i <= r; i++) q += src[o + Math.min(n - 1, Math.max(0, i)) * st]; for (let i = 0; i < n; i++) { dst[o + i * st] = q / (2 * r + 1); q += src[o + Math.min(n - 1, i + r + 1) * st] - src[o + Math.max(0, i - r) * st]; } } };
+  for (const r of [3, 2, 2]) { blur(a, b, w, h, 1, w, r); blur(b, a, h, w, w, 1, r); }
+  const d = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) { d[i * 4] = 255 * (1 - Math.min(1, a[i] * 1.5)); d[i * 4 + 3] = 255; }
+  SURF_U.sfAO.value.dispose(); const t = SURF_U.sfAO.value = new THREE.DataTexture(d, w, h, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; SURF_U.sfBox.value.set(1 / W, 1 / H, .5, .5);
 }
 let READY = false; const READY_Q = [];
 function whenReady(fn) { if (READY) return fn(); READY_Q.length = 0; READY_Q.push(fn); const el = $('#loading'); el.style.display = ''; ldRender(); } // a map was chosen before the models arrived: show the progress, then go on
@@ -2743,22 +2794,24 @@ function resetLoadout() { P.punchP = 0; P.punchY = 0; P.sprayN = 0; P.lastShotT 
   P.burnT = 0; P.burnRoll = 0; P.reloading = 0;
   P.hasPrim = true; P.armor = 0; P.helmet = false; P.gren = { frag: 2, smoke: 1, flash: 2, ext: 0, mine: 1, trip: 1 }; P.gsel = 'frag'; P.blind = 0; P.throwT = 0; P.lastW = undefined; const fo = $('#flashOv'); if (fo) fo.style.opacity = '0';
 }
-// random weapon mode: a new gun at the start, after every kill and after every respawn. Online the room code says it (RND...), so everyone in the room plays by the same rules and the server needs no new mode
+// random weapon mode: a new gun every RND_SEC seconds and after every respawn. Online the room code says it (RND...), so everyone in the room plays by the same rules and the server needs no new mode
 const RND_ROOM = /^RND/, RND_GUNS = ['ak', ...LOOT];
 const rndOn = () => (mpOn() ? RND_ROOM.test(N.room) && N.mode !== 'bomb' : !!save.rnd);
-let rndBag = [], rndT = 0;
+const RND_SEC = 20; let rndBag = [], rndLeft = RND_SEC, rndShown = 0;
 function rndGun(not) { // a shuffled bag: every gun comes up once before any repeats
   if (!rndBag.length) { rndBag = RND_GUNS.slice(); for (let i = rndBag.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rndBag[i], rndBag[j]] = [rndBag[j], rndBag[i]]; } }
   const i = rndBag.findIndex((k) => k !== not); return i < 0 ? (rndBag = [], rndGun(not)) : rndBag.splice(i, 1)[0];
 }
 function rndGive(instant) {
-  clearTimeout(rndT); rndT = 0;
+  rndLeft = RND_SEC;
   const k = rndGun(P.hasPrim === false ? WEAPONS[1].id : WEAPONS[0].id), slot = GUNS[k].cls === 's' ? 1 : 0;
   if (slot === 0) { if (WEAPONS[1].id !== 'glock') equipGun('glock'); P.ammo[1] = GUNS.glock.mag; }
   equipGun(k); P.hasPrim = slot === 0; P.triggerUsed = true; setWeapon(slot, instant); feed(`Випадкова зброя: ${GUNS[k].name}`); updateAmmoHud();
 }
-function rndNext() { // after a kill: a moment later, so the shot that killed ends with the old gun; two kills at once give one gun
-  if (!rndOn() || rndT) return; const lv = L; rndT = setTimeout(() => { rndT = 0; if (L === lv && P.alive && !L.done && rndOn()) rndGive(); }, 350);
+function rndTick(dt) { // the gun lasts RND_SEC seconds, then the game hands over the next one; the last seconds are counted down over the ammo
+  const el = $('#rndHud'), on = rndOn() && P.alive && !L.done; if (!on) { if (!el.hidden) el.hidden = true; return; }
+  if (!mpOn() || N.phase === 'play') rndLeft -= dt; if (rndLeft <= 0) rndGive();
+  const t = Math.max(1, Math.ceil(rndLeft)); if (el.hidden || rndShown !== t) { rndShown = t; el.hidden = false; el.textContent = `Нова зброя за ${t} с`; el.classList.toggle('soon', t <= 3); }
 }
 const wCode = () => Math.max(0, GUN_CODES.indexOf(P.w === 2 ? 'knife' : WEAPONS[P.w].id));
 function lootMesh(key) {
@@ -3083,7 +3136,7 @@ function clearLevel() {
     scene.remove(levelGroup);
     levelGroup.traverse((o) => { if (o.isMesh || o.isInstancedMesh) { if (o.userData.ownGeo) o.geometry.dispose(); } });
   }
-  for (const k in TEX_MATS) TEX_MATS[k] = []; 
+  for (const k in TEX_MATS) TEX_MATS[k] = []; TEX_LINKS.length = 0; TEX_USED.clear(); // materials of the old map are gone
   levelGroup = new THREE.Group(); scene.add(levelGroup); solids.length = 0; if (L) { L.wins = []; L.panes = []; }
   for (const m of shards) m.visible = false;
   for (const s of sparks) s.visible = false; for (const d of decals) d.visible = false;
@@ -3922,6 +3975,7 @@ function buildLevel(idx) {
   setWeapon(0, true);
   renderer.shadowMap.needsUpdate = true;
   L.totalBots = L.bots.length;
+  SURF_U.sfRain.value = th.ceil ? .15 : 1; floorAO(W, H); texTrim(); hiNext();
 }
 function spawnBot(x, z, boss) {
   const d = L.def.diff, r = makeUnit(boss ? 'boss' : (L.bots.length % 3 === 2 ? 'enemy' : 'merc'));
@@ -4384,7 +4438,7 @@ function killBot(b, head) {
   b.dead = true; b.deadT = 0; b.state = 'dead'; L.kills++; if (!mpOn()) { L.money += 300; } if (head) L.heads++;
   b.r.dieHead = !!head; playAnim(b.r, 'Death', .1); deathFrom(b.r, P.pos.x, P.pos.z); if (b.r.gun && !b.r.human) b.r.gun.visible = false; SFX.kill();
   L.streak = L.time - (L.lastKillT || -9) < 4 ? (L.streak || 1) + 1 : 1; L.lastKillT = L.time; if (L.streak === 2) voice('multi_kill');
-  feedKill(PNAME(), 'q', WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || (P.w === 1 ? 'pistol' : 'rifle'), b.name || 'MGROUP Terrorist', 'n', head, true); rndNext();
+  feedKill(PNAME(), 'q', WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || (P.w === 1 ? 'pistol' : 'rifle'), b.name || 'MGROUP Terrorist', 'n', head, true);
   if (b.boss) toast('Kernel Panic знешкоджено', 1.8);
 }
 
@@ -5195,7 +5249,7 @@ function menu() {
   <section class="cmdR" aria-live="polite"><div class="cmdCard"><div class="cmdPlan"><img id="cmdImg" alt=""><em id="cmdStars"></em></div><div class="eyebrow" id="cmdEy"></div><h1 id="cmdName"></h1><p id="cmdBrief"></p><div class="cmdMeta" id="cmdMeta"></div>
     ${IS_TOUCH ? `<p class="small"><p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p></p>` : `<details class="cmdKeys"><summary>Керування</summary><div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип, </div><div><kbd>${keyLabel(KB.mine)}</kbd> міна, <kbd>${keyLabel(KB.trip)}</kbd> розтяжка</div><div><kbd>ПКМ</kbd> приціл, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div></details>`}</div>
   </section>
-  <aside class="cmdAct" aria-label="Дії"><button class="btn cmdGo" id="cmdGo">У бій</button><button class="cmdA" id="aQuick">Швидка гра онлайн<small>одразу в бій з іншими</small></button><button class="cmdA" id="aRnd">Випадкова зброя<small>онлайн, нова після кожного вбивства</small></button><button class="cmdA" id="aScene">Змінити сцену меню</button><button class="cmdA" id="aRules">Правила онлайн-бою</button></aside>
+  <aside class="cmdAct" aria-label="Дії"><button class="btn cmdGo" id="cmdGo">У бій</button><button class="cmdA" id="aQuick">Швидка гра онлайн<small>одразу в бій з іншими</small></button><button class="cmdA" id="aRnd">Випадкова зброя<small>онлайн, міняється кожні 20 секунд</small></button><button class="cmdA" id="aScene">Змінити сцену меню</button><button class="cmdA" id="aRules">Правила онлайн-бою</button></aside>
   <div class="cmdStrip">${lv}</div>
   <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Harri Snellman, FJH, Sean Thomas, Hitansh 3D, Ruslan Koschey, Alexandr Chub, Charlie Tinley, Leoskateman, balaganila, ollitei, ROH3D, Lexyc16, Daniel Zhabotinsky (Sketchfab, CC-BY 4.0). Фото меню: U.S. Army, U.S. Air Force, U.S. Marine Corps (суспільне надбання), U.S. Army Materiel Command (CC BY 2.0), Wikimedia Commons, KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>`);
   ov.classList.add('cmd');
@@ -5226,7 +5280,7 @@ function briefing(i) {
   const modeTxt = { elim: 'Зачистка', defuse: 'Знешкодження бомби', rescue: 'Порятунок', hold: 'Утримання точки', final: 'Фінал' }[l.mode];
   showOv(`<div class="eyebrow">Етап ${i + 1} з ${LEVELS.length} · ${modeTxt}</div><h2>${l.name}</h2><p>${l.brief}</p>
   <div class="stats"><div class="stat"><div class="lab">Завдання</div><div style="font-weight:700">${l.goal}</div></div><div class="stat"><div class="lab">Ворогів на старті</div><div class="val">${L.bots.length}${l.mode === 'hold' ? '+' : ''}</div></div>${l.timer ? `<div class="stat"><div class="lab">Таймер</div><div class="val">${fmt(l.timer)}</div></div>` : ''}<div class="stat"><div class="lab">Складність</div><div class="val">${'▮'.repeat(i + 1)}<span style="opacity:.25">${'▮'.repeat(LEVELS.length - i - 1)}</span></div></div></div>
-  <div class="row"><button class="btn" id="bGo">У бій</button><button class="btn ghost" id="bRnd" aria-pressed="${!!save.rnd}" title="Нова зброя на старті й після кожного вбивства">Випадкова зброя: ${save.rnd ? 'увімкнено' : 'вимкнено'}</button><button class="btn ghost" id="bMenu">Меню</button></div>`);
+  <div class="row"><button class="btn" id="bGo">У бій</button><button class="btn ghost" id="bRnd" aria-pressed="${!!save.rnd}" title="Зброя міняється сама кожні 20 секунд">Випадкова зброя: ${save.rnd ? 'увімкнено' : 'вимкнено'}</button><button class="btn ghost" id="bMenu">Меню</button></div>`);
   $('#bRnd').onclick = () => { save.rnd = !save.rnd; persist(); briefing(i); }; // rebuilt: no guns lie on the map in this mode
   $('#bGo').onclick = () => start();
   $('#bMenu').onclick = () => menu();
@@ -5339,7 +5393,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261222g'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261222h'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -5877,6 +5931,7 @@ function nbUpdate(dt) {
           const fx = Math.sin(b.aimF), fz = Math.cos(b.aimF), sx = fz * b.strafe, sz = -fx * b.strafe; if (walkAt(b.pos.x + sx * .6, b.pos.z + sz * .6)) b.cmd = { x: sx, z: sz, s: 1.8 }; else b.strafe = -b.strafe; }
       }
     } else if (!frozen) { if (b.lift) nbRide(b, dt, targets); else nbObjective(b, dt); }
+    if (rndOn() && !frozen && (b.rndT = (b.rndT || RND_SEC * (.6 + Math.random() * .4)) - dt) <= 0) { b.rndT = RND_SEC; b.wcode = nbRndCode(); b.hasSniper = b.wcode === NB_SNIPER; b.role = b.hasSniper ? 'sniper' : 'rifle'; b.burst = 0; }
     if (!b.tgt) b.aimF = null;
     if (frozen) b.cmd = { x: 0, z: 0, s: 0 };
     botBody(b, dt); b.speed = b.speedNow; b.crouchPrev = b.crouch; // the same fixed-step body as the player: acceleration, braking, walls, steps
@@ -5914,7 +5969,7 @@ function mpEnter(sp) {
   $('#objTitle').textContent = `${rndOn() ? 'Випадкова зброя' : isFfa() ? 'Кожен сам за себе' : N.mode === 'bomb' ? 'Підрив' : 'Командний бій'} · ${(MP_MAPS[N.map] || MP_MAPS.office).name} · кімната ${N.room}`;
   updateHpHud(); updateAmmoHud();
   if (N.mode === 'bomb') { feed('Підрив: раунди до 8 перемог. B: закупівля, E: закласти або знешкодити бомбу'); return; }
-  toast(rndOn() ? `Випадкова зброя: нова після кожного вбивства. Перемога за ${N.goal}` : isFfa() ? `Кожен сам за себе: перемагає той, хто першим набере ${N.goal}` : `Ти в команді ${TEAM_NAME[N.team]}`, 2.6);
+  toast(rndOn() ? `Випадкова зброя: міняється кожні 20 секунд. Перемога за ${N.goal}` : isFfa() ? `Кожен сам за себе: перемагає той, хто першим набере ${N.goal}` : `Ти в команді ${TEAM_NAME[N.team]}`, 2.6);
   feed(`Кімната ${N.room}. Tab: таблиця рахунку`);
 }
 function mpMsg(m) {
@@ -5960,10 +6015,9 @@ function mpMsg(m) {
       { const kp2 = N.players.get(m.by), vp2 = N.players.get(m.id), tq = (p, mine) => (mine ? N.team : p && p.team) === 'n' ? 'n' : 'q';
         const gk = m.by === N.id ? (WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || 'rifle') : m.by === 0 ? 'frag' : kp2 && kp2.w != null ? GUN_ICON[GUN_CODES[kp2.w]] || 'rifle' : 'rifle';
         feedKill(m.by === N.id ? PNAME() : kn, tq(kp2, m.by === N.id), gk, m.id === N.id ? PNAME() : vn, tq(vp2, m.id === N.id), m.head, m.by === N.id || m.id === N.id); }
-      if (m.by === N.id) { N.k = m.k; L.kills++; if (!bombOn()) L.money += 300; if (m.head) L.heads++; SFX.kill(); N.streak = L.time - (N.lastKillT || -9) < 4 ? (N.streak || 1) + 1 : 1; N.lastKillT = L.time; if (N.streak === 2) voice('multi_kill'); if (m.id !== N.id) rndNext(); }
+      if (m.by === N.id) { N.k = m.k; L.kills++; if (!bombOn()) L.money += 300; if (m.head) L.heads++; SFX.kill(); N.streak = L.time - (N.lastKillT || -9) < 4 ? (N.streak || 1) + 1 : 1; N.lastKillT = L.time; if (N.streak === 2) voice('multi_kill'); }
       if (m.id === N.id) { N.d = m.d; P.alive = false; P.hp = 0; input.fire = false; N.armor = 0; N.helmet = false; N.kit = false; P.hasPrim = false; if (BUY.open) buyToggle(false); updateHpHud(); toast(bombOn() ? `${m.by === 0 ? 'Тебе накрило вибухом' : 'Тебе знешкодив ' + kn}. Чекай наступного раунду` : `Тебе знешкодив ${kn}. Відродження через 3 с`, 2.6); }
       else if (rp) { rp.alive = false; rp.d = m.d; rp.deadT = L.time; rp.deathP = rp.pos.clone(); playAnim(rp.unit, 'Death', .1); const kp = m.by === N.id ? P.pos : killer && killer.pos; if (rp.unit.o) deathFrom(rp.unit, kp ? kp.x : null, kp ? kp.z : null); }
-      if (rndOn() && isHost() && m.by !== m.id) { const kb = NB.get(m.by); if (kb && kb.alive) { kb.wcode = nbRndCode(); kb.hasSniper = kb.wcode === NB_SNIPER; kb.role = kb.hasSniper ? 'sniper' : 'rifle'; kb.burst = 0; } }
       if (isHost() && (NB.get(m.id) || NB.get(m.by))) nbLearn(m);
       { const nb = NB.get(m.id); if (nb) { nb.alive = false; nb.act = ''; } }
       break;
@@ -6140,7 +6194,7 @@ function mpScreen(room) {
   <div class="status" id="mpStatus" role="status" aria-live="polite"></div>
   <div class="lbFoot"><button class="btn ghost" id="bBack">Назад</button><button class="btn ghost" id="bRules">Правила</button><button class="btn ghost" id="bNew">Нова кімната для друзів</button><button class="btn lbGo" id="bQuick">${room ? 'Увійти в ' + esc(room) : 'Грати'}</button></div>`);
   ov.classList.add('wide');
-  const TIP = { team: '<b class="tq">MGROUP SWAT</b> проти <b class="tn">MGROUP Terrorist</b>. Перемагає команда, що першою набере 50 знешкоджень; бій до 15 хвилин, відродження через 3 с.', ffa: 'Усі проти всіх. Перемагає той, хто першим набере 30 знешкоджень; бій до 15 хвилин, відродження через 3 с.', rnd: 'Усі проти всіх, а зброю обирає гра: нова на старті, після кожного вбивства й після кожного відродження. На карті зброї немає. Перемагає той, хто першим набере 30 знешкоджень.', bomb: 'Раунди без відродження й закупівля (клавіша B). <b class="tn">MGROUP Terrorist</b> закладають бомбу на A або B, <b class="tq">MGROUP SWAT</b> захищають; після 7 раундів зміна сторін, до 8 перемог.' };
+  const TIP = { team: '<b class="tq">MGROUP SWAT</b> проти <b class="tn">MGROUP Terrorist</b>. Перемагає команда, що першою набере 50 знешкоджень; бій до 15 хвилин, відродження через 3 с.', ffa: 'Усі проти всіх. Перемагає той, хто першим набере 30 знешкоджень; бій до 15 хвилин, відродження через 3 с.', rnd: 'Усі проти всіх, а зброю обирає гра: вона міняється кожні 20 секунд і після кожного відродження. На карті зброї немає. Перемагає той, хто першим набере 30 знешкоджень.', bomb: 'Раунди без відродження й закупівля (клавіша B). <b class="tn">MGROUP Terrorist</b> закладають бомбу на A або B, <b class="tq">MGROUP SWAT</b> захищають; після 7 раундів зміна сторін, до 8 перемог.' };
   $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpMap').value = MP_MAPS[save.map] ? save.map : 'office'; const selMap = () => ovBox.querySelectorAll('.mc').forEach((b) => b.classList.toggle('sel', b.dataset.k === $('#mpMap').value)); ovBox.querySelectorAll('.mc').forEach((b) => { b.onclick = () => { $('#mpMap').value = b.dataset.k; selMap(); if (room) { room = ''; $('#mpRoom').value = ''; $('#bQuick').textContent = 'Грати'; } /* another map means another room, not the one from the link */ }; }); selMap(); { const sc = ovBox.querySelector('.mc.sel'); if (sc) setTimeout(() => sc.scrollIntoView({ block: 'nearest', inline: 'center' }), 50); } $('#mpBots').value = String(save.bots || 0); $('#mpLoot').value = save.loot === false ? '0' : '1';
   const syncMode = () => { const m = $('#mpMode').value; $('#mpTeam').disabled = m === 'ffa' || m === 'rnd'; $('#mpLoot').disabled = m === 'rnd'; $('#modeTip').innerHTML = TIP[m] + ' Карту, режим і ботів задає той, хто відкриває кімнату.'; ovBox.querySelectorAll('.modeTabs button').forEach((b) => { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-selected', b.dataset.m === m); }); }; $('#mpMode').onchange = syncMode; ovBox.querySelectorAll('.modeTabs button').forEach((b) => { b.onclick = () => { $('#mpMode').value = b.dataset.m; syncMode(); }; }); syncMode();
   const read = () => { N.name = ($('#mpName').value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || nm; N.want = $('#mpTeam').value; N.wantRnd = $('#mpMode').value === 'rnd'; N.wantMode = N.wantRnd ? 'ffa' : ['ffa', 'bomb'].includes($('#mpMode').value) ? $('#mpMode').value : 'team'; N.wantMap = MP_MAPS[$('#mpMap').value] ? $('#mpMap').value : 'office'; save.map = N.wantMap; N.wantBots = clamp(+$('#mpBots').value || 0, 0, 9); save.bots = N.wantBots; save.mode = N.wantRnd ? 'rnd' : N.wantMode; save.loot = $('#mpLoot').value === '1'; save.nick = N.name; save.team = N.want; persist(); audio(); };
@@ -6178,7 +6232,7 @@ function frame(now) {
       L.time += dt;
       updatePlayer(dt);
       for (let i = 0; i < L.bots.length; i++) updateBot(L.bots[i], dt);
-      updateHostage(dt); updateObjective(dt); updatePickups(dt); updateNades(dt); updateFx(dt); updateZoom(dt);
+      updateHostage(dt); updateObjective(dt); updatePickups(dt); updateNades(dt); updateFx(dt); updateZoom(dt); rndTick(dt);
       if (state !== 'play') break;
     }
     updateHud(real);
