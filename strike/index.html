@@ -3970,7 +3970,7 @@ function fireWeapon() {
   for (const b of L.bots) if (!b.dead && b.pos.distanceTo(P.pos) < 17) { if (b.state === 'patrol') { b.state = 'hunt'; b.react = L.def.diff.react; } b.lastSeen.copy(P.pos); b.lastSeenT = L.time; }
   if (hitsB.size || hitsR.size) L.hits++;
   hitsB.forEach((e, b) => { if (b.dead) return; if (w.near && b.hv) { const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, dd = Math.hypot(dx, dz) || 1, k = clamp(e.d / 25, 0, 5) * clamp(1.4 - dd / w.range, 0, 1); b.hv.x += dx / dd * k; b.hv.z += dz / dd * k; } damageBot(b, e.d, e.head); }); // a close blast shoves the body back
-  hitsR.forEach((e, rp) => { hitMarker(e.head); e.head ? SFX.head() : SFX.hit(); mpSend({ t: 'h', to: rp.id, dmg: Math.min(110, Math.round(e.d)), head: e.head, w: wCode() }); });
+  hitsR.forEach((e, rp) => { hitMarker(e.head); e.head ? SFX.head() : SFX.hit(); mpSend({ t: 'h', to: rp.id, dmg: Math.min(WEAPONS[P.w].near ? 240 : 110, Math.round(e.d)), head: e.head, w: wCode() }); });
 }
 const UPV = new V3(0, 1, 0), meleeD = new V3();
 function meleeAttack(w, stab) { // slash (LMB, alternating sides) or heavy stab (RMB: slower, shorter, harder)
@@ -5272,7 +5272,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261222c'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261222d'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };

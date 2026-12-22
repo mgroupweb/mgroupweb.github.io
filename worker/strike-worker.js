@@ -36,6 +36,7 @@ const PRICE = { makarov: 400, ak74: 2500, minigun: 6400, revolver: 600, smg2: 10
 const KILL_CASH = (w) => w === 2 ? 1500 : w >= 3 && w <= 7 ? 900 : w === 8 ? 100 : w >= 9 && w <= 11 ? 600 : 300; // codes = client GUN_CODES: 2 knife, 3-7 shotguns, 8 sniper, 9-11 SMGs, 13+ grenades
 
 const json = (o) => JSON.stringify(o);
+const BUCKSHOT = new Set([3, 4, 5, 6, 7]); // shotgun codes, keep in sync with GUN_CODES in the client
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null);
 const r2 = (v) => Math.round(v * 100) / 100;
 function cleanName(s) {
@@ -214,7 +215,7 @@ export class Room {
       if (this.mode === 'bomb' && this.r && (this.r.phase === 'buy' || this.r.phase === 'over')) return;
       if (now - p.hitWin > 1000) { p.hitWin = now; p.hits = 0; }
       if (++p.hits > 12) return; // faster than any weapon fires
-      const tgt = this.players.get(m.to); let dmg = num(m.dmg, 0, 110);
+      const tgt = this.players.get(m.to); let dmg = num(m.dmg, 0, BUCKSHOT.has(m.w) ? 240 : 110); // a shotgun at arm's length beats armour
       if (!tgt || !tgt.alive || !this.foes(tgt, p) || !dmg) return;
       if (tgt.safeUntil && now < tgt.safeUntil) return; // just spawned
       if (tgt.god) return; // admin immortality (easter egg in the client)
