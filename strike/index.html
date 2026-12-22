@@ -1297,7 +1297,7 @@ const camera = new THREE.PerspectiveCamera(74, 1, 0.05, 220);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 // graphics: 'high' = post (bloom, grade, vignette, MSAA target); 'normal' = direct render. Both get tone mapping, env reflections, normal/roughness maps
-const GFX = { mode: null, composer: null, bloom: null, slowT: 0 };
+const GFX = { auto: 1, mode: null, composer: null, bloom: null, slowT: 0 };
 function gfxPost() {
   if (GFX.composer) return GFX.composer;
   const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio(), gl2 = renderer.capabilities.isWebGL2;
@@ -1339,9 +1339,9 @@ function drawFrame() {
   const bg = scene.background; scene.background = null; renderer.autoClear = false; renderer.clearDepth(); camera.layers.set(VM_LAYER); renderer.render(scene, camera); camera.layers.set(0); renderer.autoClear = true; scene.background = bg;
 }
 function gfxWatch(dt, fps) { // drop to normal quality if the machine can't keep up
-  if (GFX.mode !== 'high' || state !== 'play') return;
-  if (document.hidden || !L || L.time < 6) return;
+  if (state !== 'play' || document.hidden || !L || L.time < 6) return;
   GFX.slowT = fps < 30 ? GFX.slowT + dt : Math.max(0, GFX.slowT - dt * 2);
+  if (GFX.mode !== 'high') { if (GFX.slowT > 5 && GFX.auto > .55) { GFX.auto *= .8; GFX.slowT = 0; applyRender(); } return; } // still slow: draw fewer pixels
   if (GFX.slowT > 8) { setGfx('normal'); save.gfx = 'normal'; persist(); if (typeof toast === 'function') toast('Графіку знижено до звичайної для плавності', 2.5); const el = $('#gfx'); if (el) el.value = 'normal'; }
 }
 { const pm = new THREE.PMREMGenerator(renderer), room = new THREE.RoomEnvironment(); // dimmed studio room: soft reflections, not extra light
@@ -1355,7 +1355,7 @@ function resize() {
 }
 function applyRender() {
   renderer.toneMappingExposure = save.bright;
-  const pr = Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.25 : 1.5) * save.rscale / 100;
+  const pr = Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.25 : 1.5) * save.rscale / 100 * GFX.auto;
   if (Math.abs(renderer.getPixelRatio() - pr) > .001) { renderer.setPixelRatio(pr); if (GFX.composer) GFX.composer.setPixelRatio(pr); resize(); }
 }
 addEventListener('resize', resize); resize(); setGfx(save.gfx || (IS_TOUCH ? 'normal' : 'high')); applyRender();
@@ -1788,7 +1788,7 @@ const penMul = (tr, x) => { let m = 1; for (const q of tr.pens) if (q.t < x) m =
 // returns {t, box|null, normal-ish}
 function rayWorld(o, d, maxT, glass) {
   let best = maxT, hit = null;
-  for (let i = 0; i < solids.length; i++) { if (solids[i].glass && !glass) continue; const t = rayBox(o, d, solids[i], best); if (t > 0 && t < best) { best = t; hit = solids[i]; } }
+  for (let i = 0; i < solids.length; i++) { if (solids[i].bars || solids[i].glass && !glass) continue; const t = rayBox(o, d, solids[i], best); if (t > 0 && t < best) { best = t; hit = solids[i]; } }
   if (d.y < 0) { const t = -o.y / d.y; if (t < best && (!L || Math.abs(o.x + d.x * t) <= L.W / 2 && Math.abs(o.z + d.z * t) <= L.H / 2)) { best = t; hit = 'floor'; } } // no floor outside the map (roof edge)
   if (L && L.theme.ceil && d.y > 0) { const t = (L.theme.wallH - o.y) / d.y; if (t < best) { best = t; hit = 'ceil'; } }
   return { t: best, hit };
@@ -1820,7 +1820,7 @@ function jump() {
 const losDir = new V3();
 function hasLOS(a, b) {
   losDir.subVectors(b, a); const len = losDir.length(); if (len < .01) return true; losDir.multiplyScalar(1 / len);
-  for (let i = 0; i < solids.length; i++) { if (solids[i].glass) continue; const t = rayBox(a, losDir, solids[i], len); if (t > 0 && t < len - .05) return false; }
+  for (let i = 0; i < solids.length; i++) { if (solids[i].glass || solids[i].bars) continue; const t = rayBox(a, losDir, solids[i], len); if (t > 0 && t < len - .05) return false; }
   if (L && L.smokes) for (const s of L.smokes) { // a smoke cloud blocks the view through it
     if (s.R < .8) continue; const t = clamp((s.pos.x - a.x) * losDir.x + (s.pos.y + 1.2 - a.y) * losDir.y + (s.pos.z - a.z) * losDir.z, 0, len);
     const cx = a.x + losDir.x * t - s.pos.x, cy = a.y + losDir.y * t, cz = a.z + losDir.z * t - s.pos.z; if (cx * cx + cz * cz < s.R * s.R && cy < s.pos.y + 3 && cy > s.pos.y - 1.5) return false;
@@ -2778,7 +2778,8 @@ function desertBuild(map, W, H, mergeBoxes, addSolid, th) {
   const pv = rects(map, ','); if (pv.length) { const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(pv.map((q) => plane(q, .012))), surfMat(th.pave, 0xf3e4c8, null, { polygonOffset: true, polygonOffsetFactor: -1 })); m.receiveShadow = true; m.userData.ownGeo = true; levelGroup.add(m); }
   const tn = rects(map, '='); // covered passage: a slab over it and a warm lamp inside
   mergeBoxes(tn.map((q) => ({ minx: q.c - W / 2 - .1, maxx: q.c + q.w - W / 2 + .1, minz: q.r - H / 2, maxz: q.r + q.h - H / 2, y0: 3, h: th.wallH })), surfMat(th.wall, 0xd8c4a4, null), TEX_M[th.wall] || 3);
-  tn.forEach((q) => { for (let k = 0; k < q.h; k += 4) { const pl = new THREE.PointLight(0xffc47a, .9, 9, 2); pl.position.set(wx(q.c) - .5 + q.w / 2, 2.6, wz(q.r + k) + 1); levelGroup.add(pl); const bulb = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe0a8, toneMapped: false })); bulb.position.copy(pl.position).y += .25; bulb.userData.ownGeo = true; levelGroup.add(bulb); } });
+  { let r0 = 99, r1 = 0, sx = 0, n = 0; map.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === '=') { r0 = Math.min(r0, r); r1 = Math.max(r1, r); sx += wx(c); n++; } })); // two lamps are enough for the whole passage
+    for (const k of n ? [.22, .78] : []) { const pl = new THREE.PointLight(0xffc47a, 1.1, 11, 2); pl.position.set(sx / n, 2.6, wz(r0) + (r1 - r0) * k); levelGroup.add(pl); const bulb = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe0a8, toneMapped: false })); bulb.position.copy(pl.position).y += .25; bulb.userData.ownGeo = true; levelGroup.add(bulb); } }
   const lin = (h) => new THREE.Color(h).convertSRGBToLinear(); // flat paints: written as seen on screen
   // doors, windows and awnings on wall faces that look onto a street
   const doors = [], frames = [], wood = [], wins = [], iron = [], aw = [[], [], []], shut = [[], [], []];
@@ -2814,7 +2815,7 @@ function desertBuild(map, W, H, mergeBoxes, addSolid, th) {
       const B = at(X(0), Z(2), -q.dir, 0); for (const k of [-1, 1]) { B(wood, k * .95, D.door / 2, .02, .1, D.door, .16); for (let p = 0; p < 4; p++) B(doors, k * (1.14 + p * .2), 1.15, .05, .188, 2.3, .05); for (const y of [.4, 1.85]) B(iron, k * 1.44, y, .085, .8, .06, .015); }
       B(wood, 0, D.door - .04, .04, 2.3, .16, .22); B(iron, 0, 2.95, .12, .05, .05, .24);
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(.16, .24, .16), new THREE.MeshBasicMaterial({ color: 0xffdc9a, toneMapped: false })); lamp.position.set(X(0) - q.dir * .24, 2.8, Z(2)); lamp.userData.ownGeo = true; levelGroup.add(lamp);
-      const pl = new THREE.PointLight(0xffd9a0, .45, 8, 2); pl.position.set(X(4), 5.5, Z(3)); levelGroup.add(pl); const bulb = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe0a8, toneMapped: false })); bulb.position.set(X(4), 5.75, Z(3)); bulb.userData.ownGeo = true; levelGroup.add(bulb);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe0a8, toneMapped: false })); bulb.position.set(X(4), 5.75, Z(3)); bulb.userData.ownGeo = true; levelGroup.add(bulb);
       const rug = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.3), new THREE.MeshStandardMaterial({ color: lin(0x7a2e22), roughness: 1, map: canvasTex(256, 112, (g, a, b) => { g.fillStyle = '#fff'; g.fillRect(0, 0, a, b); g.strokeStyle = '#e2b24a'; g.lineWidth = 6; g.strokeRect(9, 9, a - 18, b - 18); g.fillStyle = '#4d5f8a'; for (let k = 0; k < 5; k++) { const cx = 38 + k * 45; g.beginPath(); g.moveTo(cx, 28); g.lineTo(cx + 18, b / 2); g.lineTo(cx, b - 28); g.lineTo(cx - 18, b / 2); g.fill(); } }) })); rug.rotation.x = -Math.PI / 2; rug.position.set(X(3.6), F + .012, Z(4)); rug.receiveShadow = true; rug.userData.ownGeo = true; levelGroup.add(rug);
     }
     rects(map, 'w').forEach((q) => { const b = { minx: q.c - W / 2, maxx: q.c + q.w - W / 2, minz: q.r - H / 2, maxz: q.r + q.h - H / 2 }; for (const o of [{ h: D.sill, mat: 'sill' }, { y0: D.top, h: D.wall, mat: 'wall' }]) { const n = Object.assign({}, b, o); solids.push(n); shell.push(n); }
@@ -2882,16 +2883,29 @@ function yardBuild(map, W, H, mergeBoxes, addSolid, th) {
   for (let i = 0; i < n; i++) mergeBoxes([{ minx: dk.minx + i * len + .04, maxx: dk.minx + (i + 1) * len - .04, minz: dk.minz + .02, maxz: dk.maxz - .02, h: F - .1 }], surfMat('corrugated_iron_03', cols[i], null, { metalness: .4 }), 1.2);
   mergeBoxes([{ minx: dk.minx, maxx: dk.maxx, minz: dk.minz, maxz: dk.maxz + .05, y0: F - .1, h: F }], new THREE.MeshStandardMaterial({ map: TEX.metal_plate, color: 0x5a6068, roughness: .5, metalness: .6 }), 1);
   // stairs: two steps per cell, posts on both sides
-  for (const st of YARD.stairs) { const b = R4(st), nk = (st[2] - st[0] + 1) * 2;
+  const stone = [], cope = [], bars = (x0, x1, z0, z1, h) => solid({ minx: x0, maxx: x1, minz: z0, maxz: z1 }, { h, mat: 'thin', floor: true, bars: true }); // a railing stops a body, not a bullet or a look
+  for (const st of YARD.stairs) { const b = R4(st), nk = (st[2] - st[0] + 1) * 2, roofway = st === YARD.stairs[0];
+    if (roofway) { // the way to the roof is part of the building: stone steps between the hall wall and a plastered parapet with a coping, a handrail on the wall
+      const z0 = b.minz - .2, z1 = b.minz, up = .9, len = b.maxx - b.minx, top = HOUSE.rise * nk;
+      for (let k = 0; k < nk; k++) { const x0 = b.minx + k * .5, h = HOUSE.rise * (k + 1); stone.push(solid({ minx: x0, maxx: x0 + .5, minz: b.minz, maxz: b.maxz }, { h, mat: 'concrete', floor: true })); cope.push({ minx: x0 - .03, maxx: x0 + .05, minz: z1, maxz: b.maxz, y0: h - .05, h: h + .006 }); solid({ minx: x0, maxx: x0 + .5, minz: z0, maxz: z1 }, { h: h + up, mat: 'wall' }); }
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(len, 0); sh.lineTo(len, top + up); sh.lineTo(0, HOUSE.rise + up); const g = new THREE.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: false }); { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2.5, uv.getY(i) / 2.5); } g.translate(b.minx, 0, z0);
+      const wall = new THREE.Mesh(g, surfMat('plastered_wall', 0xc9c2b4, null)); wall.castShadow = wall.receiveShadow = true; wall.userData.ownGeo = true; levelGroup.add(wall);
+      const rise = top - HOUSE.rise, a = Math.atan2(rise, len), bar = (w, h, z, y) => { const q = new THREE.BoxGeometry(Math.hypot(len, rise), h, w); q.rotateZ(a); q.translate(b.minx + len / 2, HOUSE.rise + rise / 2 + y, z); return q; };
+      const cap = new THREE.Mesh(bar(.3, .09, (z0 + z1) / 2, up + .04), surfMat('concrete_floor_worn_001', 0xffffff, null)); cap.castShadow = true; cap.userData.ownGeo = true; levelGroup.add(cap);
+      railBars.push(bar(.05, .05, b.maxz - .1, .95)); for (let k = 1; k < nk; k += 3) gBox(rails, b.minx + k * .5 + .2, b.minx + k * .5 + .26, HOUSE.rise * (k + 1) + .84, HOUSE.rise * (k + 1) + .9, b.maxz - .1, b.maxz);
+      stone.push(solid({ minx: b.minx - .34, maxx: b.minx, minz: z0 - .07, maxz: z1 + .07 }, { h: 1.3, mat: 'wall' })); cope.push({ minx: b.minx - .4, maxx: b.minx + .04, minz: z0 - .13, maxz: z1 + .13, y0: 1.3, h: 1.4 }); // newel post
+      continue; }
     for (let k = 0; k < nk; k++) { const x0 = b.minx + k * .5; steps.push(solid({ minx: x0, maxx: x0 + .5, minz: b.minz, maxz: b.maxz }, { h: HOUSE.rise * (k + 1), mat: 'metal', floor: true })); }
+    for (let k = 0; k < nk; k++) for (const z of [b.minz, b.maxz - .06]) bars(b.minx + k * .5, b.minx + k * .5 + .5, z, z + .06, HOUSE.rise * (k + 1) + .94);
     const run = b.maxx - b.minx, rise = HOUSE.rise * nk, ang = Math.atan2(rise, run);
     for (const z of [b.minz + .03, b.maxz - .03]) { for (let k = 0; k < nk; k += 3) gBox(rails, b.minx + k * .5 + .22, b.minx + k * .5 + .28, HOUSE.rise * (k + 1), HOUSE.rise * (k + 1) + .94, z - .025, z + .025);
       const g = new THREE.BoxGeometry(Math.hypot(run, rise), .05, .05); g.rotateZ(ang); g.translate(b.minx + run / 2, HOUSE.rise + rise / 2 + .9, z); railBars.push(g); } }
-  mergeBoxes(steps, surfMat('concrete_wall_006', 0x9a9a96, null), 2);
+  mergeBoxes(steps, surfMat('concrete_wall_006', 0x9a9a96, null), 2); mergeBoxes(stone, surfMat('concrete_floor_worn_001', 0xe6e2d8, null), 3); mergeBoxes(cope, surfMat('concrete_floor_worn_001', 0xffffff, null), 3);
   // rails along the open edges of the catwalk and the annex roof
+  bars(dk.minx, dk.maxx, dk.maxz - .06, dk.maxz, F + .96);
   for (const y of [F + .45, F + .9]) gBox(rails, dk.minx, dk.maxx, y, y + .06, dk.maxz - .04, dk.maxz + .02);
   for (let x = dk.minx + .8; x < dk.maxx; x += 1.6) gBox(rails, x - .03, x + .03, F, F + .96, dk.maxz - .04, dk.maxz + .02);
-  for (const [x0, x1, z0, z1] of [[an.minx, an.maxx, an.minz, an.minz + .06], [an.maxx - .06, an.maxx, an.minz, an.maxz], [an.minx, an.minx + .06, an.minz, an.minz + 1]]) for (const y of [F + .45, F + .9]) gBox(rails, x0, x1, y, y + .06, z0, z1);
+  for (const [x0, x1, z0, z1] of [[an.minx, an.maxx, an.minz, an.minz + .06], [an.maxx - .06, an.maxx, an.minz, an.maxz], [an.minx, an.minx + .06, an.minz, an.minz + 1]]) { bars(x0, x1, z0, z1, F + .96); for (const y of [F + .45, F + .9]) gBox(rails, x0, x1, y, y + .06, z0, z1); }
   const railMat = detMat('paint', 0xe0b030, { roughness: .45, metalness: .5 }); mergeBoxes(rails, railMat, 1);
   if (railBars.length) { const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(railBars), railMat); m.userData.ownGeo = true; levelGroup.add(m); railBars.forEach((g) => g.dispose()); railBars.length = 0; }
   // vent opening: a dark steel frame in the wall
@@ -2899,7 +2913,8 @@ function yardBuild(map, W, H, mergeBoxes, addSolid, th) {
   for (const q of [[vt.minx - .1, vt.maxx + .1, F - .02, F + .1], [vt.minx - .1, vt.maxx + .1, 4.82, 4.95], [vt.minx - .1, vt.minx + .02, F, 4.95], [vt.maxx - .02, vt.maxx + .1, F, 4.95]]) gBox(frames, q[0], q[1], q[2], q[3], vt.minz - .05, vt.maxz + .05);
   mergeBoxes(frames, detMat('paint', 0x3a3f46, { roughness: .5, metalness: .6 }), 1); mergeBoxes(dark, new THREE.MeshStandardMaterial({ color: 0x24303c, roughness: .2, metalness: .4 }), 1);
   // hall lights: lamps under the roof and a few real lights
-  const lamps = []; for (const x of [12.5, 20.5, 28.5]) for (const z of [12.5, 19.5]) { const px = x - W / 2, pz = z - H / 2; gBox(lamps, px - .6, px + .6, TOP - .12, TOP - .04, pz - .15, pz + .15); const pl = new THREE.PointLight(0xfff1dc, 1.25, 17, 2); pl.position.set(px, TOP - .5, pz); levelGroup.add(pl); }
+  const lamps = []; for (const x of [12.5, 20.5, 28.5]) for (const z of [12.5, 19.5]) { const px = x - W / 2, pz = z - H / 2; gBox(lamps, px - .6, px + .6, TOP - .12, TOP - .04, pz - .15, pz + .15); }
+  for (const x of [12.5, 20.5, 28.5]) { const pl = new THREE.PointLight(0xfff1dc, 1.9, 20, 2); pl.position.set(x - W / 2, TOP - .5, 16 - H / 2); levelGroup.add(pl); }
   mergeBoxes(lamps, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff4e0).multiplyScalar(1.8), toneMapped: false }), 1);
 }
 
@@ -3015,11 +3030,23 @@ function clearLevel() {
 }
 // prepared instanced models: normalized so that bbox fits a unit cube footprint (min y = 0)
 const PREP = {};
+function liteGeo(geo, n) { // fewer triangles for a prop drawn hundreds of times: vertices of one texture island that share a cell of an n x n x n grid become one
+  if (!geo.index) return geo; const ix = geo.index, pos = geo.attributes.position, N = pos.count, root = new Int32Array(N); for (let i = 0; i < N; i++) root[i] = i;
+  const find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+  for (let i = 0; i < ix.count; i += 3) { const a = find(ix.getX(i)); root[find(ix.getX(i + 1))] = a; root[find(ix.getX(i + 2))] = a; }
+  geo.computeBoundingBox(); const b = geo.boundingBox, s = b.getSize(new V3()), cells = new Map(), q = (v, lo, d) => Math.round((v - lo) / (d || 1) * n), rep = new Int32Array(N);
+  const at = (i) => [q(pos.getX(i), b.min.x, s.x), q(pos.getY(i), b.min.y, s.y), q(pos.getZ(i), b.min.z, s.z)];
+  const off = (i, c) => Math.abs((pos.getX(i) - b.min.x) / (s.x || 1) * n - c[0]) + Math.abs((pos.getY(i) - b.min.y) / (s.y || 1) * n - c[1]) + Math.abs((pos.getZ(i) - b.min.z) / (s.z || 1) * n - c[2]);
+  const keys = new Array(N); for (let i = 0; i < N; i++) { const c = at(i), k = keys[i] = find(i) + '_' + c.join('_'), d = off(i, c), was = cells.get(k); if (!was || d < was[1]) cells.set(k, [i, d]); }
+  for (let i = 0; i < N; i++) rep[i] = cells.get(keys[i])[0];
+  const out = [], seen = new Set(); for (let i = 0; i < ix.count; i += 3) { const a = rep[ix.getX(i)], c = rep[ix.getX(i + 1)], d = rep[ix.getX(i + 2)]; if (a === c || c === d || a === d) continue; const k = [a, c, d].sort((x, y) => x - y).join(); if (seen.has(k)) continue; seen.add(k); out.push(a, c, d); }
+  const g = geo.clone(); g.setIndex(out); return g;
+}
 function prepModel(key) {
   if (PREP[key]) return PREP[key];
   const root = MODELS[key].scene; root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root), size = box.getSize(new V3()), parts = [];
-  root.traverse((o) => { if (o.isMesh) { o.material.side = THREE.FrontSide; parts.push({ geo: o.geometry, mat: o.material, local: o.matrixWorld.clone(), name: o.name }); } });
+  root.traverse((o) => { if (o.isMesh) { o.material.side = THREE.FrontSide; parts.push({ geo: key === 'carton' ? liteGeo(o.geometry, 16) : o.geometry, mat: o.material, local: o.matrixWorld.clone(), name: o.name }); } });
   const norm = new THREE.Matrix4().makeScale(1 / size.x, 1 / size.y, 1 / size.z).multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
   return (PREP[key] = { parts, norm, size });
 }
@@ -4699,6 +4726,7 @@ function updatePlayer(dt) {
   if (P.fly && P.alive) { const up = (keys[KB.jump] ? 1 : 0) - (keys[KB.crouch] || keys.ControlLeft || keys.ControlRight ? 1 : 0); P.vy += (up * (walk ? 3 : 7) - P.vy) * Math.min(1, dt * 8); P.crouch = false; P.landSlow = 0; } else P.vy -= GRAVITY * dt;
   P.pos.y += P.vy * dt; if (P.fly) P.pos.y = Math.min(P.pos.y, L.theme.ceil ? L.theme.wallH : L.theme.wallH + 6);
   const gH = groundUnder(P.pos.x, P.pos.z, .3, prevY + tuck);
+  if (P.onGround && P.alive && !P.fly && P.vy <= 0 && P.pos.y > gH && prevY - gH < .32) P.pos.y = gH; // walking down a step keeps the feet on it: no fall, no landing that slows you
   if (L.tramp && trampStep(dt)) { /* thrown up */ } else if (P.pos.y <= gH) { if (!P.onGround && P.vy < -3 && !P.fly) { P.land = Math.min(1, -P.vy / 9); P.landSlow = Math.max(P.landSlow || 0, clamp((-P.vy - 3) / 12, .1, .45)); SFX.land(); } P.pos.y = gH; P.vy = 0; P.onGround = true; } else P.onGround = false;
   if (L.hf && P.alive) for (const b of solids) { // the head stops under a roof and under the top of a window
     if (!b.y0 || b.glass || P.pos.x < b.minx - .34 || P.pos.x > b.maxx + .34 || P.pos.z < b.minz - .34 || P.pos.z > b.maxz + .34 || !overhead(b, prevY + tuck)) continue;
@@ -5216,7 +5244,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261222a'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261222b'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -6040,10 +6068,11 @@ let last = performance.now(), fpsAvg = 60;
 function renderOnce() { if (L) { camera.position.set(P.pos.x, P.pos.y + P.eye, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0); } drawFrame(); }
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = Math.min(.05, (now - last) / 1000); last = now;
-  fpsAvg += ((dt > 0 ? 1 / dt : 60) - fpsAvg) * .05;
+  const real = Math.min(.3, (now - last) / 1000); last = now; // a slow frame is played as several short steps, so walking speed does not depend on the frame rate
+  fpsAvg += ((real > 0 ? 1 / real : 60) - fpsAvg) * .05;
+  const parts = Math.max(1, Math.ceil(real / .05 - 1e-6)), dt = real / parts;
   if (state === 'play' && L) {
-    const steps = TS; for (let s = 0; s < steps; s++) {
+    const steps = TS * parts; for (let s = 0; s < steps; s++) {
       if (AUTOTEST && L.def.mode !== 'mp') autopilot(dt);
       L.time += dt;
       updatePlayer(dt);
@@ -6051,10 +6080,10 @@ function frame(now) {
       updateHostage(dt); updateObjective(dt); updatePickups(dt); updateNades(dt); updateFx(dt); updateZoom(dt);
       if (state !== 'play') break;
     }
-    updateHud(dt);
+    updateHud(real);
   }
-  if (N.ws && mpOn()) { mpUpdate(dt); if (state !== 'play') { L.time += dt; updateFx(dt); updateHud(dt); } }
-  if (L && state !== 'loading') { drawFrame(); gfxWatch(dt, fpsAvg); if (BOTDBG) botDebugDraw(); }
+  for (let s = 0; s < parts && N.ws && mpOn(); s++) { mpUpdate(dt); if (state !== 'play') { L.time += dt; updateFx(dt); updateHud(dt); } }
+  if (L && state !== 'loading') { drawFrame(); gfxWatch(real, fpsAvg); if (BOTDBG) botDebugDraw(); }
 }
 
 /* bot debug view: route, capsule, field of view, sight rays (green = visible point), last known position, state and why it changed */
