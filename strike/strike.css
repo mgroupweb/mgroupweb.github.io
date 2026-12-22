@@ -197,6 +197,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 #slots .sl{display:flex;align-items:center;gap:10px;color:rgba(232,236,247,.55)}#slots .sl svg{height:26px;width:84px;fill:currentColor;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}#slots .sl i{font-style:normal;font:700 13px system-ui;min-width:10px;text-align:right}
 #slots .sl.cur{color:var(--cyan)}#slots .sl.cur svg{height:32px;width:104px}#slots .nm{font:700 13px system-ui;color:var(--ink);margin:-2px 22px 2px 0}#slots .cnt{font:600 11px system-ui;margin-left:-6px}
 @media (max-width:760px){#slots{display:none}}
+#board.on ~ #slots{opacity:0;transition:none} /* the weapon list lay over the ping column in a narrow window */
 #board.on{display:block}
 #board .pg,.box .pg{text-align:right;width:74px;white-space:nowrap}.pg .g{color:#4be08a}.pg .m{color:#ffc24b}.pg .b{color:#ff5d6c}.pg .off{opacity:.5}
 #board table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
