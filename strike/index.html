@@ -350,7 +350,7 @@ select.cycd{display:none!important}
 .lbHead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-right:56px}.lbHead h2{margin:0}
 .lbOn{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#7dffb0;white-space:nowrap}.lbOn i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7dffb0;margin-right:8px;box-shadow:0 0 0 0 rgba(125,255,176,.6);animation:lbPulse 2s infinite}
 @keyframes lbPulse{0%{box-shadow:0 0 0 0 rgba(125,255,176,.55)}100%{box-shadow:0 0 0 10px rgba(125,255,176,0)}}
-.modeTabs{display:flex;justify-content:center;gap:4px;margin:16px 0 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.modeTabs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:16px 0 0;border-bottom:1px solid rgba(255,255,255,.08)}
 .modeTabs button{all:unset;cursor:pointer;padding:10px 20px;font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);border-bottom:3px solid transparent}
 .modeTabs button:hover{color:var(--ink)}.modeTabs button.on{color:var(--ink);border-bottom-color:var(--cyan);background:linear-gradient(0deg,rgba(64,208,255,.14),transparent)}.modeTabs button:focus-visible{outline:2px solid var(--amber)}
 .modeTip{text-align:center;font-size:13px;color:var(--muted)!important;margin:10px auto 14px!important;max-width:760px}
@@ -2743,6 +2743,23 @@ function resetLoadout() { P.punchP = 0; P.punchY = 0; P.sprayN = 0; P.lastShotT 
   P.burnT = 0; P.burnRoll = 0; P.reloading = 0;
   P.hasPrim = true; P.armor = 0; P.helmet = false; P.gren = { frag: 2, smoke: 1, flash: 2, ext: 0, mine: 1, trip: 1 }; P.gsel = 'frag'; P.blind = 0; P.throwT = 0; P.lastW = undefined; const fo = $('#flashOv'); if (fo) fo.style.opacity = '0';
 }
+// random weapon mode: a new gun at the start, after every kill and after every respawn. Online the room code says it (RND...), so everyone in the room plays by the same rules and the server needs no new mode
+const RND_ROOM = /^RND/, RND_GUNS = ['ak', ...LOOT];
+const rndOn = () => (mpOn() ? RND_ROOM.test(N.room) && N.mode !== 'bomb' : !!save.rnd);
+let rndBag = [], rndT = 0;
+function rndGun(not) { // a shuffled bag: every gun comes up once before any repeats
+  if (!rndBag.length) { rndBag = RND_GUNS.slice(); for (let i = rndBag.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rndBag[i], rndBag[j]] = [rndBag[j], rndBag[i]]; } }
+  const i = rndBag.findIndex((k) => k !== not); return i < 0 ? (rndBag = [], rndGun(not)) : rndBag.splice(i, 1)[0];
+}
+function rndGive(instant) {
+  clearTimeout(rndT); rndT = 0;
+  const k = rndGun(P.hasPrim === false ? WEAPONS[1].id : WEAPONS[0].id), slot = GUNS[k].cls === 's' ? 1 : 0;
+  if (slot === 0) { if (WEAPONS[1].id !== 'glock') equipGun('glock'); P.ammo[1] = GUNS.glock.mag; }
+  equipGun(k); P.hasPrim = slot === 0; P.triggerUsed = true; setWeapon(slot, instant); feed(`Випадкова зброя: ${GUNS[k].name}`); updateAmmoHud();
+}
+function rndNext() { // after a kill: a moment later, so the shot that killed ends with the old gun; two kills at once give one gun
+  if (!rndOn() || rndT) return; const lv = L; rndT = setTimeout(() => { rndT = 0; if (L === lv && P.alive && !L.done && rndOn()) rndGive(); }, 350);
+}
 const wCode = () => Math.max(0, GUN_CODES.indexOf(P.w === 2 ? 'knife' : WEAPONS[P.w].id));
 function lootMesh(key) {
   const g = new THREE.Group(), m = gunModel(GUNS[key], GUNS[key].len); m.rotation.y = -Math.PI / 2; m.position.set(0, m.userData.h / 2, -GUNS[key].len / 2); g.add(m);
@@ -3846,7 +3863,7 @@ function buildLevel(idx) {
   }
   if (def.pit) buildPit(map, W, H, mergeBoxes, th);
   // pickups
-  if (save.loot !== false) scatterLoot(map, W, H, (idx + 1) * 7919 + (def.mode === 'mp' ? [...(N.room || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) : 0));
+  if (save.loot !== false && !rndOn()) scatterLoot(map, W, H, (idx + 1) * 7919 + (def.mode === 'mp' ? [...(N.room || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) : 0));
   { const R = seededRnd((idx + 3) * 104729 + (def.mode === 'mp' ? [...(N.room || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 11) : 0)), cells = [];
     for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) if (map[r][c] === '.' && (map[r - 1][c] === '#' || map[r + 1][c] === '#' || map[r][c - 1] === '#' || map[r][c + 1] === '#')) cells.push([c - W / 2 + .5, r - H / 2 + .5]);
     const got = []; for (let k = 0; k < 300 && got.length < 3 && cells.length; k++) { const [x, z] = cells[(R() * cells.length) | 0]; if (got.some((p) => Math.hypot(p.x - x, p.z - z) < 8) || L.pickups.some((p) => Math.hypot(p.x - x, p.z - z) < 2)) continue; got.push({ x, z, type: 'ext' }); }
@@ -4367,7 +4384,7 @@ function killBot(b, head) {
   b.dead = true; b.deadT = 0; b.state = 'dead'; L.kills++; if (!mpOn()) { L.money += 300; } if (head) L.heads++;
   b.r.dieHead = !!head; playAnim(b.r, 'Death', .1); deathFrom(b.r, P.pos.x, P.pos.z); if (b.r.gun && !b.r.human) b.r.gun.visible = false; SFX.kill();
   L.streak = L.time - (L.lastKillT || -9) < 4 ? (L.streak || 1) + 1 : 1; L.lastKillT = L.time; if (L.streak === 2) voice('multi_kill');
-  feedKill(PNAME(), 'q', WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || (P.w === 1 ? 'pistol' : 'rifle'), b.name || 'MGROUP Terrorist', 'n', head, true);
+  feedKill(PNAME(), 'q', WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || (P.w === 1 ? 'pistol' : 'rifle'), b.name || 'MGROUP Terrorist', 'n', head, true); rndNext();
   if (b.boss) toast('Kernel Panic знешкоджено', 1.8);
 }
 
@@ -5178,7 +5195,7 @@ function menu() {
   <section class="cmdR" aria-live="polite"><div class="cmdCard"><div class="cmdPlan"><img id="cmdImg" alt=""><em id="cmdStars"></em></div><div class="eyebrow" id="cmdEy"></div><h1 id="cmdName"></h1><p id="cmdBrief"></p><div class="cmdMeta" id="cmdMeta"></div>
     ${IS_TOUCH ? `<p class="small"><p class="small">На телефоні: лівий джойстик рух, права половина екрана огляд, кнопки вогонь, R перезарядка, E дія, присід і зміна зброї. Грати краще горизонтально.</p></p>` : `<details class="cmdKeys"><summary>Керування</summary><div class="keys"><div><kbd>${keyLabel(KB.fwd)}</kbd><kbd>${keyLabel(KB.left)}</kbd><kbd>${keyLabel(KB.back)}</kbd><kbd>${keyLabel(KB.right)}</kbd> рух</div><div>Миша: огляд, <kbd>ЛКМ</kbd> вогонь</div><div><kbd>${keyLabel(KB.reload)}</kbd> перезарядка</div><div><kbd>${keyLabel(KB.use)}</kbd> дія (утримуй)</div><div><kbd>${keyLabel(KB.crouch)}</kbd> присід, <kbd>${keyLabel(KB.walk)}</kbd> тихий крок</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>${keyLabel(KB.quick)}</kbd> зброя, ніж</div><div><kbd>${keyLabel(KB.nade)}</kbd> граната, <kbd>4</kbd><kbd>5</kbd><kbd>6</kbd> тип, </div><div><kbd>${keyLabel(KB.mine)}</kbd> міна, <kbd>${keyLabel(KB.trip)}</kbd> розтяжка</div><div><kbd>ПКМ</kbd> приціл, удар ножем</div><div><kbd>Esc</kbd> пауза</div></div></details>`}</div>
   </section>
-  <aside class="cmdAct" aria-label="Дії"><button class="btn cmdGo" id="cmdGo">У бій</button><button class="cmdA" id="aQuick">Швидка гра онлайн<small>одразу в бій з іншими</small></button><button class="cmdA" id="aScene">Змінити сцену меню</button><button class="cmdA" id="aRules">Правила онлайн-бою</button></aside>
+  <aside class="cmdAct" aria-label="Дії"><button class="btn cmdGo" id="cmdGo">У бій</button><button class="cmdA" id="aQuick">Швидка гра онлайн<small>одразу в бій з іншими</small></button><button class="cmdA" id="aRnd">Випадкова зброя<small>онлайн, нова після кожного вбивства</small></button><button class="cmdA" id="aScene">Змінити сцену меню</button><button class="cmdA" id="aRules">Правила онлайн-бою</button></aside>
   <div class="cmdStrip">${lv}</div>
   <div class="cmdFoot">MGROUP SWAT проти MGROUP Terrorist · ★ ${starsAll}/${LEVELS.length * 3}<br><br>Моделі: Mateusz Woliński, BarcodeGames, Cransh, DJMaesen, Harri Snellman, FJH, Sean Thomas, Hitansh 3D, Ruslan Koschey, Alexandr Chub, Charlie Tinley, Leoskateman, balaganila, ollitei, ROH3D, Lexyc16, Daniel Zhabotinsky (Sketchfab, CC-BY 4.0). Фото меню: U.S. Army, U.S. Air Force, U.S. Marine Corps (суспільне надбання), U.S. Army Materiel Command (CC BY 2.0), Wikimedia Commons, KolosStudios, J-Toastie, AdamKokrito (CC-BY 3.0), Quaternius, CreativeTrio і Poly Haven (CC0), Microsoft Rocketbox (MIT), деталі в assets/CREDITS.md. Оригінальна гра в жанрі командного шутера.</div>`);
   ov.classList.add('cmd');
@@ -5198,6 +5215,7 @@ function menu() {
   $('#bSettings').onclick = () => settingsScreen(() => menu());
   $('#bArsenal').onclick = () => arsenalScreen(() => menu());
   $('#aQuick').onclick = () => { mpScreen(''); $('#bQuick').click(); };
+  $('#aRnd').onclick = () => { save.mode = 'rnd'; mpScreen(''); };
   $('#aScene').onclick = () => { menuBgShow((Math.max(0, MENU_BG.i) + 1) % MENU_BG.n); menuBgSync(); };
   $('#aRules').onclick = () => mpRules(() => menu());
 }
@@ -5208,7 +5226,8 @@ function briefing(i) {
   const modeTxt = { elim: 'Зачистка', defuse: 'Знешкодження бомби', rescue: 'Порятунок', hold: 'Утримання точки', final: 'Фінал' }[l.mode];
   showOv(`<div class="eyebrow">Етап ${i + 1} з ${LEVELS.length} · ${modeTxt}</div><h2>${l.name}</h2><p>${l.brief}</p>
   <div class="stats"><div class="stat"><div class="lab">Завдання</div><div style="font-weight:700">${l.goal}</div></div><div class="stat"><div class="lab">Ворогів на старті</div><div class="val">${L.bots.length}${l.mode === 'hold' ? '+' : ''}</div></div>${l.timer ? `<div class="stat"><div class="lab">Таймер</div><div class="val">${fmt(l.timer)}</div></div>` : ''}<div class="stat"><div class="lab">Складність</div><div class="val">${'▮'.repeat(i + 1)}<span style="opacity:.25">${'▮'.repeat(LEVELS.length - i - 1)}</span></div></div></div>
-  <div class="row"><button class="btn" id="bGo">У бій</button><button class="btn ghost" id="bMenu">Меню</button></div>`);
+  <div class="row"><button class="btn" id="bGo">У бій</button><button class="btn ghost" id="bRnd" aria-pressed="${!!save.rnd}" title="Нова зброя на старті й після кожного вбивства">Випадкова зброя: ${save.rnd ? 'увімкнено' : 'вимкнено'}</button><button class="btn ghost" id="bMenu">Меню</button></div>`);
+  $('#bRnd').onclick = () => { save.rnd = !save.rnd; persist(); briefing(i); }; // rebuilt: no guns lie on the map in this mode
   $('#bGo').onclick = () => start();
   $('#bMenu').onclick = () => menu();
   renderOnce();
@@ -5216,7 +5235,8 @@ function briefing(i) {
 function start() {
   setTimeout(() => voice('fight'), 600);
   state = 'play'; hideOv(); updateHpHud(); updateAmmoHud(); requestLock(); audio();
-  $('#objTitle').textContent = `Етап ${L.idx + 1} · ${L.def.name}`;
+  if (rndOn()) rndGive(true);
+  $('#objTitle').textContent = `Етап ${L.idx + 1} · ${L.def.name}${rndOn() ? ' · випадкова зброя' : ''}`;
   toast(L.def.goal, 2.2); last = performance.now();
 }
 function pause() {
@@ -5319,7 +5339,7 @@ function autopilot(dt) {
    the room owns HP, kills, score, respawns and the match clock. Teams: q = QA (SWAT model), n = MGROUP Terrorist (Soldier model). */
 const NET_URL = (/^wss?:\/\//.test(params.get('server') || '') ? params.get('server') : 'wss://mgroup-strike.stupak-ol.workers.dev').replace(/\/$/, '');
 const TEAM_NAME = { q: 'MGROUP SWAT', n: 'MGROUP Terrorist' };
-const CLIENT_VER = '20261222f'; // bump on every release: players with another build get a refresh hint
+const CLIENT_VER = '20261222g'; // bump on every release: players with another build get a refresh hint
 const isFfa = () => N.mode === 'ffa';
 const foe = (rp) => isFfa() || rp.team !== N.team;
 const N = { ws: null, id: 0, team: 'q', mode: 'team', wantMode: 'team', map: 'office', wantMap: 'office', host: 0, bots: 0, wantBots: 0, verWarned: false, room: '', name: '', want: 'auto', players: new Map(), score: { q: 0, n: 0 }, goal: 30, endsAt: 0, skew: 0, phase: 'play', sendT: 0, pingT: 0, ping: 0, closing: false, full: false, quick: 0, k: 0, d: 0, losT: 0, round: null, money: 0, armor: 0, helmet: false, kit: false, bomb: null, bombG: null, siteG: null, siteAtk: '', act: '', actP: 0 };
@@ -5346,8 +5366,8 @@ function buyRender() {
   const el = $('#buyMenu'); if (!BUY.open) { el.classList.remove('on'); return; }
   const can = canBuyNow();
   el.innerHTML = `<div class="bm-top"><h3>Закупівля</h3><span class="bm-cash">$${cash()}</span></div>
-  <div class="small">${can ? `Клікни, щоб купити. ${esc(KB.buy.replace(/^Key|^Digit/, ''))} або Esc: закрити.${buyLocal() ? ' Гроші: $300 за кожного ворога.' : ''}` : 'Зараз купувати не можна: лише на початку раунду.'}</div>
-  <div class="bm-grid">${BUY_LIST.map(([cat, ks]) => `<div class="bm-cat">${cat}</div>` + ks.filter((k) => k === 'kit' ? bombOn() && N.team === defTeam() : (k === 'armor' || k === 'helmet') ? !mpOn() || bombOn() : true).map((k) => {
+  <div class="small">${can ? `Клікни, щоб купити. ${esc(KB.buy.replace(/^Key|^Digit/, ''))} або Esc: закрити.${buyLocal() ? ' Гроші: $300 за кожного ворога.' + (rndOn() ? ' Зброя в цьому режимі випадкова.' : '') : ''}` : 'Зараз купувати не можна: лише на початку раунду.'}</div>
+  <div class="bm-grid">${BUY_LIST.filter(([, ks]) => !rndOn() || ks.some((k) => !GUNS[k])).map(([cat, ks]) => `<div class="bm-cat">${cat}</div>` + ks.filter((k) => k === 'kit' ? bombOn() && N.team === defTeam() : (k === 'armor' || k === 'helmet') ? !mpOn() || bombOn() : !(GUNS[k] && rndOn())).map((k) => {
     const nm = GUNS[k] ? GUNS[k].name : GEAR[k], c = buyCost(k), own = buyOwned(k), off = !can || c > cash() || own;
     const tag = own ? (NADE_MAX[k] ? 'макс' : 'є') : '$' + c, why = own ? (NADE_MAX[k] ? 'Більше не влізе' : 'Вже є') : c > cash() ? 'Не вистачає грошей' : '';
     const img = arsThumb(k);
@@ -5357,7 +5377,7 @@ function buyRender() {
   el.querySelectorAll('button[data-k]').forEach((b) => { b.onclick = () => { if (buyLocal()) buyLocalDo(b.dataset.k); else mpSend({ t: 'buy', item: b.dataset.k }); }; });
 }
 function buyLocalDo(k) {
-  const c = buyCost(k); if (!canBuyNow() || buyOwned(k)) return; if (c > L.money) { toast('Не вистачає грошей', 1.4); return; }
+  const c = buyCost(k); if (!canBuyNow() || buyOwned(k) || (GUNS[k] && rndOn())) return; if (c > L.money) { toast('Не вистачає грошей', 1.4); return; }
   L.money -= c; SFX.pick();
   if (GUNS[k]) { const slot = equipGun(k); if (slot === 0) P.hasPrim = true; setWeapon(slot); feed(`Куплено: ${GUNS[k].name}`); }
   else if (NADE_MAX[k]) { P.gren[k] = (P.gren[k] || 0) + 1; P.gsel = k; feed(`Куплено: ${GEAR[k]}`); }
@@ -5605,12 +5625,15 @@ function mpSpawnPoint(team, sp, id) {
   for (const [dx, dz] of cand) { const x = base.x + dx, z = base.z + dz; if (!nbFree(x, z) || live.some((f) => Math.hypot(f.x - x, f.z - z) < 1)) continue; return { x, z, base }; }
   return { x: base.x, z: base.z, base };
 }
+const NB_RND = ['ak', 'shotgun', 'sawedoff', 'double', 'pump590', 'autoshot', 'sniper', 'smg', 'smg2', 'mp5', 'revolver'].map((k) => GUN_CODES.indexOf(k)); // codes below 13: from 13 up a shot message means grenades and flame
+const nbRndCode = () => NB_RND[Math.random() * NB_RND.length | 0];
+const NB_HIT = { shotgun: (d, h) => clamp(Math.round((h ? 95 : 80) - d * 5), 8, 90), revolver: (d, h) => (h ? 95 : 42), smg: (d, h) => (h ? 50 : 17) }; // random weapon mode: a bot's bullet hurts like the gun it holds
 function nbSpawn(id, sp, team) {
   const rp = N.players.get(id); if (!rp || !L) return;
   team = team || rp.team; const b = NB.get(id) || { id, pos: new V3() }; NB.set(id, b); b.alive = false; const s = mpSpawnPoint(team, sp, id);
-  const role = nbRole();
+  let role = nbRole(), wc = role === 'knife' ? 2 : 0; const rg = rndOn(); if (rg) { wc = nbRndCode(); role = wc === NB_SNIPER ? 'sniper' : 'rifle'; }
   rp.hp = 100; b.lastHp = 100;
-  Object.assign(b, { lift: null, lp: 0, up: false, role, wcode: role === 'knife' ? 2 : 0, hasSniper: false, perch: null, perchT: 0, hide: null, hideCd: 0, crouch: false, moveSpd: 0, team, alive: true, path: null, pathI: 0, repathT: 0, tgt: null, seeT: -9, nextFire: 0, burst: 0, sendT: 0, speed: 0, act: '', actEnd: 0, scanT: 0, strafeT: 0, strafe: 1, pitch: 0, hv: { x: 0, z: 0 }, cmd: { x: 0, z: 0, s: 0 }, s: 1, contact: 0, cand: null, aimF: null, lastSeen: null, lastSeenT: -99, heard: null, heardT: -99, roam: null, alertT: 0, simAcc: 0, site: Math.random() < .5 ? 'A' : 'B' });
+  Object.assign(b, { lift: null, lp: 0, up: false, role, wcode: wc, hasSniper: rg && role === 'sniper', perch: null, perchT: 0, hide: null, hideCd: 0, crouch: false, moveSpd: 0, team, alive: true, path: null, pathI: 0, repathT: 0, tgt: null, seeT: -9, nextFire: 0, burst: 0, sendT: 0, speed: 0, act: '', actEnd: 0, scanT: 0, strafeT: 0, strafe: 1, pitch: 0, hv: { x: 0, z: 0 }, cmd: { x: 0, z: 0, s: 0 }, s: 1, contact: 0, cand: null, aimF: null, lastSeen: null, lastSeenT: -99, heard: null, heardT: -99, roam: null, alertT: 0, simAcc: 0, site: Math.random() < .5 ? 'A' : 'B' });
   b.pos.set(s.x, hAt(s.x, s.z), s.z); b.yaw = mpFixed() ? Math.atan2(s.base.x, s.base.z) : s.base.z < 0 ? Math.PI : 0; b.lookYaw = b.yaw; nbSend(b);
 }
 function nbAdoptAll() { // this browser just became the host: carry on with the bots where they stand
@@ -5635,7 +5658,9 @@ function nbTargets() {
 function nbShoot(b) {
   const t = b.tgt, d = Math.hypot(t.x - b.pos.x, t.z - b.pos.z);
   const sn = b.wcode === NB_SNIPER;
+  const gk = GUNS[GUN_CODES[b.wcode || 0]] || GUNS.ak, nh = rndOn() && NB_HIT[gk.sfx];
   if (sn) b.nextFire = L.time + rnd(1.3, 1.9);
+  else if (nh && (gk.pellets || gk.id === 'revolver')) b.nextFire = L.time + (gk.pellets ? rnd(.8, 1.2) : rnd(.5, .75));
   else { b.burst++; b.nextFire = L.time + (b.burst >= 4 ? rnd(.35, .65) : .11); if (b.burst >= 4) b.burst = 0; }
   // the bullet: a ray from the eyes along the aim (with the weapon's spread), first wall or body takes it
   const cy = Math.cos(b.pitch), g = GUNS[sn ? 'sniper' : 'ak'] || GUNS.ak, sp = (sn ? .002 : g.spread * 2) + ((b.speed || 0) > 1.3 ? g.moveSpread : 0);
@@ -5646,7 +5671,7 @@ function nbShoot(b) {
   const end = eye.clone().addScaledVector(dir, h ? h.t : Math.min(wall, 60)), a = [muz.x, muz.y, muz.z], e = [end.x, end.y, end.z];
   mpSend({ t: 'f', bot: b.id, a: a.map((v) => +v.toFixed(2)), b: e.map((v) => +v.toFixed(2)), w: b.wcode || 0 });
   nbHear(b.pos.x, b.pos.z, b.id);
-  if (h) mpSend({ t: 'h', bot: b.id, to: t.id, dmg: sn ? (h.head ? 110 : 90) : h.head ? 75 : 24, head: h.head, w: b.wcode || 0 });
+  if (h) mpSend({ t: 'h', bot: b.id, to: t.id, dmg: sn ? (h.head ? 110 : 90) : nh ? nh(d, h.head) : h.head ? 75 : 24, head: h.head, w: b.wcode || 0 });
 }
 function nbWalkTo(b, x, z, dt, near) { // follow an A* path; false once within `near`
   if (Math.hypot(x - b.pos.x, z - b.pos.z) < (near || .8)) return false;
@@ -5878,7 +5903,7 @@ function mpSpawnMe(sp, team, keep) {
   if (N.mode !== 'bomb') { toast('Захист після появи: 2,5 с (зникає, щойно стріляєш)', 1.6); }
   P.hp = 100; P.alive = true; P.crouch = false; P.reloading = 0; P.nextFire = 0; P.eye = 1.62; P.vy = 0; P.onGround = true; P.hv = { x: 0, z: 0 };
   if (keep) { P.punchP = 0; P.punchY = 0; P.sprayN = 0; P.blind = 0; setWeapon(P.hasPrim === false ? 1 : 0, true); }
-  else { resetLoadout(); setWeapon(0, true); }
+  else { resetLoadout(); if (rndOn()) rndGive(true); else setWeapon(0, true); }
   updateHpHud(); updateAmmoHud(); N.sendT = 0;
 }
 function mpEnter(sp) {
@@ -5886,10 +5911,10 @@ function mpEnter(sp) {
   N.bombG = N.mode === 'bomb' ? bombMesh() : null; if (N.bombG) levelGroup.add(N.bombG);
   mpSpawnMe(sp, N.team);
   state = 'play'; hideOv(); requestLock(); audio(); last = performance.now();
-  $('#objTitle').textContent = `${isFfa() ? 'Кожен сам за себе' : N.mode === 'bomb' ? 'Підрив' : 'Командний бій'} · ${(MP_MAPS[N.map] || MP_MAPS.office).name} · кімната ${N.room}`;
+  $('#objTitle').textContent = `${rndOn() ? 'Випадкова зброя' : isFfa() ? 'Кожен сам за себе' : N.mode === 'bomb' ? 'Підрив' : 'Командний бій'} · ${(MP_MAPS[N.map] || MP_MAPS.office).name} · кімната ${N.room}`;
   updateHpHud(); updateAmmoHud();
   if (N.mode === 'bomb') { feed('Підрив: раунди до 8 перемог. B: закупівля, E: закласти або знешкодити бомбу'); return; }
-  toast(isFfa() ? `Кожен сам за себе: перемагає той, хто першим набере ${N.goal}` : `Ти в команді ${TEAM_NAME[N.team]}`, 2.6);
+  toast(rndOn() ? `Випадкова зброя: нова після кожного вбивства. Перемога за ${N.goal}` : isFfa() ? `Кожен сам за себе: перемагає той, хто першим набере ${N.goal}` : `Ти в команді ${TEAM_NAME[N.team]}`, 2.6);
   feed(`Кімната ${N.room}. Tab: таблиця рахунку`);
 }
 function mpMsg(m) {
@@ -5901,7 +5926,7 @@ function mpMsg(m) {
       try { history.replaceState(null, '', location.pathname + '?room=' + N.room); } catch (e) {}
       N.round = null; N.bomb = null; N.money = 0; N.armor = 0; N.helmet = false; N.kit = false; N.mode = m.mode === 'ffa' || m.mode === 'bomb' ? m.mode : 'team'; N.map = MP_MAPS[m.map] ? m.map : 'office';
       N.host = m.host || 0; N.bots = m.bots || 0;
-      if (m.players.length && (m.map !== N.wantMap || m.mode !== N.wantMode)) setTimeout(() => toast(`Кімната вже грає: ${MP_MAPS[N.map].name}, ${N.mode === 'bomb' ? 'закладка бомби' : N.mode === 'ffa' ? 'кожен сам за себе' : 'команда на команду'}`, 3.5), 600); // joined a running room: its own map and mode
+      if (m.players.length && (m.map !== N.wantMap || m.mode !== N.wantMode)) setTimeout(() => toast(`Кімната вже грає: ${MP_MAPS[N.map].name}, ${N.mode === 'bomb' ? 'закладка бомби' : N.mode === 'ffa' ? (rndOn() ? 'випадкова зброя' : 'кожен сам за себе') : 'команда на команду'}`, 3.5), 600); // joined a running room: its own map and mode
       mpEnter(m.sp); m.players.forEach(mpAdd); if (isHost()) nbAdoptAll();
       if (m.round) { roundMsg({ r: m.round }); if (m.round.phase !== 'warm') { const me = m.players.find((p) => p.id === N.id); if (me && !me.alive) { P.alive = false; P.hp = 0; updateHpHud(); toast('Раунд уже триває: ти зайдеш у наступному', 3); } else siteMarks(); } else toast('Розминка: раунди почнуться, щойно в обох командах буде хоча б по гравцю', 3.2); }
       if (N.players.size === 0) setTimeout(() => { if (mpOn() && N.players.size === 0) toast('Поки ти сам. Надішли друзям посилання на цю кімнату', 3.5); }, 2500);
@@ -5935,9 +5960,10 @@ function mpMsg(m) {
       { const kp2 = N.players.get(m.by), vp2 = N.players.get(m.id), tq = (p, mine) => (mine ? N.team : p && p.team) === 'n' ? 'n' : 'q';
         const gk = m.by === N.id ? (WEAPONS[P.w].melee ? 'knife' : GUN_ICON[WEAPONS[P.w].id] || 'rifle') : m.by === 0 ? 'frag' : kp2 && kp2.w != null ? GUN_ICON[GUN_CODES[kp2.w]] || 'rifle' : 'rifle';
         feedKill(m.by === N.id ? PNAME() : kn, tq(kp2, m.by === N.id), gk, m.id === N.id ? PNAME() : vn, tq(vp2, m.id === N.id), m.head, m.by === N.id || m.id === N.id); }
-      if (m.by === N.id) { N.k = m.k; L.kills++; if (!bombOn()) L.money += 300; if (m.head) L.heads++; SFX.kill(); N.streak = L.time - (N.lastKillT || -9) < 4 ? (N.streak || 1) + 1 : 1; N.lastKillT = L.time; if (N.streak === 2) voice('multi_kill'); }
+      if (m.by === N.id) { N.k = m.k; L.kills++; if (!bombOn()) L.money += 300; if (m.head) L.heads++; SFX.kill(); N.streak = L.time - (N.lastKillT || -9) < 4 ? (N.streak || 1) + 1 : 1; N.lastKillT = L.time; if (N.streak === 2) voice('multi_kill'); if (m.id !== N.id) rndNext(); }
       if (m.id === N.id) { N.d = m.d; P.alive = false; P.hp = 0; input.fire = false; N.armor = 0; N.helmet = false; N.kit = false; P.hasPrim = false; if (BUY.open) buyToggle(false); updateHpHud(); toast(bombOn() ? `${m.by === 0 ? 'Тебе накрило вибухом' : 'Тебе знешкодив ' + kn}. Чекай наступного раунду` : `Тебе знешкодив ${kn}. Відродження через 3 с`, 2.6); }
       else if (rp) { rp.alive = false; rp.d = m.d; rp.deadT = L.time; rp.deathP = rp.pos.clone(); playAnim(rp.unit, 'Death', .1); const kp = m.by === N.id ? P.pos : killer && killer.pos; if (rp.unit.o) deathFrom(rp.unit, kp ? kp.x : null, kp ? kp.z : null); }
+      if (rndOn() && isHost() && m.by !== m.id) { const kb = NB.get(m.by); if (kb && kb.alive) { kb.wcode = nbRndCode(); kb.hasSniper = kb.wcode === NB_SNIPER; kb.role = kb.hasSniper ? 'sniper' : 'rifle'; kb.burst = 0; } }
       if (isHost() && (NB.get(m.id) || NB.get(m.by))) nbLearn(m);
       { const nb = NB.get(m.id); if (nb) { nb.alive = false; nb.act = ''; } }
       break;
@@ -5982,10 +6008,10 @@ const plural = (n, one, few, many) => { const m = n % 100, k = n % 10; return m 
 function mpRooms() { // public room list from the server (null when the server is older or unreachable)
   return fetch(NET_URL.replace(/^ws/, 'http') + '/rooms', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => d && Array.isArray(d.rooms) ? d : null).catch(() => null);
 }
-const quickRoom = (n) => 'MG' + ({ ffa: 'F', bomb: 'B' }[N.wantMode] || 'T') + String(Math.max(0, MP_MAP_IDS.indexOf(N.wantMap))).padStart(2, '0') + n; // quick play: one line of rooms per mode and map, so the chosen map is always the one that loads
+const quickRoom = (n) => N.wantRnd ? 'RND' + String(Math.max(0, MP_MAP_IDS.indexOf(N.wantMap))).padStart(2, '0') + n : 'MG' + ({ ffa: 'F', bomb: 'B' }[N.wantMode] || 'T') + String(Math.max(0, MP_MAP_IDS.indexOf(N.wantMap))).padStart(2, '0') + n; // quick play: one line of rooms per mode and map, so the chosen map is always the one that loads
 function mpConnect(room, quick) {
   if (!READY) return whenReady(() => mpConnect(room, quick));
-  mpClose();
+  mpClose(); if (RND_ROOM.test(room)) N.wantMode = 'ffa';
   N.room = room; N.closing = false; N.full = false; N.quick = quick || 0; N.phase = 'play';
   const st = $('#mpStatus'); if (st) st.textContent = `Підключення до кімнати ${room}...`;
   let ws;
@@ -6039,7 +6065,7 @@ function mpPause() {
   state = 'pause'; input.fire = false;
   const link = location.origin + location.pathname + '?room=' + N.room, other = N.team === 'q' ? 'n' : 'q';
   showOv(`<div class="eyebrow">Онлайн · бій триває</div><h2>Кімната ${esc(N.room)}</h2>
-  <p>${isFfa() ? 'Режим: кожен сам за себе.' : `Ти в команді <b class="${N.team === 'q' ? 'tq' : 'tn'}">${TEAM_NAME[N.team]}</b>.`} Поки це меню відкрите, твій боєць стоїть на місці, тож краще повернутися швидко.</p>
+  <p>${isFfa() ? (rndOn() ? 'Режим: випадкова зброя, кожен сам за себе.' : 'Режим: кожен сам за себе.') : `Ти в команді <b class="${N.team === 'q' ? 'tq' : 'tn'}">${TEAM_NAME[N.team]}</b>.`} Поки це меню відкрите, твій боєць стоїть на місці, тож краще повернутися швидко.</p>
   ${mpBoardHtml()}
   ${isHost() && N.bots ? (() => { const B = nbBrain(), r = B.roles, f = (k) => `${r[k][0]}/${r[k][1]}`; return `<p class="small" style="margin-top:10px">Досвід ботів на цій карті: вбивств ${B.bk}, втрат ${B.hk}; автомат ${f('rifle')}, снайпер ${f('sniper')}, ніж ${f('knife')} (вбивства/смерті). Запам'ятали небезпечних точок: ${nbHotSpots().length}. Влучність зараз ${Math.round(B.acc * 100)}%.</p>`; })() : ''}
   ${isHost() ? `<label class="fld" style="margin-top:12px">Боти в кімнаті (керує твій браузер)<select id="pBots"><option value="0">Вимкнено</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}"${N.bots === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
@@ -6095,7 +6121,7 @@ function mpScreen(room) {
   const nm = save.nick || ('MG-' + (100 + Math.random() * 900 | 0));
   const EMB = ['#40D0FF', '#ffc24b', '#ff6b7a', '#7dffb0', '#b59bff', '#ff9b5a'];
   showOv(`<div class="lbHead"><div><div class="eyebrow">Онлайн · до 10 гравців у кімнаті</div><h2>Бій онлайн</h2></div><div class="lbOn" id="rmOnline"></div></div>
-  <div class="modeTabs" role="tablist">${[['team', 'Командний бій'], ['ffa', 'Кожен сам за себе'], ['bomb', 'Підрив']].map(([k, t]) => `<button role="tab" data-m="${k}">${t}</button>`).join('')}</div>
+  <div class="modeTabs" role="tablist">${[['team', 'Командний бій'], ['ffa', 'Кожен сам за себе'], ['rnd', 'Випадкова зброя'], ['bomb', 'Підрив']].map(([k, t]) => `<button role="tab" data-m="${k}">${t}</button>`).join('')}</div>
   <p class="modeTip" id="modeTip"></p>
   <div class="maps tall" id="mapCards">${MP_MAP_IDS.map((k, i) => { const m = MP_MAPS[k]; return `<button class="mc" data-k="${k}" style="--emb:${EMB[i % EMB.length]}"><img alt="" loading="lazy" src="assets/img/maps/${k}.jpg"><i class="emb"><u>${esc(m.code || k[0].toUpperCase())}</u></i><b>${esc(m.name.replace(/ \(етап \d+\)/, ''))}</b><span>${m.lv != null ? 'карта кампанії' : m.fresh ? 'нова карта' : 'онлайн-карта'}</span></button>`; }).join('')}</div>
   <div class="lbGrid">
@@ -6108,20 +6134,20 @@ function mpScreen(room) {
       <label class="fld">Код кімнати<input id="mpRoom" maxlength="8" placeholder="MG42" value="${esc(room || '')}" autocapitalize="characters"></label>
       <div class="fld">&nbsp;<button class="btn ghost" id="bJoin">Увійти за кодом</button></div>
       <select id="mpMap" hidden class="cycd">${MP_MAP_IDS.map((k) => `<option value="${k}">${MP_MAPS[k].name}</option>`).join('')}</select>
-      <select id="mpMode" hidden class="cycd"><option value="team">Командний бій</option><option value="ffa">Кожен сам за себе</option><option value="bomb">Підрив</option></select>
+      <select id="mpMode" hidden class="cycd"><option value="team">Командний бій</option><option value="ffa">Кожен сам за себе</option><option value="rnd">Випадкова зброя</option><option value="bomb">Підрив</option></select>
     </div></section>
   </div>
   <div class="status" id="mpStatus" role="status" aria-live="polite"></div>
   <div class="lbFoot"><button class="btn ghost" id="bBack">Назад</button><button class="btn ghost" id="bRules">Правила</button><button class="btn ghost" id="bNew">Нова кімната для друзів</button><button class="btn lbGo" id="bQuick">${room ? 'Увійти в ' + esc(room) : 'Грати'}</button></div>`);
   ov.classList.add('wide');
-  const TIP = { team: '<b class="tq">MGROUP SWAT</b> проти <b class="tn">MGROUP Terrorist</b>. Перемагає команда, що першою набере 50 знешкоджень; бій до 15 хвилин, відродження через 3 с.', ffa: 'Усі проти всіх. Перемагає той, хто першим набере 30 знешкоджень; бій до 15 хвилин, відродження через 3 с.', bomb: 'Раунди без відродження й закупівля (клавіша B). <b class="tn">MGROUP Terrorist</b> закладають бомбу на A або B, <b class="tq">MGROUP SWAT</b> захищають; після 7 раундів зміна сторін, до 8 перемог.' };
+  const TIP = { team: '<b class="tq">MGROUP SWAT</b> проти <b class="tn">MGROUP Terrorist</b>. Перемагає команда, що першою набере 50 знешкоджень; бій до 15 хвилин, відродження через 3 с.', ffa: 'Усі проти всіх. Перемагає той, хто першим набере 30 знешкоджень; бій до 15 хвилин, відродження через 3 с.', rnd: 'Усі проти всіх, а зброю обирає гра: нова на старті, після кожного вбивства й після кожного відродження. На карті зброї немає. Перемагає той, хто першим набере 30 знешкоджень.', bomb: 'Раунди без відродження й закупівля (клавіша B). <b class="tn">MGROUP Terrorist</b> закладають бомбу на A або B, <b class="tq">MGROUP SWAT</b> захищають; після 7 раундів зміна сторін, до 8 перемог.' };
   $('#mpTeam').value = save.team || 'auto'; $('#mpMode').value = save.mode || 'team'; $('#mpMap').value = MP_MAPS[save.map] ? save.map : 'office'; const selMap = () => ovBox.querySelectorAll('.mc').forEach((b) => b.classList.toggle('sel', b.dataset.k === $('#mpMap').value)); ovBox.querySelectorAll('.mc').forEach((b) => { b.onclick = () => { $('#mpMap').value = b.dataset.k; selMap(); if (room) { room = ''; $('#mpRoom').value = ''; $('#bQuick').textContent = 'Грати'; } /* another map means another room, not the one from the link */ }; }); selMap(); { const sc = ovBox.querySelector('.mc.sel'); if (sc) setTimeout(() => sc.scrollIntoView({ block: 'nearest', inline: 'center' }), 50); } $('#mpBots').value = String(save.bots || 0); $('#mpLoot').value = save.loot === false ? '0' : '1';
-  const syncMode = () => { const m = $('#mpMode').value; $('#mpTeam').disabled = m === 'ffa'; $('#modeTip').innerHTML = TIP[m] + ' Карту, режим і ботів задає той, хто відкриває кімнату.'; ovBox.querySelectorAll('.modeTabs button').forEach((b) => { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-selected', b.dataset.m === m); }); }; $('#mpMode').onchange = syncMode; ovBox.querySelectorAll('.modeTabs button').forEach((b) => { b.onclick = () => { $('#mpMode').value = b.dataset.m; syncMode(); }; }); syncMode();
-  const read = () => { N.name = ($('#mpName').value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || nm; N.want = $('#mpTeam').value; N.wantMode = ['ffa', 'bomb'].includes($('#mpMode').value) ? $('#mpMode').value : 'team'; N.wantMap = MP_MAPS[$('#mpMap').value] ? $('#mpMap').value : 'office'; save.map = N.wantMap; N.wantBots = clamp(+$('#mpBots').value || 0, 0, 9); save.bots = N.wantBots; save.mode = N.wantMode; save.loot = $('#mpLoot').value === '1'; save.nick = N.name; save.team = N.want; persist(); audio(); };
+  const syncMode = () => { const m = $('#mpMode').value; $('#mpTeam').disabled = m === 'ffa' || m === 'rnd'; $('#mpLoot').disabled = m === 'rnd'; $('#modeTip').innerHTML = TIP[m] + ' Карту, режим і ботів задає той, хто відкриває кімнату.'; ovBox.querySelectorAll('.modeTabs button').forEach((b) => { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-selected', b.dataset.m === m); }); }; $('#mpMode').onchange = syncMode; ovBox.querySelectorAll('.modeTabs button').forEach((b) => { b.onclick = () => { $('#mpMode').value = b.dataset.m; syncMode(); }; }); syncMode();
+  const read = () => { N.name = ($('#mpName').value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || nm; N.want = $('#mpTeam').value; N.wantRnd = $('#mpMode').value === 'rnd'; N.wantMode = N.wantRnd ? 'ffa' : ['ffa', 'bomb'].includes($('#mpMode').value) ? $('#mpMode').value : 'team'; N.wantMap = MP_MAPS[$('#mpMap').value] ? $('#mpMap').value : 'office'; save.map = N.wantMap; N.wantBots = clamp(+$('#mpBots').value || 0, 0, 9); save.bots = N.wantBots; save.mode = N.wantRnd ? 'rnd' : N.wantMode; save.loot = $('#mpLoot').value === '1'; save.nick = N.name; save.team = N.want; persist(); audio(); };
   const code = () => ($('#mpRoom').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   $('#bQuick').onclick = () => { read(); if (room) mpConnect(room); else mpConnect(quickRoom(1), 1); };
   $('#bJoin').onclick = () => { read(); const c = code(); if (c.length < 3) { $('#mpStatus').textContent = 'Введи код кімнати: від 3 до 8 латинських літер або цифр'; return; } mpConnect(c); };
-  $('#bNew').onclick = () => { read(); const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[Math.random() * A.length | 0]; mpConnect(c); };
+  $('#bNew').onclick = () => { read(); const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = N.wantRnd ? 'RND' : 'M'; for (let i = 0; i < 4; i++) c += A[Math.random() * A.length | 0]; mpConnect(c); };
   $('#bRules').onclick = () => { read(); mpRules(() => mpScreen(room)); };
   const draw = (d) => { const box = $('#rmList'); if (!box) return;
     $('#rmOnline').innerHTML = d ? `<i></i>${d.online} онлайн · ${d.rooms.length} ${plural(d.rooms.length, 'кімната', 'кімнати', 'кімнат')}` : '';
@@ -6130,7 +6156,7 @@ function mpScreen(room) {
     box.innerHTML = d.rooms.map((r) => { const left = Math.max(0, (r.endsAt || 0) - (r.now || d.now)) / 1000 | 0, mp = MP_MAPS[r.map];
       const st = r.mode === 'bomb' ? `раунд ${r.rn || 0} · ${r.wins ? r.wins.q + ':' + r.wins.n : '0:0'}` : r.mode === 'ffa' ? `до ${r.goal} · ${left / 60 | 0}:${String(left % 60).padStart(2, '0')}` : `${r.score.q}:${r.score.n} до ${r.goal} · ${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`;
       const pl = (r.players || []).filter((p) => !p.b).map((p) => `<em class="${r.mode === 'ffa' ? '' : p.t === 'q' ? 'tq' : 'tn'}">${esc(p.n)}</em> ${p.k}/${p.d}`).join(' · ');
-      return `<div class="rm"><b class="code">${esc(r.code)}</b><div class="mi">${esc(mp ? mp.name.replace(/ \(етап \d+\)/, '') : r.map)} · ${r.mode === 'bomb' ? 'Підрив' : r.mode === 'ffa' ? 'Кожен сам за себе' : 'Командний бій'}<br><span>${r.phase === 'end' ? 'перерва між боями' : st}</span></div>
+      return `<div class="rm"><b class="code">${esc(r.code)}</b><div class="mi">${esc(mp ? mp.name.replace(/ \(етап \d+\)/, '') : r.map)} · ${r.mode === 'bomb' ? 'Підрив' : r.mode === 'ffa' ? (RND_ROOM.test(r.code) ? 'Випадкова зброя' : 'Кожен сам за себе') : 'Командний бій'}<br><span>${r.phase === 'end' ? 'перерва між боями' : st}</span></div>
         <div class="cnt">${r.humans}/${r.max}<small>${r.bots ? '+ ботів ' + r.bots : 'гравців'}</small></div><button class="btn${r.humans >= r.max ? ' ghost' : ''}" data-c="${esc(r.code)}"${r.humans >= r.max ? ' disabled' : ''}>${r.humans >= r.max ? 'Повна' : 'Увійти'}</button>
         <div class="pl">${pl || 'гравці: лише боти'}</div></div>`; }).join('');
     box.querySelectorAll('button[data-c]').forEach((b) => { b.onclick = () => { read(); mpConnect(b.dataset.c); }; }); };
