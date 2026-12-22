@@ -88,12 +88,14 @@ function buildSfVM(key, flashSize, swap) { // Sketchfab FPS pack: one timeline c
 // animated first person packs (Sketchfab CC-BY, see CREDITS): clip names, or [from, to] seconds cut out of one timeline; cam = joint at the eye, else fitted by gun length
 const SFW_SLEEVE = 0x1f2526, SFW_GLOVE = 0x33312c; // the M4 arms: dark sleeve (Hand_D texture under 0x22343c) and dark olive gloves
 const SFW = {
-  glock: { f: 'W_glock', Idle: 'FPS_Pistol_Idle', Shoot: 'FPS_Pistol_Fire', Reload: 'FPS_Pistol_Reload_easy', ReloadEmpty: 'FPS_Pistol_Reload_full', cam: 'Head_Cam_014', off: [0, 0, 0], arms: /^arms$/i, flash: .08 },
+  glock: { f: 'W_glock', Idle: 'FPS_Pistol_Idle', Shoot: 'FPS_Pistol_Fire', Reload: 'FPS_Pistol_Reload_easy', ReloadEmpty: 'FPS_Pistol_Reload_full', cam: 'Head_Cam_014', off: [.035, -.05, -.13], arms: /^arms$/i, flash: .08 },
   shotgun: { f: 'W_shotgun', Idle: 'SG_FPS_Idle', Shoot: 'SG_FPS_Shot', Reload: 'SG_FPS_Reload', cam: 'Head_Cam_014', off: [.03, -.03, -.1], arms: /^material$/i, flash: .14, keepShot: true },
-  autoshot: { f: 'W_autoshot', Idle: ['M4_Fire', 0], Shoot: 'M4_Fire', Reload: 'M4_ReloadOne_type1', ReloadEmpty: 'M4_ReloadFull_type1', len: 1, at: [.09, -.02, .15], arms: /sleeve|glove/i, flash: .14 },
+  pump590: { f: 'W_shotgun', swap: [.057, .004, 0, 1, .063], Idle: 'SG_FPS_Idle', Shoot: 'SG_FPS_Shot', Reload: 'SG_FPS_Reload', cam: 'Head_Cam_014', off: [.03, -.03, -.1], arms: /^material$/i, flash: .14, keepShot: true }, // held by the pump shotgun's hands: same stock and fore-end
+  m79: { f: 'W_shotgun', swap: [.057, .038, .02, 1.12, .063], lh: [-.005, -.02, .1], Idle: 'SG_FPS_Idle', Shoot: 'SG_FPS_Shot', Reload: 'SG_FPS_Reload', cam: 'Head_Cam_014', off: [.03, -.03, -.1], arms: /^material$/i, flash: .14, keepShot: true },
+  autoshot: { f: 'W_autoshot', Idle: ['M4_Fire', 0], Shoot: 'M4_Fire', Reload: 'M4_ReloadOne_type1', ReloadEmpty: 'M4_ReloadFull_type1', len: 1, at: [.09, -.02, .15], arms: /sleeve|glove/i, flash: .14, cm: true },
   sawedoff: { f: 'W_sawed', Idle: [0, 0], Shoot: [0, .45], Reload: [1.0, 2.8], Draw: [3.0, 3.6], len: .55, at: [0, -.08, -.3], arms: /^arms$/i, flash: .14 },
   double: { f: 'W_sawed', Idle: [0, 0], Shoot: [0, .45], Reload: [1.0, 2.8], Draw: [3.0, 3.6], len: .55, at: [0, -.08, -.3], arms: /^arms$/i, flash: .14 },
-  sniper: { f: 'W_sniper', Idle: 'SRifle_Idle', Shoot: 'SRifle_Shot_nosight', Reload: 'SRifle_Reload', ReloadEmpty: 'SRifle_Reload_Full', cam: 'Camera', off: [.03, -.03, -.05], arms: /^arms$/i, flash: .12, keepShot: true },
+  sniper: { f: 'W_sniper', Idle: 'SRifle_Idle', Shoot: 'SRifle_Shot_nosight', Reload: 'SRifle_Reload', ReloadEmpty: 'SRifle_Reload_Full', cam: 'Camera', off: [.04, -.04, -.09], arms: /^arms$/i, flash: .12, keepShot: true },
   smg: { f: 'W_smg', Idle: 'KDW_DPose_Idle', Shoot: 'KDW_Shot', Reload: 'KDW_Reload_fast', ReloadEmpty: 'KDW_Reload_full', Draw: 'KDW_Draw', cam: 'Camera', s: .6, off: [.02, -.02, 0], arms: /^arms$/i, flash: .1 },
   smg2: { f: 'W_smg2', Idle: ['Reload', 0], Shoot: 'Shoot', Reload: 'Reload', Draw: 'Draw', len: .75, at: [.09, -.035, .06], arms: /^Hand_D$|^Glove_D$/i, flash: .1, shift: true },
   mp5: { f: 'W_mp5', Idle: 'Arms_Idle', Shoot: 'Arms_Fire', Reload: 'Arms_notfullreload', ReloadEmpty: 'Arms_fullreload', Draw: 'Arms_Draw', len: .8, at: [.08, -.03, 0], arms: /^lambert1$/i, flash: .1, shift: true },
@@ -101,15 +103,15 @@ const SFW = {
   flamer: { f: 'W_flamer', Idle: [6.45, 6.45], Shoot: [6.38, 6.45], Reload: [.75, 5.6], Draw: [5.7, 6.45], eye: [6, 38, -64], s: .009, rot: [0, Math.PI - .22, 0], arms: /^arms$/i, flash: .01 }, // one 6.5 s take (cm units): rest pose at the end, canister swap 1.25-2.5 s; left hand on the nozzle, right on the grip
   ak74: { f: 'W_ak74', Idle: [.3, .3], Shoot: [0, .3], Reload: [.35, 3.2], eye: [9, 22, -40], s: .01, rot: [0, Math.PI + .07, 0], arms: /^arms$/i, flash: .12 }, // one 8.1 s take (cm): fire 0-.3 ending in the rest pose, reload with charging .35-3.2, second reload, ready
   minigun: { f: 'W_minigun', Idle: [.4, .4], Shoot: [0, .2], Reload: [2.03, 4.27], Draw: [4.67, 5.3], eye: [-.03, .3, -.66], s: 1, rot: [.05, Math.PI, 0], arms: /^arms$/i, flash: .16 }, // keyframes from the pack page at 30 fps: fire 0-6, reload 61-128, ready 140-159
-  makarov: { f: 'W_makarov', Idle: 'MK_Idle', Shoot: 'MK_Shot', Reload: 'MK_ReloadFast', ReloadEmpty: 'MK_ReloadFull', cam: 'Head_Cam_014', off: [.08, -.12, -.3], arms: /^(arms|material)$/i, badArms: /^material$/i, armsFrom: 'glock', flash: .08 }, // its arm mesh ships broken (vertices thousands of units off): the Glock pack's arms ride the same rig
+  makarov: { f: 'W_makarov', Idle: 'MK_Idle', Shoot: 'MK_Shot', Reload: 'MK_ReloadFast', ReloadEmpty: 'MK_ReloadFull', cam: 'Head_Cam_014', off: [.05, -.09, -.1], arms: /^(arms|material)$/i, badArms: /^material$/i, armsFrom: 'glock', flash: .08 }, // its arm mesh ships broken (vertices thousands of units off): the Glock pack's arms ride the same rig
   revolver: { f: 'W_revolver', Idle: [0, 0], Shoot: [0, .35], Reload: [.75, 7.4], Draw: [9.7, 10.66], len: .4, at: [.06, -.035, -.2], arms: /^arms$/i, flash: .09 }
 };
 // aiming down the sights (RMB): rear and front sight points of each first person model in its own space, distance from the eye, how far the line sits under the screen centre, roll
 const ADS = {
   ak: [[.068, -.007, -.19], [.068, -.008, -.61], .2, 0], ak74: [[.04, -.027, -.66], [.001, -.018, -1.03], .5, .004], lmg: [[.127, -.023, -.28], [.127, -.025, -.9], .26, .004],
   smg: [[.0655, -.059, -.19], [.062, -.064, -.64], .24, .004], smg2: [[.0898, -.041, -.27], [.09, -.034, -.62], .24, 0], mp5: [[.077, -.023, -.36], [.071, -.018, -.77], .3, .004],
-  glock: [[.039, -.072, -.33], [.025, -.073, -.5], .36, .003, -.12], makarov: [[.1745, -.062, -1.5], [.162, -.055, -2.05], 1.35, 0], revolver: [[.06, -.032, -.25], [.061, -.029, -.58], .36, .002],
-  shotgun: [[.068, -.009, -.3], [.068, -.035, -.87], .26, .004], pump590: [[.071, -.011, -.38], [.071, -.011, -.87], .3, .008], autoshot: [[.062, -.027, -.29], [.054, -.05, -.71], .24, 0], m79: [[.071, -.038, -.32], [.071, -.025, -.62], .2, .004]
+  glock: [[.074, -.122, -.46], [.06, -.123, -.63], .36, .003, -.12], makarov: [[.1445, -.032, -1.3], [.132, -.025, -1.85], 1.35, 0], revolver: [[.06, -.032, -.25], [.061, -.029, -.58], .36, .002],
+  shotgun: [[.093, -.036, -.45], [.063, -.029, -1.18], .34, .004], pump590: [[.106, -.036, -.45], [.061, -.034, -1.17], .34, .004], autoshot: [[.088, -.017, -.2], [.082, -.01, -.83], .24, 0], m79: [[.104, -.034, -.4], [.073, -.021, -.92], .3, .004]
 };
 const ADS_POSE = {};
 function adsPose(w) { // where the gun goes so that its sight line runs along the view axis; null = no sights to look through (two sawed-offs, minigun, flamer: they only zoom)
@@ -126,7 +128,8 @@ function sfwLoad(key) {
   return c.p;
 }
 function buildSfwVM(key) {
-  const c = SFW[key], src = MODELS['sfw_' + c.f], o = THREE.SkeletonUtils.clone(src.scene), g = new THREE.Group(), h = new THREE.Group(); h.add(o); g.add(h);
+  const c = SFW[key], src = MODELS['sfw_' + c.f]; if (c.cm) src.scene.traverse((m) => { if (!m.isMesh || m.geometry.userData.cm) return; const q = m.geometry; q.userData.cm = true; q.computeBoundingBox(); if (q.boundingBox.getSize(new V3()).length() > 100) q.scale(.01, .01, .01); }); // this file keeps the gun in centimetres and the arms in metres
+  const o = THREE.SkeletonUtils.clone(src.scene), g = new THREE.Group(), h = new THREE.Group(); h.add(o); g.add(h);
   if (c.armsFrom) { // the pack's own arm mesh is broken: borrow the arms of a pack on the same rig, rebound to this pack's bones by name
     const st = (n) => n.replace(/_\d+$/, ''), bones = {}, drop = []; o.traverse((m) => { if (m.isBone) bones[st(m.name)] = m; if (m.isMesh && (Array.isArray(m.material) ? m.material : [m.material]).some((x) => c.badArms.test(x.name))) drop.push(m); });
     const host = drop[0] ? drop[0].parent : o; drop.forEach((m) => m.parent.remove(m));
@@ -136,9 +139,9 @@ function buildSfwVM(key) {
   }
   const isArm = (m) => (Array.isArray(m.material) ? m.material : [m.material]).some((x) => c.arms.test(x.name));
   const mats = new Map(); o.traverse((m) => { if (!m.isMesh) return; m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false;
-    const one = (x) => { if (!mats.has(x)) { const y = x.clone(); if (y.metalness > .5) y.metalness = .5; if (x.name === 'Hand_D') y.color.setHex(0x22343c).convertSRGBToLinear(); else if (x.name !== 'Glove_D' && c.arms.test(x.name)) { y.map = null; y.color.setHex(/glove/i.test(x.name) ? SFW_GLOVE : SFW_SLEEVE).convertSRGBToLinear(); y.roughness = .85; y.metalness = 0; y.emissive && y.emissive.setHex(0); y.vertexColors = false; y.needsUpdate = true; } mats.set(x, y); } return mats.get(x); };
+    const one = (x) => { if (!mats.has(x)) { const y = x.clone(); if (y.metalness > .5) y.metalness = .5; if (x.name === 'Hand_D') y.color.setHex(0x22343c).convertSRGBToLinear(); else if (x.name !== 'Glove_D' && c.arms.test(x.name)) { y.userData.armMap = x.map; y.map = null; y.color.setHex(/glove/i.test(x.name) ? SFW_GLOVE : SFW_SLEEVE).convertSRGBToLinear(); y.roughness = .85; y.metalness = 0; y.emissive && y.emissive.setHex(0); y.vertexColors = false; y.needsUpdate = true; } mats.set(x, y); } return mats.get(x); };
     m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material); });
-  dressArms(o, c.armsFrom ? SFW[c.armsFrom].arms : c.arms);
+  dressArms(o, c.armsFrom ? SFW[c.armsFrom].arms : c.arms, key === 'smg2' && MODELS.sf_m4 ? MODELS.sf_m4.scene : null);
   const clean = (n) => n.replace(/^.*\|/, ''), byName = {}; src.animations.forEach((a) => { byName[clean(a.name)] = a; });
   const prep = (a) => { const n = a.clone(); if (c.shift) { let t0 = 1e9; n.tracks.forEach((t) => { t0 = Math.min(t0, t.times[0]); }); n.tracks.forEach((t) => t.shift(-t0)); n.resetDuration(); } return n; };
   const cut = (a, t0, t1) => { const n = a.clone(); n.tracks = n.tracks.map((t) => t.clone().trim(t0, t1).shift(-t0)).filter((t) => t.times.length); n.duration = Math.max(.05, t1 - t0); return n; };
@@ -164,9 +167,15 @@ function buildSfwVM(key) {
   else { let r = meas(); const k = c.len / Math.max(1e-6, r.bb.max.z - r.bb.min.z); h.scale.setScalar(k); h.position.set(0, 0, 0); r = meas();
     h.position.set(c.at[0] - (r.bb.min.x + r.bb.max.x) / 2, c.at[1] - r.bb.max.y, c.at[2] - r.bb.max.z); }
   h.position.add(new V3().fromArray(c.off || [0, 0, 0]));
-  const r = meas(), muzzle = new THREE.Object3D(); let host = r.tipM || g;
+  if (c.lh) { const L = /^(Arm_L|IK_Hand_Cntrl_L)_\d+$/, D = {}, tr = new Set(); g.updateMatrixWorld(true); o.traverse((b) => { if (!L.test(b.name)) return; const M = new THREE.Matrix4().copy(b.parent.matrixWorld).invert().multiply(g.matrixWorld), a = new V3(0, 0, 0).applyMatrix4(M); D[b.name] = new V3().fromArray(c.lh).applyMatrix4(M).sub(a); b.position.add(D[b.name]); }); // the left hand holds further back on a short gun, in every clip
+    Object.values(actions).forEach((a) => a.getClip().tracks.forEach((t) => { const m = /^(.+)\.position$/.exec(t.name), d = m && D[m[1]]; if (!d || tr.has(t)) return; tr.add(t); for (let i = 0; i < t.values.length; i += 3) { t.values[i] += d.x; t.values[i + 1] += d.y; t.values[i + 2] += d.z; } })); mixer.update(0); }
+  let r = meas(); if (c.swap) { // another gun in the same hands: trigger to trigger, top line to top line, carried by the bone that carries the original
+    const cfg = GUNS[key], own = GUNS.shotgun, sc = (r.bb.max.z - r.bb.min.z) / own.len, gm = gunModel(cfg, cfg.len * sc * c.swap[3]), m0 = gun.slice().sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count)[0], n = {}, A = m0.geometry.attributes.skinIndex; for (let i = 0; i < A.count; i += 5) n[A.getX(i)] = (n[A.getX(i)] || 0) + 1;
+    const sz = sc * c.swap[3], bone = m0.skeleton.bones[+Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]]; gm.rotation.y = Math.PI / 2 + c.swap[4]; gm.position.set((r.bb.min.x + r.bb.max.x) / 2 + c.swap[0], r.bb.max.y + c.swap[1], r.bb.max.z - own.grip * sc + cfg.grip * sz + c.swap[2]); g.add(gm); g.updateMatrixWorld(true); bone.attach(gm); m0.visible = false; gm.traverse((m) => { if (m.isMesh) { m.renderOrder = 5; m.frustumCulled = false; m.castShadow = false; } }); r = { tip: new V3(gm.position.x, 0, 0), tipM: null, gm };
+    r.tip.set(cfg.len * sz, -gm.userData.h * .35, 0); }
+  const muzzle = new THREE.Object3D(); let host = r.tipM || g;
   if (r.tipM && r.tipM.isSkinnedMesh) { const si = r.tipM.geometry.attributes.skinIndex, sw = r.tipM.geometry.attributes.skinWeight; let bi = 0, bw = -1; const gc = (a, i, j) => [a.getX, a.getY, a.getZ, a.getW][j].call(a, i); for (let j = 0; j < 4; j++) { const w = gc(sw, r.tipI, j); if (w > bw) { bw = w; bi = gc(si, r.tipI, j); } } host = r.tipM.skeleton.bones[bi]; }
-  host.updateMatrixWorld(true); muzzle.position.copy(host.worldToLocal(r.tip.clone().applyMatrix4(g.matrixWorld))); host.add(muzzle);
+  if (r.gm) { muzzle.position.copy(r.tip); r.gm.add(muzzle); } else { host.updateMatrixWorld(true); muzzle.position.copy(host.worldToLocal(r.tip.clone().applyMatrix4(g.matrixWorld))); host.add(muzzle); }
   g.userData = { muzzle, base: new V3(0, 0, 0), mixer, actions, flash: c.flash, sf: true, sfw: key, keepShot: !!c.keepShot };
   return g;
 }
@@ -296,7 +305,7 @@ function buildViewModels() {
     KNIFE_VM.userData.knife = true; } // old rig fallback: right fist holds the knife, the free left hand hangs low on the left (posed in knifePose)
   WEAPONS[0].vm = RIFLE_VM; WEAPONS[1].vm = PISTOL_VM; WEAPONS[2].vm = KNIFE_VM; GUNS.ak.vm = RIFLE_VM; GUNS.glock.vm = PISTOL_VM; GUNS.glock.vmSf = PISTOL_VM; GUNS.ak.vmSf = RIFLE_VM;
 }
-const SF_ARMS = { pump590: 1, autoshot: 1, shotgun: 1, m79: 1 }; // shotgun: its pack's left arm sat in the lens // packs without usable arms (590: none, Benelli: arms collapse to a point): held by the M4 arms
+const SF_ARMS = {}; // weapons without a pack of their own, held by the M4 arms (none now: their right hand hung under the stock)
 function gunVM(key) { // first person model for a catalogue weapon, built on first use
   const g = GUNS[key]; if (g.vmSf) return g.vmSf;
   if (SF_ARMS[key] && MODELS.sf_m4 && MODELS[g.model]) { g.vmSf = buildSfVM('sf_m4', .14, key); vm.add(g.vmSf); g.vmSf.visible = false; return g.vmSf; }

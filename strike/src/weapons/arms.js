@@ -20,6 +20,11 @@ function armFx(sh) {
     vec3 cloth = (texture2D(arC, ap.zy).rgb * aw.x + texture2D(arC, ap.xz).rgb * aw.y + texture2D(arC, ap.xy).rgb * aw.z); cloth = pow(cloth, vec3(2.2)) * arK; // the engine decodes only its own maps
     float gw = smoothstep(.46, .54, vAr.w), edge = 1. - smoothstep(.0, .16, abs(vAr.w - .5)), grain = aN(vAr.xyz * 900.) * .5 + aN(vAr.xyz * 260.) * .5, wear = aN(vAr.xyz * 42.);
     vec3 glove = arG * (.72 + grain * .42) * (.86 + wear * .3); cloth *= .86 + aN(vAr.xyz * 60.) * .26;
+    #ifdef ARM_MAP
+      // folds, seams and stitches painted by the pack's author, without the author's colours: brightness against the blurred surroundings
+      float dl = dot(texture2D(map, vUv).rgb, vec3(.35, .5, .15)), db = dot(texture2D(map, vUv, 5.).rgb, vec3(.35, .5, .15)), det = clamp((dl + .02) / (db + .02), .35, 1.9);
+      glove *= mix(1., det, .85); cloth *= mix(1., det, .45);
+    #endif
     diffuseColor.rgb = mix(cloth, glove, gw) * (1. - edge * .45);`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.93, .66 + grain * .16, gw);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.;');
 }
 const share = (b, wr) => (WRIST.test(b) || !SLEEVE.test(b) ? 1 : 0);
@@ -30,20 +35,26 @@ function armGeo(m) { // rest position in metres and glove share for every vertex
   // size: a gloved hand is about 21 cm from the wrist to the fingertips
   const side = C.r.length > 40 ? C.r : C.l; let len = 1; if (side.length > 20) { bb.makeEmpty(); for (const i of side) bb.expandByPoint(v.fromBufferAttribute(P, i)); len = bb.getSize(new THREE.Vector3()).length(); } else { g.computeBoundingBox(); len = g.boundingBox.getSize(new THREE.Vector3()).length() * .16; }
   const k = .25 / len; for (let i = 0; i < n; i++) { out[i * 4] *= k; out[i * 4 + 1] *= k; out[i * 4 + 2] *= k; } 
-  // the cuff sits at the same place on every weapon: 6 cm behind the wrist on the elbow-wrist line, whatever the pack painted there
+  // the cuff sits at the same place on every weapon: 3 cm behind the wrist on the elbow-wrist line, whatever the pack painted there
   const at = (i) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(m.skeleton.boneInverses[i]).invert()), bones = m.skeleton.bones, H = [];
   bones.forEach((b, i) => { if (!WRIST.test(b.name) || /^IK_|Cntrl/i.test(b.name) || H.some((h) => h.s === SIDE.test(b.name))) return; const w = at(i); let e = null; for (let q = b.parent; q && !e; q = q.parent) { const k = bones.indexOf(q); if (k >= 0 && /elbow|fore|lower/i.test(q.name) && !/twist/i.test(q.name)) e = at(k); } if (!e) { const k = bones.findIndex((q) => /twist/i.test(q.name) && SIDE.test(q.name) === SIDE.test(b.name)); if (k >= 0) e = at(k); } if (!e) return; /* some packs hang the hand on its own root */ const d = w.clone().sub(e), L = d.length(); if (L > 1e-6) H.push({ s: SIDE.test(b.name), w, d: d.multiplyScalar(1 / L), k: .26 / L }); });
-  if (H.length) for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix); const h = H.length > 1 && v.distanceToSquared(H[1].w) < v.distanceToSquared(H[0].w) ? H[1] : H[0], t = v.sub(h.w).dot(h.d) * h.k; out[i * 4 + 3] = Math.max(0, Math.min(1, (t + .09) / .06)); }
-  g.userData.cuff = H.length;
+  if (H.length) for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix); const h = H.length > 1 && v.distanceToSquared(H[1].w) < v.distanceToSquared(H[0].w) ? H[1] : H[0], t = v.sub(h.w).dot(h.d) * h.k; out[i * 4 + 3] = Math.max(0, Math.min(1, (t + .06) / .05)); }
+  const kind = [].concat(m.material)[0].name; if (/^(sleeve|glove)_/.test(kind)) for (let i = 0; i < n; i++) out[i * 4 + 3] = kind[0] === 'g' ? 1 : 0; // cloth and glove are separate meshes here
   g.setAttribute('armP', new THREE.BufferAttribute(out, 4));
 }
-function dropShoulders(m) { // the upper arm bends back past the lens in some packs and showed as a loose piece of cloth in the corner of the screen
-  const g = m.geometry; if (g.userData.noUp || !g.index) return; g.userData.noUp = true; const up = m.skeleton.bones.map((b) => (/^up(per)?arm/i.test(b.name) ? 1 : 0)); if (!up.includes(1)) return; const A = g.attributes.skinIndex, W = g.attributes.skinWeight, ix = g.index, keep = [];
-  const w = (i) => W.getX(i) * up[A.getX(i)] + W.getY(i) * up[A.getY(i)] + W.getZ(i) * up[A.getZ(i)] + W.getW(i) * up[A.getW(i)]; for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); if (w(a) + w(b) + w(c) < 1.5) keep.push(a, b, c); } if (keep.length > ix.count * .4) g.setIndex(keep);
+const restAt = (m, i) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(m.skeleton.boneInverses[i]).invert());
+function straightSleeve(m) { // the packs end the arm at a bent elbow, and the bend or the cut end showed in the corner of the screen: the upper arm is turned in line with the forearm and moves with it, one long sleeve that leaves the frame
+  const g = m.geometry; if (g.userData.long) return; g.userData.long = true; const B = m.skeleton.bones, up = B.map((b) => /^(up(per)?arm|shoulder|arm_[lr]_)/i.test(b.name)); if (!up.includes(true)) return;
+  const S = {}; for (const l of [true, false]) { const on = (re) => B.findIndex((b) => re.test(b.name) && SIDE.test(b.name) === l && !/^IK_|Cntrl/i.test(b.name)), h = on(WRIST), u = on(/^up(per)?arm/i); if (h < 0 || u < 0) continue; const H = restAt(m, h); let e = -1, far = 0; B.forEach((b, i) => { if (!/twist|fore|lower/i.test(b.name) || SIDE.test(b.name) !== l) return; const p = restAt(m, i), d = p.distanceTo(H); if (p.lengthSq() > 1e-9 && d > far) { far = d; e = i; } }); if (e < 0) continue;
+    const E = restAt(m, e), a = E.clone().sub(H).normalize(), b = restAt(m, u).sub(E).normalize(); S[l] = { e, E, q: new THREE.Quaternion().setFromUnitVectors(b, a) }; }
+  const P = g.attributes.position, N = g.attributes.normal, A = g.attributes.skinIndex, W = g.attributes.skinWeight, v = new THREE.Vector3(), q = new THREE.Quaternion(), id = new THREE.Quaternion(), M = m.bindMatrix, Mi = m.bindMatrixInverse;
+  for (let i = 0; i < P.count; i++) { let u = 0, s = null; for (const c of ['X', 'Y', 'Z', 'W']) { const k = A['get' + c](i), w = W['get' + c](i); if (w > 0 && up[k]) { s = S[SIDE.test(B[k].name)]; if (!s) break; u += w; A['set' + c](i, s.e); } } if (!s || !u) continue; q.copy(id).slerp(s.q, Math.min(1, u)); v.fromBufferAttribute(P, i).applyMatrix4(M).sub(s.E).applyQuaternion(q).add(s.E).applyMatrix4(Mi); P.setXYZ(i, v.x, v.y, v.z); if (N) { v.fromBufferAttribute(N, i).applyQuaternion(q); N.setXYZ(i, v.x, v.y, v.z); } }
+  P.needsUpdate = A.needsUpdate = true; if (N) N.needsUpdate = true;
 }
 const isArmMat = (x) => ARM.test(x.name);
-export function dressArms(root, only) { // only: which material names are arms in this pack
+export function dressArms(root, only, like) { // like: a pack with the same arm mesh whose normal maps this one lacks // only: which material names are arms in this pack
   const done = new Map(); root.traverse((m) => { if (!m.isSkinnedMesh) return; const l = Array.isArray(m.material) ? m.material : [m.material]; if (!l.some((x) => (only ? only.test(x.name) : isArmMat(x)))) return;
-    armGeo(m); dropShoulders(m); const mk = (x) => { if (!done.has(x)) { const y = new THREE.MeshStandardMaterial({ skinning: true, normalMap: x.normalMap || null, envMapIntensity: .35, side: x.side }); if (x.normalScale && y.normalMap) y.normalScale.copy(x.normalScale); y.name = x.name; y.onBeforeCompile = armFx; done.set(x, y); } return done.get(x); };
+    straightSleeve(m); armGeo(m); const mk = (x) => { if (!done.has(x)) { let nm = x.normalMap; if (!nm && like) like.traverse((q) => { if (q.isMesh) for (const z of [].concat(q.material)) if (z.name === x.name && z.normalMap) nm = z.normalMap; }); const map = x.userData.armMap || x.map || null;
+      const y = new THREE.MeshStandardMaterial({ skinning: true, normalMap: nm || null, aoMap: null, envMapIntensity: .35, side: x.side }); if (nm) y.normalScale.setScalar(1.35); y.name = x.name; if (map && !like) { y.map = map; y.defines = Object.assign(y.defines || {}, { ARM_MAP: 1 }); } y.onBeforeCompile = armFx; done.set(x, y); } return done.get(x); };
     m.material = Array.isArray(m.material) ? l.map(mk) : mk(l[0]); });
 }
