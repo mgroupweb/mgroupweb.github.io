@@ -176,7 +176,7 @@ export class Room {
   }
   goal() { return this.mode === 'ffa' ? GOAL_FFA : GOAL; }
   foes(a, b) { return a !== b && (this.mode === 'ffa' || a.team !== b.team); }
-  pub(p) { return { id: p.id, name: p.name, team: p.team, hp: p.hp, alive: p.alive, k: p.k, d: p.d, v: p.v, ver: p.ver, bot: p.bot ? 1 : undefined, money: this.mode === 'bomb' ? p.money : undefined }; }
+  pub(p) { return { id: p.id, name: p.name, team: p.team, hp: p.hp, alive: p.alive, k: p.k, d: p.d, v: p.v, ver: p.ver, bot: p.bot ? 1 : undefined, ping: p.ping || undefined, money: this.mode === 'bomb' ? p.money : undefined }; }
   list() { return [...this.players.values()].map((p) => this.pub(p)); }
   spawnIdx() { return (Math.random() * SPAWNS) | 0; }
   send(p, o) { if (!p.ws) return; try { p.ws.send(typeof o === 'string' ? o : json(o)); } catch (e) { /* closed */ } }
@@ -243,6 +243,7 @@ export class Room {
     }
     if (m.t === 'ping') {
       this.send(p, { t: 'pong', c: m.c, now });
+      const g = Math.round(+m.p); if (g > 0 && g < 10000 && g !== p.ping) { p.ping = g; this.broadcast({ t: 'pg', id: p.id, p: g }, p); } // everyone's delay for the Tab table
     }
   }
 

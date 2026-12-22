@@ -198,6 +198,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 #slots .sl.cur{color:var(--cyan)}#slots .sl.cur svg{height:32px;width:104px}#slots .nm{font:700 13px system-ui;color:var(--ink);margin:-2px 22px 2px 0}#slots .cnt{font:600 11px system-ui;margin-left:-6px}
 @media (max-width:760px){#slots{display:none}}
 #board.on{display:block}
+#board .pg,.box .pg{text-align:right;width:74px;white-space:nowrap}.pg .g{color:#4be08a}.pg .m{color:#ffc24b}.pg .b{color:#ff5d6c}.pg .off{opacity:.5}
 #board table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 #board td,#board th,.box table td,.box table th{padding:4px 6px;text-align:left}.box table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.box td.n,.box th.n{text-align:right;width:90px}.box tr.me td{color:var(--amber)}.box th{color:var(--muted);font-weight:600;font-size:12px}#board th{color:var(--muted);font-weight:600;font-size:12px}
 #board td.n,#board th.n{text-align:right;width:90px}#board tr.me td{color:var(--amber)}

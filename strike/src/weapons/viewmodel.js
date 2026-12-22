@@ -98,7 +98,7 @@ const SFW = {
   sniper: { f: 'W_sniper', Idle: 'SRifle_Idle', Shoot: 'SRifle_Shot_nosight', Reload: 'SRifle_Reload', ReloadEmpty: 'SRifle_Reload_Full', cam: 'Camera', off: [.04, -.04, -.09], arms: /^arms$/i, flash: .12, keepShot: true },
   smg: { f: 'W_smg', Idle: 'KDW_DPose_Idle', Shoot: 'KDW_Shot', Reload: 'KDW_Reload_fast', ReloadEmpty: 'KDW_Reload_full', Draw: 'KDW_Draw', cam: 'Camera', s: .6, off: [.02, -.02, 0], arms: /^arms$/i, flash: .1 },
   smg2: { f: 'W_smg2', Idle: ['Reload', 0], Shoot: 'Shoot', Reload: 'Reload', Draw: 'Draw', len: .75, at: [.09, -.035, .06], arms: /^Hand_D$|^Glove_D$/i, flash: .1, shift: true },
-  mp5: { f: 'W_mp5', Idle: 'Arms_Idle', Shoot: 'Arms_Fire', Reload: 'Arms_notfullreload', ReloadEmpty: 'Arms_fullreload', Draw: 'Arms_Draw', len: .8, at: [.08, -.03, 0], arms: /^lambert1$/i, flash: .1, shift: true },
+  mp5: { f: 'W_mp5', Idle: 'Arms_Idle', Shoot: 'Arms_Fire', Reload: 'Arms_notfullreload', ReloadEmpty: 'Arms_fullreload', Draw: 'Arms_Draw', len: .8, at: [.08, -.03, 0], arms: /^lambert1$/i, flash: .1, shift: true, noStock: /^stock_/ },
   lmg: { f: 'W_lmg', Idle: [12.6, 12.6], Shoot: [0, .34], Reload: [.37, 5.47], Draw: [11.03, 12.57], eye: [.057, .162, -.355], off: [.07, -.045, .06], arms: /^arms$/i, flash: .16 }, // keyframes from the pack page at 30 fps
   flamer: { f: 'W_flamer', Idle: [6.45, 6.45], Shoot: [6.38, 6.45], Reload: [.75, 5.6], Draw: [5.7, 6.45], eye: [6, 38, -64], s: .009, rot: [0, Math.PI - .22, 0], arms: /^arms$/i, flash: .01 }, // one 6.5 s take (cm units): rest pose at the end, canister swap 1.25-2.5 s; left hand on the nozzle, right on the grip
   ak74: { f: 'W_ak74', Idle: [.3, .3], Shoot: [0, .3], Reload: [.35, 3.2], eye: [9, 22, -40], s: .01, rot: [0, Math.PI + .07, 0], arms: /^arms$/i, flash: .12 }, // one 8.1 s take (cm): fire 0-.3 ending in the rest pose, reload with charging .35-3.2, second reload, ready
@@ -176,6 +176,10 @@ function buildSfwVM(key) {
   const muzzle = new THREE.Object3D(); let host = r.tipM || g;
   if (r.tipM && r.tipM.isSkinnedMesh) { const si = r.tipM.geometry.attributes.skinIndex, sw = r.tipM.geometry.attributes.skinWeight; let bi = 0, bw = -1; const gc = (a, i, j) => [a.getX, a.getY, a.getZ, a.getW][j].call(a, i); for (let j = 0; j < 4; j++) { const w = gc(sw, r.tipI, j); if (w > bw) { bw = w; bi = gc(si, r.tipI, j); } } host = r.tipM.skeleton.bones[bi]; }
   if (r.gm) { muzzle.position.copy(r.tip); r.gm.add(muzzle); } else { host.updateMatrixWorld(true); muzzle.position.copy(host.worldToLocal(r.tip.clone().applyMatrix4(g.matrixWorld))); host.add(muzzle); }
+  if (c.noStock) gun.forEach((m) => { // the folding stock runs past the eye as a plain grey beam: cut its triangles out of the first person copy
+    const q = m.geometry, si = q.attributes.skinIndex, sw = q.attributes.skinWeight; if (!m.isSkinnedMesh || !q.index) return; const bs = m.skeleton.bones, hit = (i) => { let k = si.getX(i), w = sw.getX(i); if (sw.getY(i) > w) { w = sw.getY(i); k = si.getY(i); } return c.noStock.test(bs[k].name); };
+    const I = q.index.array, out = []; for (let i = 0; i < I.length; i += 3) if (!hit(I[i]) || !hit(I[i + 1]) || !hit(I[i + 2])) out.push(I[i], I[i + 1], I[i + 2]); if (out.length < I.length) { m.geometry = q.clone(); m.geometry.setIndex(out); }
+    m.material.metalness = .15; m.material.roughness = .72; m.material.envMapIntensity = .45; });
   g.userData = { muzzle, base: new V3(0, 0, 0), mixer, actions, flash: c.flash, sf: true, sfw: key, keepShot: !!c.keepShot };
   return g;
 }

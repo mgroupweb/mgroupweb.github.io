@@ -185,7 +185,7 @@ function mpAdd(info) {
   let rp = N.players.get(info.id);
   if (!rp) { rp = { id: info.id, buf: [], seenT: -99, firedT: -99, deadT: 0 }; N.players.set(info.id, rp); }
   if (info.bot) info.name = 'БОТ ' + MG_TEAM[info.id % MG_TEAM.length]; // bots are always marked, never mistaken for people
-  Object.assign(rp, { name: info.name, team: info.team, hp: info.hp, alive: info.alive, k: info.k, d: info.d, ver: info.ver || '', bot: !!info.bot });
+  Object.assign(rp, { name: info.name, team: info.team, hp: info.hp, alive: info.alive, k: info.k, d: info.d, ver: info.ver || '', bot: !!info.bot, ping: info.ping || 0 });
   if (!rp.bot && rp.ver !== CLIENT_VER && !N.verWarned) {
     N.verWarned = true; const older = !rp.ver || rp.ver < CLIENT_VER;
     const t = older ? `У гравця ${rp.name} стара версія гри, тому моделі й зброя в нього інші. Хай оновить сторінку (Ctrl+Shift+R)` : 'У тебе стара версія гри. Онови сторінку (Ctrl+Shift+R), щоб бачити те саме, що й інші';
@@ -212,7 +212,7 @@ function mpUpdate(dt) {
   // send own state ~15 Hz, ping every 4 s
   N.sendT -= dt; N.pingT -= dt;
   if (N.sendT <= 0 && P.alive) mpSendState(); // dead: nothing to send, a late packet from the body would show you there again after the respawn
-  if (N.pingT <= 0) { N.pingT = 4; mpSend({ t: 'ping', c: performance.now() }); }
+  if (N.pingT <= 0) { N.pingT = N.ping ? 4 : 1; mpSend({ t: 'ping', c: performance.now(), p: N.ping || undefined }); }
   if (N.godWs !== N.ws || N.godSent !== !!P.god) { N.godWs = N.ws; N.godSent = !!P.god; mpSend({ t: 'adm', god: N.godSent }); } // the room has to know: it counts every hit
   if (NB.size && isHost()) nbUpdate(dt);
   const rt = performance.now() - 110; // render remote players 110 ms in the past for smooth interpolation
@@ -356,7 +356,8 @@ function mpMsg(m) {
     }
     case 'act': { const nb = NB.get(m.id); if (nb && m.a !== 'stop' && nb.act === m.a) nb.actOk = true; }
       if (rp && m.a !== 'stop') feed(`${rp.name} ${m.a === 'plant' ? 'закладає бомбу' : 'знешкоджує бомбу'}`); break;
-    case 'pong': N.ping = Math.round(performance.now() - m.c); break;
+    case 'pong': N.ping = Math.max(1, Math.round(performance.now() - m.c)); break;
+    case 'pg': { const r = N.players.get(m.id); if (r) r.ping = m.p; break; }
     case 'msg': toast(m.text, 2.4); break;
     case 'full': N.full = true; break;
   }
@@ -395,14 +396,14 @@ function mpLost() {
   $('#bRecon').onclick = () => mpConnect(N.room); $('#bMenu').onclick = () => menu();
 }
 function mpBoardHtml() {
-  const rows = [{ id: N.id, name: N.name, team: N.team, k: N.k, d: N.d, me: true, eq: P.alive ? wIcon(WEAPONS[P.w]) : '', dead: !P.alive }, ...[...N.players.values()].map((r) => ({ id: r.id, name: r.name, team: r.team, k: r.k, d: r.d, dead: r.alive === false, eq: r.alive !== false && r.unit && r.unit.wi >= 0 ? icon(GUN_ICON[GUN_CODES[r.unit.wi]] || 'rifle') : '' }))];
-  const kd = (r) => ((r.d ? r.k / r.d : r.k) || 0).toFixed(1), tr = (r, pre) => `<tr class="${r.me ? 'me' : ''}${r.dead ? ' dead' : ''}"><td class="x">${r.dead ? '✕' : ''}</td><td>${pre || ''}${esc(r.name)}${r.me ? ' (ти)' : ''}</td><td class="eq">${r.eq || ''}</td><td class="n">${r.k}</td><td class="n">${r.d}</td><td class="kd">${kd(r)}</td></tr>`, hd = (t, c, pad) => `<tr><th></th><th class="${c}"${pad}>${t}</th><th${pad}>Спорядження</th><th class="n"${pad}>Вбивства</th><th class="n"${pad}>Смерті</th><th class="kd"${pad}>K/D</th></tr>`;
+  const rows = [{ id: N.id, name: N.name, team: N.team, k: N.k, d: N.d, ping: N.ping, me: true, eq: P.alive ? wIcon(WEAPONS[P.w]) : '', dead: !P.alive }, ...[...N.players.values()].map((r) => ({ id: r.id, name: r.name, team: r.team, k: r.k, d: r.d, ping: r.ping, bot: r.bot, dead: r.alive === false, eq: r.alive !== false && r.unit && r.unit.wi >= 0 ? icon(GUN_ICON[GUN_CODES[r.unit.wi]] || 'rifle') : '' }))];
+  const kd = (r) => ((r.d ? r.k / r.d : r.k) || 0).toFixed(1), tr = (r, pre) => `<tr class="${r.me ? 'me' : ''}${r.dead ? ' dead' : ''}"><td class="x">${r.dead ? '✕' : ''}</td><td>${pre || ''}${esc(r.name)}${r.me ? ' (ти)' : ''}</td><td class="eq">${r.eq || ''}</td><td class="n">${r.k}</td><td class="n">${r.d}</td><td class="kd">${kd(r)}</td><td class="pg">${r.bot ? '<span class="off">бот</span>' : r.ping ? `<b class="${r.ping < 80 ? 'g' : r.ping < 160 ? 'm' : 'b'}">${r.ping}</b> мс` : '<span class="off">…</span>'}</td></tr>`, hd = (t, c, pad) => `<tr><th></th><th class="${c}"${pad}>${t}</th><th${pad}>Спорядження</th><th class="n"${pad}>Вбивства</th><th class="n"${pad}>Смерті</th><th class="kd"${pad}>K/D</th><th class="pg"${pad}>Пінг</th></tr>`;
   if (isFfa()) {
     const all = rows.sort((a, b) => b.k - a.k || a.d - b.d).map((r, i) => tr(r, `${i + 1}. `)).join('');
     return `<div class="lab">Кімната ${esc(N.room)} · кожен сам за себе · до ${N.goal} · ${fmt((N.endsAt - serverNow()) / 1000)}</div>
   <table style="margin-top:8px">${hd('Гравець', 'tn', '')}${all}</table>`;
   }
-  const tbl = (t) => rows.filter((r) => r.team === t).sort((a, b) => b.k - a.k || a.d - b.d).map((r) => tr(r)).join('') || '<tr><td></td><td class="small" colspan="5">нікого</td></tr>', alive = (t) => rows.filter((r) => r.team === t && !r.dead).length + '/' + rows.filter((r) => r.team === t).length;
+  const tbl = (t) => rows.filter((r) => r.team === t).sort((a, b) => b.k - a.k || a.d - b.d).map((r) => tr(r)).join('') || '<tr><td></td><td class="small" colspan="6">нікого</td></tr>', alive = (t) => rows.filter((r) => r.team === t && !r.dead).length + '/' + rows.filter((r) => r.team === t).length;
   return `<div class="lab">Кімната ${esc(N.room)} · ${N.mode === 'bomb' ? `підрив · раунд ${N.round ? N.round.n : 0} · до 8 перемог` : `бій до ${N.goal} · ${fmt((N.endsAt - serverNow()) / 1000)}`}</div>
   <div id="score"><span class="tq">MGROUP SWAT ${N.score.q}</span> : <span class="tn">${N.score.n} MGROUP Terrorist</span></div>
   <table style="margin-top:8px">${hd(`MGROUP SWAT · живих ${alive('q')}`, 'tq', '')}${tbl('q')}
